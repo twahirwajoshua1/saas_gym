@@ -795,6 +795,23 @@ def ticketbooks_for(member: Member):
     return Ticketbook.objects.for_gym(member.gym).filter(member=member)
 
 
+def ticket_uses_on(member: Member, day: date | None = None):
+    """
+    The visits taken from this member's books on a day, newest first.
+
+    Shown at the desk so a visit ticked against the wrong person or the wrong
+    service can be put back while it is still fresh. Cancelled ones are left
+    out: they have already been put right.
+    """
+    day = timezone.localdate() if day is None else day
+    return (
+        TicketUse.objects.for_gym(member.gym)
+        .filter(ticketbook__member=member, used_on=day, cancelled_at__isnull=True)
+        .select_related("ticketbook")
+        .order_by("-used_at")
+    )
+
+
 def usable_ticketbooks(member: Member, day: date | None = None):
     """The member's books that still have a visit left and have not run out."""
     day = timezone.localdate() if day is None else day

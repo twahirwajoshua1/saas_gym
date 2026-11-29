@@ -444,3 +444,40 @@ def test_a_part_payment_says_what_is_still_owed_in_the_message(alpha, member, mo
     assert "RWF 10,000 paid by Cash" in message.text
     assert "Still to pay: RWF 20,000" in message.text
     assert "For: Monthly," in message.text
+
+
+def test_the_receptionist_has_the_money_page_in_her_menu_and_can_open_it(alpha, add_staff, sign_in):
+    receptionist = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    client = sign_in(receptionist)
+
+    menu = client.get(reverse("frontdesk:people")).content.decode()
+    money = client.get(reverse("billing:payments_home"))
+
+    assert reverse("billing:payments_home") in menu
+    assert money.status_code == 200
+
+
+def test_a_prepaid_book_and_todays_visits_are_shown_on_the_members_page(alpha, member, sign_in):
+    swimming = member_services.create_service(by=alpha.assignment, name="Swimming", price_rwf=5000)
+    package = member_services.create_package(
+        by=alpha.assignment,
+        name="15 swimming tickets",
+        price_rwf=60000,
+        kind=PackageKind.COUNT,
+        services=[swimming],
+        visit_count=15,
+        duration_count=3,
+        duration_unit="month",
+    )
+    book = member_services.create_ticketbook(by=alpha.assignment, member=member, package=package)
+    member_services.spend_ticket(by=alpha.assignment, ticketbook=book, service=swimming)
+
+    body = (
+        sign_in(alpha)
+        .get(reverse("members:member_detail", args=[member.public_id]))
+        .content.decode()
+    )
+
+    assert "Prepaid visits" in body
+    assert "14 left" in body
+    assert "Put back" in body  # a mis-tick can be undone

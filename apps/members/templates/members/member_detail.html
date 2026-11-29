@@ -62,6 +62,53 @@
     {% endif %}
   </div>
 
+  {% if ticketbooks %}
+    <div class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "Prepaid visits" %}</h2>
+          <p class="sub">{% translate "Visits bought in advance. These work without a membership." %}</p>
+        </div>
+      </div>
+      <ul class="item-list">
+        {% for book in ticketbooks %}
+          <li>
+            <div class="item-main">
+              <strong>{{ book.package_name }}</strong>
+              <span class="muted small">
+                {% blocktranslate with used=book.visits_used all=book.visits_allowed %}{{ used }} of {{ all }} used{% endblocktranslate %}
+                {% if book.expires_on %} · {% blocktranslate with day=book.expires_on|date:"j M Y" %}until {{ day }}{% endblocktranslate %}{% endif %}
+              </span>
+            </div>
+            <div class="item-actions">
+              {% if book.cancelled_at %}
+                <span class="badge badge-off">{% translate "Cancelled" %}</span>
+              {% else %}
+                <span class="badge {% if book.visits_left %}badge-on{% else %}badge-off{% endif %}">{% blocktranslate count n=book.visits_left %}{{ n }} left{% plural %}{{ n }} left{% endblocktranslate %}</span>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      {% if ticket_uses_today %}
+        <p class="form-section">{% translate "Taken today" %}</p>
+        <ul class="item-list">
+          {% for use in ticket_uses_today %}
+            <li>
+              <div class="item-main">
+                <strong>{{ use.service_name }}</strong>
+                <span class="muted small">{{ use.used_at|time:"H:i" }} · {{ use.ticketbook.package_name }}</span>
+              </div>
+              <div class="item-actions">
+                <a class="btn btn-small" href="{% url 'members:ticket_use_undo' use.public_id %}">{% translate "Put back" %}</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% endif %}
+
   {% if 'payments_finance' in modules_on %}
     {# The payments part belongs to the billing module. It is fetched separately and placed here. #}
     <div hx-get="{% url 'billing:member_account' member.public_id %}" hx-trigger="load" hx-swap="outerHTML">

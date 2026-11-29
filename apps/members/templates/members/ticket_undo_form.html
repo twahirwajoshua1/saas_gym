@@ -1,0 +1,21 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "Put back a visit" %} · {{ member.full_name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'members:member_detail' member.public_id %}">← {{ member.full_name }}</a>
+  <div class="page-head"><h1>{% translate "Put back a visit" %}</h1></div>
+  <p class="muted">
+    {% blocktranslate with service=use.service_name book=use.ticketbook.package_name time=use.used_at|time:"H:i" %}One {{ service }} visit was taken from {{ book }} at {{ time }}.{% endblocktranslate %}
+    {% translate "Putting it back returns the visit to the member. The record of the mistake stays." %}
+  </p>
+  <div class="card">
+    <form method="post" class="form" novalidate>
+      {% csrf_token %}
+      {% include "components/field.html" with field=form.reason %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{% translate "Put the visit back" %}</button>
+        <a class="btn" href="{% url 'members:member_detail' member.public_id %}">{% translate "Cancel" %}</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

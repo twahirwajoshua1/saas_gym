@@ -41,6 +41,8 @@
           {% endif %}
           {% if role_is_front_desk %}
             <a href="{% url 'frontdesk:people' %}" {% if nav_section == 'member' or nav_section == 'register' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Members" %}</a>
+            {# She is asked prices on the telephone, so she can read the list. #}
+            <a href="{% url 'members:package_list' %}" {% if nav_section == 'packages' %}class="is-current" aria-current="page"{% endif %}>{% icon "tag" %}{% translate "Prices" %}</a>
           {% endif %}
           {% if 'training_classes' in modules_on and role_is_trainer and gives_massages %}
             <a href="{% url 'massage:my_day' %}" {% if nav_section == 'myday' %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "My day" %}</a>
@@ -53,7 +55,8 @@
             <a href="{% url 'corporate:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "building" %}{% translate "Reports" %}</a>
           {% endif %}
           {% if role_is_front_desk and 'payments_finance' in modules_on %}
-            <a href="{% url 'frontdesk:my_shift' %}" {% if nav_section == 'shift' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "My shift" %}</a>
+            <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>
+            <a href="{% url 'frontdesk:my_shift' %}" {% if nav_section == 'shift' %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "My shift" %}</a>
           {% endif %}
         {% endif %}
       </nav>

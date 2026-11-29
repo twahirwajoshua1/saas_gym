@@ -4,8 +4,12 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{% translate "Packages and services" %}</h1>
-      <p class="muted">{% translate "What the gym sells. Set the price of each service in the grid; build anything that covers several services underneath." %}</p>
+      <h1>{% if role_is_owner %}{% translate "Packages and services" %}{% else %}{% translate "Prices" %}{% endif %}</h1>
+      {% if role_is_owner %}
+        <p class="muted">{% translate "What the gym sells. Set the price of each service in the grid; build anything that covers several services underneath." %}</p>
+      {% else %}
+        <p class="muted">{% translate "What the gym sells and what it costs. The owner sets these prices." %}</p>
+      {% endif %}
     </div>
     {% if role_is_owner %}
       <div class="actions">
@@ -85,6 +89,42 @@
           </li>
         {% endfor %}
       </ul>
+    </div>
+  {% endif %}
+
+  {% if not role_is_owner and grid %}
+    {# The same prices, to read rather than to change: she is asked them at the desk. #}
+    <div class="card stack">
+      <div class="card-head">
+        <div><h2>{% translate "Prices" %}</h2></div>
+      </div>
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>{% translate "Service" %}</th>
+              {% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}
+              <th>{% translate "Tickets" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in grid %}
+              <tr>
+                <td class="strong">{{ row.name }}</td>
+                {% for cell in row.cells %}
+                  <td class="num">{% if cell.price_rwf %}{{ cell.price_rwf|thousands }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                {% endfor %}
+                <td class="muted small">
+                  {% for bundle in row.bundles %}
+                    {% blocktranslate with n=bundle.visit_count price=bundle.price_rwf|rwf %}{{ n }} for {{ price }}{% endblocktranslate %}{% if not forloop.last %}<br>{% endif %}
+                  {% empty %}—{% endfor %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="help muted small">{% translate "All amounts in Rwandan francs." %}</p>
     </div>
   {% endif %}
 

@@ -277,3 +277,12 @@ class PhoneChangeForm(forms.Form):
         help_text=_("For example 0788 123 456"),
         widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off"}),
     )
+
+
+class UndoTicketForm(forms.Form):
+    reason = forms.CharField(
+        label=_("Why is this visit being put back?"),
+        max_length=300,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=_("For example: ticked against the wrong member, or the wrong service."),
+    )

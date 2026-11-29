@@ -342,3 +342,33 @@ def test_another_gym_cannot_touch_a_book(alpha, bravo, swimming, member):
 
     with pytest.raises(PermissionDenied):
         services.spend_ticket(by=bravo.assignment, ticketbook=book, service=swimming)
+
+
+# --- At the desk ------------------------------------------------------------
+
+
+def test_the_visits_taken_today_are_listed_so_a_mistake_can_be_put_back(
+    alpha, swimming, gym_floor, member
+):
+    package = tickets(alpha, swimming)
+    book = services.create_ticketbook(by=alpha.assignment, member=member, package=package)
+    use = services.spend_ticket(by=alpha.assignment, ticketbook=book, service=swimming)
+
+    assert list(services.ticket_uses_on(member)) == [use]
+
+    services.cancel_ticket_use(by=alpha.assignment, use=use, reason="Wrong member")
+
+    assert list(services.ticket_uses_on(member)) == []  # put right, so no longer offered
+    assert book.visits_left == 15
+
+
+def test_a_visit_taken_on_another_day_is_not_offered_to_put_back(alpha, swimming, member):
+    package = tickets(alpha, swimming)
+    yesterday = timezone.localdate() - timedelta(days=1)
+    book = services.create_ticketbook(
+        by=alpha.assignment, member=member, package=package, bought_on=yesterday
+    )
+    services.spend_ticket(by=alpha.assignment, ticketbook=book, service=swimming, used_on=yesterday)
+
+    assert list(services.ticket_uses_on(member)) == []
+    assert list(services.ticket_uses_on(member, yesterday))

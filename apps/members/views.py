@@ -31,6 +31,7 @@ from apps.members.forms import (
     PackageForm,
     PhoneChangeForm,
     ServiceForm,
+    UndoTicketForm,
 )
 from apps.members.models import (
     Member,
@@ -39,6 +40,7 @@ from apps.members.models import (
     Package,
     Service,
     SignUp,
+    TicketUse,
 )
 
 PAGE_SIZE = 25
@@ -146,6 +148,8 @@ def member_detail(request, public_id):
             "current_freeze": services.freeze_on(current, timezone.localdate())
             if current
             else None,
+            "ticketbooks": services.ticketbooks_for(member),
+            "ticket_uses_today": services.ticket_uses_on(member),
         },
     )
 
@@ -202,6 +206,35 @@ def member_phone_change(request, public_id):
             return redirect("members:member_detail", public_id=member.public_id)
 
     return render(request, "members/member_phone_form.html", {"form": form, "member": member})
+
+
+@gym_required(*FRONT_DESK_ROLES)
+def ticket_use_undo(request, public_id):
+    """Put back a prepaid visit that was ticked by mistake."""
+    uses = TicketUse.objects.for_gym(request.gym).select_related("ticketbook__member")
+    use = get_object_or_404(uses, public_id=public_id)
+    member = use.ticketbook.member
+    if use.cancelled_at is not None:
+        return redirect("members:member_detail", public_id=member.public_id)
+
+    form = UndoTicketForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.cancel_ticket_use(
+                by=request.assignment, use=use, reason=form.cleaned_data["reason"]
+            )
+        except services.InvalidDetails as error:
+            _show_error(form, error)
+        else:
+            messages.success(
+                request,
+                _("The %(service)s visit was put back.") % {"service": use.service_name},
+            )
+            return redirect("members:member_detail", public_id=member.public_id)
+
+    return render(
+        request, "members/ticket_undo_form.html", {"form": form, "use": use, "member": member}
+    )
 
 
 # --- Packages ---------------------------------------------------------------

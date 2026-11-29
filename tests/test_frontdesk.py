@@ -290,11 +290,18 @@ def test_a_shift_adds_up_the_cash_and_closing_it_starts_again(alpha, monthly, ad
 def test_the_receptionist_menu_is_short_and_the_owner_menu_is_the_business(
     alpha, add_staff, sign_in
 ):
+    """
+    She gets what the desk needs and nothing more. Money and the price list
+    are the desk's work: she takes payments and is asked prices on the
+    telephone. Settings stays the owner's.
+    """
     desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
     settings_link = f'href="{reverse("gyms:settings")}"'
     money_link = f'href="{reverse("billing:payments_home")}"'
+    prices_link = f'href="{reverse("members:package_list")}"'
     page = sign_in(desk).get(reverse("frontdesk:desk")).content.decode()
-    assert "My shift" in page and settings_link not in page and money_link not in page
+    assert "My shift" in page and money_link in page and prices_link in page
+    assert settings_link not in page
     page = sign_in(alpha).get(reverse("frontdesk:desk")).content.decode()
     assert settings_link in page and money_link in page
 

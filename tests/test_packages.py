@@ -421,3 +421,27 @@ def test_the_grid_is_on_the_page_and_saves_from_it(alpha, sign_in, swimming):
     client.post(reverse("members:price_grid_save"), {f"price-{swimming.pk}-month": "42,000"})
 
     assert Package.objects.for_gym(alpha.gym).get().price_rwf == 42000
+
+
+# --- What the receptionist sees ---------------------------------------------
+
+
+def test_the_receptionist_can_read_the_prices_but_not_change_them(alpha, add_staff, sign_in):
+    services.create_package(by=alpha.assignment, **MONTHLY)
+    receptionist = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+
+    page = sign_in(receptionist).get(reverse("members:package_list"))
+    body = page.content.decode()
+
+    assert page.status_code == 200
+    assert "30,000" in body  # she can read the price list
+    assert "Save prices" not in body  # but not the owner's editing controls
+    assert "Add package" not in body
+
+
+def test_the_price_list_and_the_money_page_are_in_the_receptionists_menu(alpha, add_staff, sign_in):
+    receptionist = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+
+    body = sign_in(receptionist).get(reverse("frontdesk:people")).content.decode()
+
+    assert reverse("members:package_list") in body

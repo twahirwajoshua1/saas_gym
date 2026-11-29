@@ -16,6 +16,7 @@ urlpatterns = [
         views.member_phone_change,
         name="member_phone_change",
     ),
+    path("tickets/uses/<uuid:public_id>/undo/", views.ticket_use_undo, name="ticket_use_undo"),
     path("memberships/<uuid:public_id>/adjust/", views.membership_adjust, name="membership_adjust"),
     path("freezes/<uuid:public_id>/end/", views.freeze_end, name="freeze_end"),
     path("join-link/", views.join_link, name="join_link"),
