@@ -13,6 +13,7 @@ from apps.billing import services
 from apps.billing.models import (
     Allocation,
     Invoice,
+    InvoiceCancellation,
     InvoiceLine,
     LedgerEntry,
     LedgerKind,
@@ -94,8 +95,18 @@ def pay(staff, invoice, amount, method="cash", reference="", key=None):
 
 
 def ledger_matches_invoices_and_payments(gym) -> bool:
-    """The check an accountant would do: the ledger must equal invoices minus live payments."""
-    invoiced = Invoice.objects.for_gym(gym).aggregate(s=Sum("total_rwf"))["s"] or 0
+    """
+    The check an accountant would do: the ledger must equal invoices minus live
+    payments. A cancelled invoice no longer counts its full total towards what
+    was ever properly invoiced: it only ever really owed what was paid towards
+    it before it was cancelled (nothing is refunded, and nothing more is owed).
+    """
+    invoiced = (
+        Invoice.objects.for_gym(gym)
+        .filter(cancellation__isnull=True)
+        .aggregate(s=Sum("total_rwf"))["s"]
+        or 0
+    )
     live_payments = Payment.objects.for_gym(gym).filter(reversal__isnull=True)
     received = live_payments.aggregate(s=Sum("amount_rwf"))["s"] or 0
     allocated = (
@@ -104,7 +115,19 @@ def ledger_matches_invoices_and_payments(gym) -> bool:
         .aggregate(s=Sum("amount_rwf"))["s"]
         or 0
     )
-    return services.total_outstanding(gym) == invoiced - received and received == allocated
+    # Only money paid towards a still-live invoice is still reducing a debt;
+    # money paid towards a cancelled invoice was kept, but it is not paying
+    # anything off any more (the debt it was paying off no longer exists).
+    received_on_live_invoices = (
+        Allocation.objects.for_gym(gym)
+        .filter(payment__reversal__isnull=True, invoice__cancellation__isnull=True)
+        .aggregate(s=Sum("amount_rwf"))["s"]
+        or 0
+    )
+    return (
+        services.total_outstanding(gym) == invoiced - received_on_live_invoices
+        and received == allocated
+    )
 
 
 # --- Selling ----------------------------------------------------------------
@@ -446,3 +469,89 @@ def test_the_web_role_sees_only_its_gyms_money_and_cannot_edit_it(alpha, bravo, 
 
     assert totals == [30000]
     assert ledger == 0
+
+
+# --- Cancelling a sale -------------------------------------------------------
+
+
+def test_cancelling_a_sale_cancels_the_membership_and_its_invoice_together(alpha, member, monthly):
+    sale = sell(alpha, member, monthly)
+
+    membership = services.cancel_sale(
+        by=alpha.assignment, membership=sale.membership, reason="Wrong package sold"
+    )
+
+    membership.refresh_from_db()
+    assert membership.cancelled_at is not None
+    assert membership.cancel_reason == "Wrong package sold"
+    assert membership.cancelled_by == alpha.person
+
+    sale.invoice.refresh_from_db()
+    assert sale.invoice.is_cancelled
+    assert sale.invoice.cancellation.reason == "Wrong package sold"
+    assert sale.invoice.cancellation.cancelled_by == alpha.person
+
+    assert services.member_balance(member) == 0
+    assert services.invoices_for(member)[0].owed_rwf == 0
+    assert sale.invoice not in [i for i in services.unpaid_invoices(alpha.gym)]
+    # Paid in full already, so there was nothing left to take off the ledger.
+    assert not LedgerEntry.objects.filter(kind=LedgerKind.INVOICE_CANCELLED).exists()
+    assert ledger_matches_invoices_and_payments(alpha.gym)
+
+
+def test_cancelling_a_part_paid_sale_clears_only_what_was_still_owed(alpha, member, monthly):
+    sale = sell(alpha, member, monthly, payment=PaymentInput(method="cash", amount_rwf=20000))
+    assert services.member_balance(member) == 10000  # 30,000 owed, 20,000 paid
+
+    services.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="Mistake")
+
+    assert services.member_balance(member) == 0
+    assert services.collected_on(alpha.gym, timezone.localdate()) == 20000  # unchanged
+    cancellation_entry = LedgerEntry.objects.get(kind=LedgerKind.INVOICE_CANCELLED)
+    assert cancellation_entry.amount_rwf == -10000  # only the unpaid part, not the full 30,000
+    assert ledger_matches_invoices_and_payments(alpha.gym)
+
+
+def test_cancelling_a_sale_does_not_refund_money_already_paid(alpha, member, monthly):
+    """Cancelling stops the service and clears the debt, but the cash taken stays taken."""
+    sale = sell(alpha, member, monthly)  # paid in full, CASH
+
+    services.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="Bad behaviour")
+
+    assert services.collected_on(alpha.gym, timezone.localdate()) == 30000  # unchanged
+    payment = Payment.objects.get()
+    assert not payment.is_reversed
+    assert payment.amount_rwf == 30000
+
+
+def test_a_sale_cannot_be_cancelled_twice_or_without_a_reason(alpha, member, monthly):
+    sale = sell(alpha, member, monthly)
+
+    with pytest.raises(InvalidDetails):
+        services.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="   ")
+
+    services.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="Mistake")
+    services.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="Again")
+
+    assert InvoiceCancellation.objects.count() == 1
+
+
+def test_a_trainer_cannot_cancel_a_sale(alpha, member, monthly, add_staff):
+    trainer = add_staff(alpha.gym, "0788000006", Role.TRAINER)
+    sale = sell(alpha, member, monthly)
+
+    with pytest.raises(PermissionDenied):
+        services.cancel_sale(by=trainer.assignment, membership=sale.membership, reason="No")
+
+
+def test_an_invoice_stays_unchanged_even_once_cancelled(alpha, member, monthly):
+    """Cancelling never updates the invoice row: it only adds a record next to it."""
+    sale = sell(alpha, member, monthly)
+    services.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="Mistake")
+
+    sale.invoice.total_rwf = 1
+    with pytest.raises(DatabaseError, match="permanent"), transaction.atomic():
+        sale.invoice.save()
+
+    sale.invoice.refresh_from_db()
+    assert sale.invoice.total_rwf == 30000

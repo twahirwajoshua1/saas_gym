@@ -247,6 +247,9 @@ class Membership(GymOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    cancelled_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     cancel_reason = models.CharField(max_length=300, blank=True)
 
     # True for a membership brought in from the gym's previous records (for

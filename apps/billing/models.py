@@ -77,6 +77,10 @@ class Invoice(GymOwnedModel):
     def display_number(self) -> str:
         return f"INV-{self.number:06d}"
 
+    @property
+    def is_cancelled(self) -> bool:
+        return hasattr(self, "cancellation")
+
 
 class InvoiceLine(GymOwnedModel):
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="lines")
@@ -164,10 +168,23 @@ class Reversal(GymOwnedModel):
     created_at = models.DateTimeField(auto_now_add=True)
 
 
+class InvoiceCancellation(GymOwnedModel):
+    """
+    Cancels an invoice that was issued wrongly (the wrong package, or a member
+    being refused service). The invoice itself stays exactly as issued.
+    """
+
+    invoice = models.OneToOneField(Invoice, on_delete=models.PROTECT, related_name="cancellation")
+    reason = models.CharField(max_length=300)
+    cancelled_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class LedgerKind(models.TextChoices):
     INVOICE_ISSUED = "invoice_issued", "Invoice"
     PAYMENT_RECEIVED = "payment_received", "Payment"
     PAYMENT_REVERSED = "payment_reversed", "Payment reversed"
+    INVOICE_CANCELLED = "invoice_cancelled", "Invoice cancelled"
 
 
 class LedgerEntry(GymOwnedModel):

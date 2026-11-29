@@ -1,0 +1,18 @@
+{% extends "layouts/gym.html" %}
+{% load i18n phones %}
+{% block title %}{% translate "Change phone number" %} · {{ member.full_name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'members:member_edit' member.public_id %}">← {{ member.full_name }}</a>
+  <div class="page-head"><h1>{% translate "Change phone number" %}</h1></div>
+  <p class="muted">{% blocktranslate with phone=member.person.phone|phone %}Current number: {{ phone }}{% endblocktranslate %}</p>
+  <div class="card">
+    <form method="post" class="form" novalidate>
+      {% csrf_token %}
+      {% include "components/field.html" with field=form.phone %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
+        <a class="btn" href="{% url 'members:member_edit' member.public_id %}">{% translate "Cancel" %}</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

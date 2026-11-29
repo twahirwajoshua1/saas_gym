@@ -31,7 +31,7 @@
         <div class="field">
           <span class="small muted">{% translate "Phone number" %}</span>
           <span>{{ member.person.phone|phone }}</span>
-          <p class="help">{% translate "The phone number identifies the member and cannot be changed here yet." %}</p>
+          <a class="small" href="{% url 'members:member_phone_change' member.public_id %}">{% translate "Change phone number" %}</a>
         </div>
       {% endif %}
       {% if form.branch %}
@@ -55,4 +55,24 @@
       </div>
     </form>
   </div>
+
+  {% if member and cancellable and 'payments_finance' in modules_on %}
+    <div class="card stack">
+      <div class="card-head"><h2>{% translate "Subscription" %}</h2></div>
+      <p class="muted small">{% translate "Cancel one that was sold by mistake, or to stop a member being served. The money already paid is not refunded." %}</p>
+      <ul class="item-list">
+        {% for membership in cancellable %}
+          <li>
+            <div class="item-main">
+              <strong>{{ membership.package_name }}</strong>
+              <span class="muted small">{{ membership.start_date|date:"j M Y" }} – {{ membership.end_date|date:"j M Y" }}</span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small btn-danger" href="{% url 'billing:cancel_sale' membership.public_id %}">{% translate "Cancel this subscription" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
 {% endblock %}

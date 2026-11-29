@@ -419,3 +419,32 @@ def test_day_and_week_passes_are_not_chased_for_renewal(alpha):
     from apps.attendance import services as desk
 
     assert desk.assess(visitor).allowed and not desk.assess(visitor).expiring_soon
+
+
+def test_todays_cancellations_are_shown_to_the_owner_with_who_did_it_and_why(alpha, packages):
+    who = member(alpha, "A", "0788100001")
+    sale = sell(alpha, who, packages["monthly"], PaymentInput(method="cash"))
+    other = member(alpha, "B", "0788100002")
+    sell(alpha, other, packages["student"], PaymentInput(method="cash"))
+
+    billing.cancel_sale(
+        by=alpha.assignment, membership=sale.membership, reason="Wrong package sold"
+    )
+
+    cancelled = services.overview(alpha.gym, today()).cancelled_today
+
+    assert [(m.member.full_name, m.package_name, m.cancel_reason) for m in cancelled] == [
+        ("A", "Monthly", "Wrong package sold")
+    ]
+    assert cancelled[0].cancelled_by == alpha.person
+
+
+def test_the_owners_today_page_lists_a_cancellation(alpha, packages, sign_in):
+    who = member(alpha, "A", "0788100001")
+    sale = sell(alpha, who, packages["monthly"], PaymentInput(method="cash"))
+    billing.cancel_sale(by=alpha.assignment, membership=sale.membership, reason="Sold by mistake")
+
+    page = sign_in(alpha).get(reverse("dashboard:figures"))
+
+    assert "Cancelled today" in page.content.decode()
+    assert "Sold by mistake" in page.content.decode()

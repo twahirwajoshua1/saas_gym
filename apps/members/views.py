@@ -29,6 +29,7 @@ from apps.members.forms import (
     JoinForm,
     MemberForm,
     PackageForm,
+    PhoneChangeForm,
     ServiceForm,
 )
 from apps.members.models import (
@@ -57,6 +58,7 @@ def _error_message(error: services.InvalidDetails) -> str:
         ("kind", "invalid"): _("Choose how the package works."),
         ("full_name", "required"): _("Enter the member's name."),
         ("phone", "invalid"): _("Enter a valid phone number, for example 0788 123 456."),
+        ("phone", "duplicate"): _("Someone else is already registered with this number."),
         ("branch", "required"): _("Choose a branch."),
         ("branch", "invalid"): _("Choose one of this gym's branches."),
         ("date_of_birth", "in_future"): _("The date of birth cannot be in the future."),
@@ -173,7 +175,33 @@ def member_edit(request, public_id):
             messages.success(request, _("Changes saved."))
             return redirect("members:member_detail", public_id=member.public_id)
 
-    return render(request, "members/member_form.html", {"form": form, "member": member})
+    return render(
+        request,
+        "members/member_form.html",
+        {
+            "form": form,
+            "member": member,
+            "cancellable": services.cancellable_memberships(member),
+        },
+    )
+
+
+@gym_required(*FRONT_DESK_ROLES)
+def member_phone_change(request, public_id):
+    member = _get_member(request, public_id)
+    form = PhoneChangeForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.change_member_phone(
+                by=request.assignment, member=member, new_phone=form.cleaned_data["phone"]
+            )
+        except services.InvalidDetails as error:
+            _show_error(form, error)
+        else:
+            messages.success(request, _("Phone number changed."))
+            return redirect("members:member_detail", public_id=member.public_id)
+
+    return render(request, "members/member_phone_form.html", {"form": form, "member": member})
 
 
 # --- Packages ---------------------------------------------------------------

@@ -19,6 +19,7 @@ from apps.audit import services as audit
 from apps.billing.models import (
     Allocation,
     Invoice,
+    InvoiceCancellation,
     InvoiceLine,
     LedgerEntry,
     LedgerKind,
@@ -128,17 +129,22 @@ def member_balance(member: Member) -> int:
 
 
 def _with_owed(invoices) -> list[Invoice]:
-    """Turn invoices into a list, each with `owed_rwf` (total minus what was paid)."""
+    """
+    Turn invoices into a list, each with `owed_rwf` (total minus what was paid).
+
+    A cancelled invoice owes nothing: it is kept on record, but it no longer
+    counts as a debt.
+    """
     result = list(invoices)
     for invoice in result:
-        invoice.owed_rwf = invoice.total_rwf - invoice.paid_rwf
+        invoice.owed_rwf = 0 if invoice.is_cancelled else invoice.total_rwf - invoice.paid_rwf
     return result
 
 
 def invoices_for(member: Member) -> list[Invoice]:
     """A member's invoices, newest first, each with `paid_rwf` and `owed_rwf`."""
     invoices = Invoice.objects.for_gym(member.gym).filter(member=member)
-    return _with_owed(invoices.with_paid().prefetch_related("lines"))
+    return _with_owed(invoices.with_paid().select_related("cancellation").prefetch_related("lines"))
 
 
 def payments_for(member: Member):
@@ -157,7 +163,12 @@ def collected_on(gym: Gym, day: date) -> int:
 
 def unpaid_invoices(gym: Gym):
     """Invoices with something still owed, oldest first, as a list."""
-    invoices = Invoice.objects.for_gym(gym).with_paid().select_related("member").order_by("number")
+    invoices = (
+        Invoice.objects.for_gym(gym)
+        .with_paid()
+        .select_related("member", "cancellation")
+        .order_by("number")
+    )
     return [invoice for invoice in _with_owed(invoices) if invoice.owed_rwf > 0]
 
 
@@ -300,6 +311,61 @@ def sell_membership(
             by=by, invoice=invoice, payment=payment, idempotency_key=idempotency_key
         )
     return Sale(membership=membership, invoice=invoice, payment=saved_payment)
+
+
+@transaction.atomic
+def cancel_sale(*, by: StaffAssignment, membership: Membership, reason: str) -> Membership:
+    """
+    Cancel a membership that was sold wrongly, or stop one for a member being
+    refused service. Front-desk roles.
+
+    Once a receipt has printed, a sale cannot be edited or refunded; this is
+    the only way to undo it. It takes the membership's invoice down with it,
+    by the same reason, so the member no longer owes for it. Nothing is
+    deleted: the invoice stays exactly as issued, marked cancelled, and any
+    money already paid stays paid (it is not handed back).
+    """
+    require_role(by, FRONT_DESK_ROLES)
+    _same_gym(by, membership)
+    _lock_billing(by.gym)
+
+    reason = " ".join((reason or "").split())[:300]
+    membership = member_services.cancel_membership(by=by, membership=membership, reason=reason)
+
+    line = (
+        InvoiceLine.objects.for_gym(by.gym)
+        .filter(membership=membership)
+        .select_related("invoice")
+        .first()
+    )
+    if line is None or line.invoice.is_cancelled:
+        return membership
+
+    invoice = line.invoice
+    InvoiceCancellation.objects.create(
+        gym=by.gym, invoice=invoice, reason=reason, cancelled_by=by.person
+    )
+    # Only what is still unpaid is taken off what the member owes. Money
+    # already paid stays paid: cancelling does not refund it (see cancel_sale's
+    # docstring), so the ledger must not be reversed twice for the same cash.
+    still_owed = outstanding_on(invoice)
+    if still_owed:
+        LedgerEntry.objects.create(
+            gym=by.gym,
+            member=invoice.member,
+            kind=LedgerKind.INVOICE_CANCELLED,
+            amount_rwf=-still_owed,
+            invoice=invoice,
+            created_by=by.person,
+        )
+    audit.record(
+        action="invoice.cancelled",
+        summary=f"{invoice.display_number} for {invoice.member.full_name} was cancelled: {reason}",
+        gym=by.gym,
+        actor=by.person,
+        target=invoice,
+    )
+    return membership
 
 
 @transaction.atomic

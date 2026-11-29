@@ -498,7 +498,7 @@ def update_member(*, by: StaffAssignment, member: Member, details: MemberDetails
     Change the gym's details about a member. Front-desk roles.
 
     The phone number cannot be changed here: it identifies the person across
-    the platform, and changing it safely is a separate feature.
+    the platform. See change_member_phone.
     """
     require_role(by, FRONT_DESK_ROLES)
     _same_gym(by, member)
@@ -519,6 +519,38 @@ def update_member(*, by: StaffAssignment, member: Member, details: MemberDetails
         target=member,
         # Which fields changed, not their contents: these are personal details.
         details={"changed": changed},
+    )
+    return member
+
+
+@transaction.atomic
+def change_member_phone(*, by: StaffAssignment, member: Member, new_phone: str) -> Member:
+    """
+    Change a member's phone number, for example after a new SIM card.
+
+    The old number is kept in the audit log, not on the member, so this is not
+    a silent swap: there is a record of who changed it, when, and from what.
+    Raises InvalidDetails("phone", "invalid" or "duplicate"). Front-desk roles.
+    """
+    require_role(by, FRONT_DESK_ROLES)
+    _same_gym(by, member)
+    try:
+        old_phone = people_services.change_phone(person=member.person, new_phone=new_phone)
+    except InvalidPhoneNumber:
+        raise InvalidDetails("phone", "invalid") from None
+    except people_services.DuplicatePhoneNumber:
+        raise InvalidDetails("phone", "duplicate") from None
+
+    if old_phone == member.person.phone:
+        return member
+
+    audit.record(
+        action="member.phone_changed",
+        summary=f"{member.full_name}'s phone number was changed",
+        gym=by.gym,
+        actor=by.person,
+        target=member,
+        details={"old_phone": old_phone},
     )
     return member
 
@@ -544,6 +576,34 @@ def search_members(gym: Gym, query: str = ""):
 def memberships_for(member: Member):
     """A member's memberships, newest first, without cancelled ones hidden."""
     return Membership.objects.for_gym(member.gym).filter(member=member)
+
+
+def cancelled_on(gym: Gym, day: date):
+    """
+    The memberships cancelled on a day, newest first, for the owner's Today page.
+
+    A cancellation is the one way a sale can be undone once its receipt has
+    printed, so the owner sees each one the day it happens, with who did it
+    and the reason they gave.
+    """
+    return (
+        Membership.objects.for_gym(gym)
+        .filter(cancelled_at__date=day)
+        .select_related("member", "cancelled_by")
+        .order_by("-cancelled_at")
+    )
+
+
+def cancellable_memberships(member: Member, on: date | None = None):
+    """
+    The memberships that it still makes sense to cancel: the one the member is
+    using now, and any already sold that have not started yet.
+
+    One that has already run its course is left alone: there is nothing to stop
+    and no money to put right, so cancelling it would say something untrue.
+    """
+    day = on or timezone.localdate()
+    return memberships_for(member).filter(cancelled_at__isnull=True, end_date__gte=day)
 
 
 def current_membership(member: Member, on: date | None = None) -> Membership | None:
@@ -630,6 +690,40 @@ def create_membership(
         actor=by.person,
         target=membership,
         details={"member": member.public_id, "package": package.public_id},
+    )
+    return membership
+
+
+@transaction.atomic
+def cancel_membership(*, by: StaffAssignment, membership: Membership, reason: str) -> Membership:
+    """
+    Stop a membership because it was sold wrongly, or because the member is
+    being refused service. Front-desk roles.
+
+    The membership is not deleted: it stays on record, marked cancelled, with
+    who cancelled it and why. If the membership has an invoice, billing cancels
+    that separately in the same action (see billing.services.cancel_sale).
+    """
+    require_role(by, FRONT_DESK_ROLES)
+    _same_gym(by, membership)
+    reason = _clean_text(reason)
+    if not reason:
+        raise InvalidDetails("reason", "required")
+    if membership.cancelled_at is not None:
+        return membership
+
+    membership.cancelled_at = timezone.now()
+    membership.cancelled_by = by.person
+    membership.cancel_reason = reason
+    membership.save(update_fields=["cancelled_at", "cancelled_by", "cancel_reason"])
+    audit.record(
+        action="membership.cancelled",
+        summary=(
+            f"{membership.member.full_name}'s {membership.package_name} was cancelled: {reason}"
+        ),
+        gym=by.gym,
+        actor=by.person,
+        target=membership,
     )
     return membership
 

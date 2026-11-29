@@ -373,3 +373,77 @@ def test_money_is_shown_with_thousands_separators():
     assert rwf(30000) == "RWF 30,000"
     assert rwf(280000) == "RWF 280,000"
     assert rwf(None) == ""
+
+
+# --- Changing the phone number ----------------------------------------------
+
+
+def test_changing_the_phone_number_updates_it_and_keeps_the_old_one_in_the_audit_log(alpha):
+    member = register(alpha, phone="0788111222")
+
+    services.change_member_phone(by=alpha.assignment, member=member, new_phone="0788999888")
+
+    member.person.refresh_from_db()
+    assert member.person.phone == "+250788999888"
+    entry = AuditEntry.objects.for_gym(alpha.gym).get(action="member.phone_changed")
+    assert entry.details["old_phone"] == "+250788111222"
+
+
+def test_the_new_phone_number_cannot_already_belong_to_someone_else(alpha):
+    member = register(alpha, phone="0788111222")
+    register(alpha, name="Someone Else", phone="0788333444")
+
+    with pytest.raises(services.InvalidDetails):
+        services.change_member_phone(by=alpha.assignment, member=member, new_phone="0788333444")
+
+    member.person.refresh_from_db()
+    assert member.person.phone == "+250788111222"
+
+
+def test_the_new_phone_number_must_be_valid(alpha):
+    member = register(alpha, phone="0788111222")
+
+    with pytest.raises(services.InvalidDetails):
+        services.change_member_phone(by=alpha.assignment, member=member, new_phone="abc")
+
+
+def test_a_trainer_cannot_change_a_phone_number(alpha, add_staff):
+    member = register(alpha, phone="0788111222")
+    trainer = add_staff(alpha.gym, "0788000006", Role.TRAINER)
+
+    with pytest.raises(PermissionDenied):
+        services.change_member_phone(by=trainer.assignment, member=member, new_phone="0788999888")
+
+
+# --- Which memberships can still be cancelled -------------------------------
+
+
+def test_only_memberships_that_have_not_run_out_can_be_cancelled(alpha):
+    """An expired membership is left alone: there is nothing left to stop."""
+    member = register(alpha, phone="0788111222")
+    day_pass = services.create_package(
+        by=alpha.assignment,
+        name="Day pass",
+        price_rwf=3000,
+        duration_count=1,
+        duration_unit="day",
+    )
+    monthly = services.create_package(
+        by=alpha.assignment,
+        name="Monthly",
+        price_rwf=30000,
+        duration_count=1,
+        duration_unit="month",
+    )
+    today = timezone.localdate()
+    old = services.create_membership(
+        by=alpha.assignment, member=member, package=day_pass, start_date=today - timedelta(days=10)
+    )
+    current = services.create_membership(
+        by=alpha.assignment, member=member, package=monthly, start_date=today
+    )
+
+    cancellable = list(services.cancellable_memberships(member))
+
+    assert current in cancellable
+    assert old not in cancellable

@@ -80,6 +80,7 @@ class Overview:
     companies_total: int = 0
     cash_by_person: list = field(default_factory=list)
     active_by_package: list = field(default_factory=list)
+    cancelled_today: list = field(default_factory=list)
     insights: list = field(default_factory=list)
 
 
@@ -96,6 +97,7 @@ def overview(gym: Gym, today: date) -> Overview:
         ending_soon_list=list(soon[:8]),
         ending_soon_value=sum(m.price_rwf for m in soon),
         active_by_package=members.active_by_package(gym, today),
+        cancelled_today=list(members.cancelled_on(gym, today)),
     )
 
     if modules.is_enabled(gym, PAYMENTS_FINANCE):

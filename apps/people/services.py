@@ -47,3 +47,28 @@ def create_person(*, full_name: str, phone: str, email: str = "") -> Person:
             )
     except IntegrityError as error:
         raise DuplicatePhoneNumber(f"{standard_phone} is already registered.") from error
+
+
+def change_phone(*, person: Person, new_phone: str) -> str:
+    """
+    Change a person's phone number, for example after a new SIM card.
+
+    Returns the old (normalized) number, so the caller can record it. Raises
+    InvalidPhoneNumber or DuplicatePhoneNumber. This function has no notion of
+    who is allowed to do it or why: that belongs to the caller, which knows
+    the gym and the role.
+    """
+    standard_phone = normalize_phone(new_phone)
+    old_phone = person.phone
+    if standard_phone == old_phone:
+        return old_phone
+
+    try:
+        with transaction.atomic():
+            if Person.objects.filter(phone=standard_phone).exclude(pk=person.pk).exists():
+                raise DuplicatePhoneNumber(f"{standard_phone} is already registered.")
+            person.phone = standard_phone
+            person.save(update_fields=["phone"])
+    except IntegrityError as error:
+        raise DuplicatePhoneNumber(f"{standard_phone} is already registered.") from error
+    return old_phone

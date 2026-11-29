@@ -268,3 +268,12 @@ class JoinForm(forms.Form):
         if born and born > timezone.localdate():
             raise forms.ValidationError(_("The date of birth cannot be in the future."))
         return born
+
+
+class PhoneChangeForm(forms.Form):
+    phone = forms.CharField(
+        label=_("New phone number"),
+        max_length=20,
+        help_text=_("For example 0788 123 456"),
+        widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off"}),
+    )

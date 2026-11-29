@@ -1,0 +1,20 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Cancel" %} · {{ membership.package_name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'members:member_edit' membership.member.public_id %}">← {{ membership.member.full_name }}</a>
+  <div class="page-head"><h1>{% translate "Cancel this subscription" %}</h1></div>
+  <p class="notice notice-warn">
+    {% blocktranslate with package=membership.package_name name=membership.member.full_name amount=membership.price_rwf|rwf %}Cancelling {{ package }} for {{ name }} stops it immediately and cancels its invoice ({{ amount }}). Any money already paid is not refunded. This stays in the history, marked as cancelled, and cannot be undone.{% endblocktranslate %}
+  </p>
+  <div class="card">
+    <form method="post" class="form" novalidate>
+      {% csrf_token %}
+      {% include "components/field.html" with field=form.reason %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{% translate "Cancel this subscription" %}</button>
+        <a class="btn" href="{% url 'members:member_edit' membership.member.public_id %}">{% translate "Go back" %}</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

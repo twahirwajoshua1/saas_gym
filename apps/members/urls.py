@@ -11,6 +11,11 @@ urlpatterns = [
     path("members/register/", views.member_register, name="member_register"),
     path("members/<uuid:public_id>/", views.member_detail, name="member_detail"),
     path("members/<uuid:public_id>/edit/", views.member_edit, name="member_edit"),
+    path(
+        "members/<uuid:public_id>/phone/",
+        views.member_phone_change,
+        name="member_phone_change",
+    ),
     path("memberships/<uuid:public_id>/adjust/", views.membership_adjust, name="membership_adjust"),
     path("freezes/<uuid:public_id>/end/", views.freeze_end, name="freeze_end"),
     path("join-link/", views.join_link, name="join_link"),

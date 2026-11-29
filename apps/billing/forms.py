@@ -104,6 +104,15 @@ class ReversalForm(forms.Form):
     )
 
 
+class CancellationForm(forms.Form):
+    reason = forms.CharField(
+        label=_("Why is this being cancelled?"),
+        max_length=300,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=_("For example: wrong package sold, or the member is refused service."),
+    )
+
+
 class ServiceChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, service):
         return f"{service.name} · RWF {service.price_rwf:,}"

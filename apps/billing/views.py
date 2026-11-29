@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 
 from apps.billing import services
 from apps.billing.forms import (
+    CancellationForm,
     PaymentForm,
     PayNow,
     ReversalForm,
@@ -21,7 +22,7 @@ from apps.billing.models import Invoice, Payment
 from apps.gyms.permissions import FRONT_DESK_ROLES, OWNER_ONLY
 from apps.gyms.tenancy import gym_required
 from apps.members import services as member_services
-from apps.members.models import Member
+from apps.members.models import Member, Membership
 from apps.modules.catalog import PAYMENTS_FINANCE
 from apps.modules.decorators import module_required
 
@@ -242,6 +243,32 @@ def reverse_payment(request, public_id):
             return redirect("billing:receipt", public_id=payment.public_id)
 
     return render(request, "billing/reverse_form.html", {"form": form, "payment": payment})
+
+
+def _get_membership(request, public_id) -> Membership:
+    memberships = Membership.objects.for_gym(request.gym).select_related("member")
+    return get_object_or_404(memberships, public_id=public_id)
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(PAYMENTS_FINANCE)
+def cancel_sale(request, public_id):
+    membership = _get_membership(request, public_id)
+    if membership.cancelled_at is not None:
+        return redirect("members:member_detail", public_id=membership.member.public_id)
+
+    form = CancellationForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        services.cancel_sale(
+            by=request.assignment, membership=membership, reason=form.cleaned_data["reason"]
+        )
+        messages.success(
+            request,
+            _("%(package)s was cancelled.") % {"package": membership.package_name},
+        )
+        return redirect("members:member_detail", public_id=membership.member.public_id)
+
+    return render(request, "billing/cancel_form.html", {"form": form, "membership": membership})
 
 
 @gym_required(*FRONT_DESK_ROLES)
