@@ -12,15 +12,17 @@
       {% if role_is_front_desk %}
         <a class="btn btn-primary" href="{% url 'members:member_register' %}">{% translate "+ Register member" %}</a>
         {% if payments_on %}
-          <a class="btn" href="{% url 'frontdesk:door' %}">{% translate "Sell at the door" %}</a>
+          <a class="btn" href="{% url 'frontdesk:door' %}">{% translate "Sell a ticket" %}</a>
         {% endif %}
       {% endif %}
       {% if tablets %}
         {% for t in tablets %}<span class="badge {% if t.is_connected %}badge-on{% else %}badge-off{% endif %}">{{ t.name }}{% if not t.is_connected %}: {% translate "not connected" %}{% endif %}</span>{% endfor %}
       {% endif %}
-      {# Where somebody works is part of their job, set when they are added to
-         the staff, so the desk is not asked. Owners and managers, who belong to
-         no one branch, choose which one they are looking at. #}
+      {% comment %}
+        Where somebody works is part of their job, set when they are added to
+        the staff, so the desk is not asked. Owners and managers, who belong to
+        no one branch, choose which one they are looking at.
+      {% endcomment %}
       {% if may_choose_branch and branches|length > 1 %}
         <form method="post" action="{% url 'attendance:set_branch' %}" class="row">
           {% csrf_token %}<input type="hidden" name="next" value="{% url 'frontdesk:desk' %}">

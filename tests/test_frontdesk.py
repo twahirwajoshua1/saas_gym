@@ -451,3 +451,27 @@ def test_the_member_list_asks_the_database_the_same_few_times_however_long_it_is
         client.get(reverse("frontdesk:people"))
 
     assert len(many) == len(few)
+
+
+def test_no_page_prints_a_comment_at_the_person(alpha, add_staff, sign_in):
+    """
+    Django's {# #} is a single-line comment. Written across several lines it
+    is not a comment at all: it is printed on the page, and in a flex row it
+    shoves the buttons beside it onto their own line. Nothing in a template
+    should start one and not close it on the same line.
+    """
+    import pathlib
+    import re
+
+    bad = []
+    for path in pathlib.Path(".").rglob("*.html"):
+        if ".venv" in str(path):
+            continue
+        text = path.read_text()
+        for match in re.finditer(r"\{#", text):
+            rest = text[match.start() :]
+            close = rest.find("#}")
+            if close == -1 or "\n" in rest[:close]:
+                bad.append(f"{path}:{text[: match.start()].count(chr(10)) + 1}")
+
+    assert bad == [], "Use {% comment %} for these: " + ", ".join(bad)

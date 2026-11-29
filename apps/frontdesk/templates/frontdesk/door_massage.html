@@ -2,7 +2,7 @@
 {% load i18n money %}
 {% block title %}{% translate "A massage at the door" %} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'frontdesk:door' %}">← {% translate "Sell at the door" %}</a>
+  <a class="back-link" href="{% url 'frontdesk:door' %}">← {% translate "Sell a ticket" %}</a>
   <div class="page-head">
     <div>
       <h1>{{ massage_type.name }} {% translate "for" %} {{ full_name }}</h1>

@@ -18,8 +18,10 @@
   </div>
 
   {% if not desk_branch %}
-    {# Where somebody works is set when they are added to the staff. Only an
-       owner or a branch manager, who belong to no one branch, pick one here. #}
+    {% comment %}
+      Where somebody works is set when they are added to the staff. Only an
+      owner or a branch manager, who belong to no one branch, pick one here.
+    {% endcomment %}
     <div class="card">
       {% if may_choose_branch %}
         <form method="post" action="{% url 'attendance:set_branch' %}" class="form">

@@ -17,8 +17,10 @@
   </div>
   {% include "components/session_tabs.html" with tab="group" %}
 
-  {# What runs every week, read back from the timetable itself so the two can
-     never disagree. A one-off is left out: it is in the list below. #}
+  {% comment %}
+    What runs every week, read back from the timetable itself so the two can
+    never disagree. A one-off is left out: it is in the list below.
+  {% endcomment %}
   {% if pattern %}
     <section class="card stack">
       <div class="card-head">

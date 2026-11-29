@@ -34,8 +34,10 @@
     </dl>
   </div>
 
-  {# Less paper: the receipt goes to the member's phone from the gym's own
-     WhatsApp, with the words already written. Nothing is sent by the system. #}
+  {% comment %}
+    Less paper: the receipt goes to the member's phone from the gym's own
+    WhatsApp, with the words already written. Nothing is sent by the system.
+  {% endcomment %}
   <div class="form-actions no-print">
     <a class="btn btn-primary" href="{{ message.whatsapp_url }}" target="_blank" rel="noopener">{% translate "Send on WhatsApp" %}</a>
     <a class="btn" href="{{ message.sms_url }}">{% translate "Send by SMS" %}</a>
