@@ -677,6 +677,30 @@ def collected_by_method(gym: Gym, start: date, end: date) -> list[dict]:
     return [{"label": labels.get(r["method"], r["method"]), **r} for r in rows]
 
 
+def sales_between(gym: Gym, start: date, end: date, name: str = ""):
+    """
+    Every membership sold between two days, newest first, one row per sale.
+
+    A sale is an invoice line for a membership: what was sold, to whom, for
+    how much, whether or not it has been paid yet. A cancelled sale is left
+    out, because it was undone and is no longer a sale.
+
+    `name` narrows the list to members whose name contains it.
+    """
+    lines = (
+        InvoiceLine.objects.for_gym(gym)
+        .filter(
+            invoice__issued_on__range=(start, end),
+            membership__isnull=False,
+            membership__cancelled_at__isnull=True,
+        )
+        .select_related("invoice", "invoice__member", "membership")
+        .order_by("-invoice__issued_on", "-id")
+    )
+    name = " ".join((name or "").split())
+    return lines.filter(invoice__member__full_name__icontains=name) if name else lines
+
+
 def sales_by_package(gym: Gym, start: date, end: date) -> list[dict]:
     """
     Memberships sold between two days, per package: how many and their value.

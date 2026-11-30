@@ -9,6 +9,8 @@ Figures for an application the gym has not switched on are left out (None).
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from django.db.models import Count, Sum
+
 from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.corporate import services as corporate
@@ -234,3 +236,88 @@ def renewals(gym: Gym, today: date, view: str) -> list:
         membership.owes_rwf = balances.get(membership.member_id, 0)
         membership.days_from_today = (membership.end_date - today).days
     return memberships
+
+
+# --- The report the desk and the owner read -----------------------------------
+
+PREVIEW_ROWS = 10
+
+
+@dataclass
+class GymReport:
+    """
+    What happened at the gym between two days: money in, subscriptions sold,
+    and who came.
+
+    The lists are left unread (querysets) so the page can show a few rows and
+    the download can write all of them without asking twice.
+    """
+
+    start: date
+    end: date
+    collected_rwf: int = 0
+    by_method: list[dict] = field(default_factory=list)
+    by_package: list[dict] = field(default_factory=list)
+    sales: object = None
+    sales_count: int = 0
+    sales_value: int = 0
+    visits: object = None
+    visits_count: int = 0
+    companies: list = field(default_factory=list)
+    companies_total: int = 0
+    company_visits: int = 0
+    has_money: bool = False
+    has_visits: bool = False
+    has_companies: bool = False
+
+
+def gym_report(gym: Gym, *, start: date, end: date, name: str = "", company=None) -> GymReport:
+    """
+    The figures and the lists behind them for one stretch of days.
+
+    Only the parts the gym has switched on are filled in: a gym without
+    Payments and Finance has no money to report, and one without Attendance
+    has no visits.
+    """
+    report = GymReport(start=start, end=end)
+
+    if modules.is_enabled(gym, PAYMENTS_FINANCE):
+        report.has_money = True
+        report.collected_rwf = billing.collected_between(gym, start, end)
+        report.by_method = billing.collected_by_method(gym, start, end)
+        report.sales = billing.sales_between(gym, start, end, name)
+        totals = report.sales.aggregate(count=Count("id"), value=Sum("amount_rwf"))
+        report.sales_count = totals["count"] or 0
+        report.sales_value = totals["value"] or 0
+        report.by_package = _by_package(report.sales)
+
+    if modules.is_enabled(gym, ATTENDANCE_ACCESS):
+        report.has_visits = True
+        report.visits = attendance.check_ins_between(gym, start, end, name).order_by(
+            "-checked_in_at"
+        )
+        report.visits_count = report.visits.count()
+
+    if modules.is_enabled(gym, CORPORATE_WELLNESS):
+        report.has_companies = True
+        visits = corporate.visits_for_gym(gym, start, end, company.id if company else None)
+        report.companies = corporate.report_totals(
+            corporate.report_lines(gym, start=start, end=end, company=company)
+        )
+        report.companies_total = sum(amount for _, _, amount in report.companies)
+        report.company_visits = visits.count()
+
+    return report
+
+
+def _by_package(sales) -> list[dict]:
+    """How many of each package were sold, and for how much, largest first."""
+    rows = (
+        sales.values("membership__package_name")
+        .annotate(amount=Sum("amount_rwf"), count=Count("id"))
+        .order_by("-amount")
+    )
+    return [
+        {"label": row["membership__package_name"], "amount": row["amount"], "count": row["count"]}
+        for row in rows
+    ]

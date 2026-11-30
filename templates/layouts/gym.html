@@ -33,6 +33,7 @@
             <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>
           {% endif %}
           <a href="{% url 'dashboard:renewals' %}" {% if nav_section == 'renewals' %}class="is-current" aria-current="page"{% endif %}>{% icon "refresh" %}{% translate "Renewals" %}</a>
+          <a href="{% url 'dashboard:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Reports" %}</a>
           <a href="{% url 'gyms:settings' %}" {% if nav_section == 'settings' %}class="is-current" aria-current="page"{% endif %}>{% icon "settings" %}{% translate "Settings" %}</a>
         {% else %}
           {# A trainer's home is their own work, not the receptionist's desk. #}
@@ -50,9 +51,9 @@
           {% if 'training_classes' in modules_on and role_can_check_in %}
             <a href="{% url 'classes:timetable' %}" {% if nav_section == 'classes' %}class="is-current" aria-current="page"{% endif %}>{% icon "cal" %}{% translate "Sessions" %}</a>
           {% endif %}
-          {# Company billing is the desk's and the owner's, not a trainer's. #}
-          {% if 'corporate_wellness' in modules_on and role_is_front_desk %}
-            <a href="{% url 'corporate:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "building" %}{% translate "Reports" %}</a>
+          {# Every gym has a report to read, with or without company contracts. #}
+          {% if role_is_front_desk %}
+            <a href="{% url 'dashboard:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Reports" %}</a>
           {% endif %}
           {% if role_is_front_desk and 'payments_finance' in modules_on %}
             <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>

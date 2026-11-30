@@ -23,7 +23,7 @@ from apps.modules.catalog import ATTENDANCE_ACCESS, CORPORATE_WELLNESS, PAYMENTS
 
 pytestmark = pytest.mark.django_db
 
-URL = "/gym/reports/"
+URL = "/gym/companies/reports/"
 
 
 @pytest.fixture
@@ -183,7 +183,7 @@ def test_the_excel_file_holds_every_visit_and_a_summary(gym, wasac, sign_in):
     _created, employee = wasac
     visit(gym, employee, ["Gym", "Sauna"])
 
-    response = sign_in(gym).get("/gym/reports/download.xlsx")
+    response = sign_in(gym).get("/gym/companies/reports/download.xlsx")
 
     assert response.status_code == 200
     assert response["Content-Disposition"].startswith("attachment;")
@@ -199,7 +199,7 @@ def test_the_pdf_file_is_a_pdf(gym, wasac, sign_in):
     _created, employee = wasac
     visit(gym, employee, ["Gym"])
 
-    response = sign_in(gym).get("/gym/reports/download.pdf")
+    response = sign_in(gym).get("/gym/companies/reports/download.pdf")
 
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"
@@ -207,7 +207,7 @@ def test_the_pdf_file_is_a_pdf(gym, wasac, sign_in):
 
 
 def test_an_unknown_file_type_is_not_offered(gym, sign_in):
-    assert sign_in(gym).get("/gym/reports/download.docx").status_code == 404
+    assert sign_in(gym).get("/gym/companies/reports/download.docx").status_code == 404
 
 
 def test_a_contract_must_be_approved_before_its_visits_are_billed(gym):

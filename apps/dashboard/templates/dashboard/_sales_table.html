@@ -1,0 +1,27 @@
+{% load i18n money %}
+{% if lines %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Member" %}</th>
+          <th scope="col" class="hide-narrow">{% translate "Package" %}</th>
+          <th scope="col">{% translate "Amount" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for line in lines %}
+          <tr>
+            <td class="nowrap">{{ line.invoice.issued_on|date:"j M Y" }}</td>
+            <td><a href="{% url 'members:member_detail' line.invoice.member.public_id %}">{{ line.invoice.member.full_name }}</a></td>
+            <td class="hide-narrow">{{ line.membership.package_name }}</td>
+            <td class="amount">{{ line.amount_rwf|rwf }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="muted">{% translate "Nothing sold in this stretch of days." %}</p>
+{% endif %}

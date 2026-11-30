@@ -1,0 +1,27 @@
+{% load i18n %}
+{% if visits %}
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Time" %}</th>
+          <th scope="col">{% translate "Member" %}</th>
+          <th scope="col" class="hide-narrow">{% translate "How" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for visit in visits %}
+          <tr>
+            <td class="nowrap">{{ visit.checked_in_on|date:"j M Y" }}</td>
+            <td class="nowrap">{{ visit.checked_in_at|date:"H:i" }}</td>
+            <td><a href="{% url 'members:member_detail' visit.member.public_id %}">{{ visit.member.full_name }}</a></td>
+            <td class="hide-narrow">{{ visit.get_method_display }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="muted">{% translate "Nobody came in in this stretch of days." %}</p>
+{% endif %}

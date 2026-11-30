@@ -1,0 +1,164 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons money %}
+{% comment %}
+  What happened between two days. The same page for every gym: a gym without
+  company contracts simply has no company filter and no company table.
+{% endcomment %}
+{% block title %}{% translate "Reports" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Reports" %}</h1>
+      <p class="muted">
+        {% if report.start == report.end %}
+          {{ report.start|date:"l j F Y" }}
+        {% else %}
+          {% blocktranslate with from=report.start|date:"j M Y" to=report.end|date:"j M Y" %}{{ from }} to {{ to }}{% endblocktranslate %}
+        {% endif %}
+      </p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-small" href="{% url 'dashboard:report_download' 'pdf' %}{% if query %}?{{ query }}{% endif %}">{% icon "download" %}{% translate "PDF" %}</a>
+      <a class="btn btn-small" href="{% url 'dashboard:report_download' 'xlsx' %}{% if query %}?{{ query }}{% endif %}">{% icon "download" %}{% translate "Excel" %}</a>
+    </div>
+  </div>
+
+  <form method="get" class="card filter-bar">
+    {% if show %}<input type="hidden" name="show" value="{{ show }}">{% endif %}
+    {% for field in form %}
+      <label>
+        <span class="small muted">{{ field.label }}</span>
+        {{ field }}
+        {% if field.errors %}<span class="small error">{{ field.errors|first }}</span>{% endif %}
+      </label>
+    {% endfor %}
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-small btn-primary">{% translate "Show" %}</button>
+      <a class="btn btn-small" href="{% url 'dashboard:reports' %}">{% translate "This month" %}</a>
+    </div>
+    {% if form.shortened %}
+      <p class="small muted">{% translate "That was more than a year, so the report was shortened." %}</p>
+    {% endif %}
+  </form>
+
+  {% if not show %}
+    <div class="stat-grid">
+      {% if report.has_money %}
+        <div class="card stat">
+          <span class="stat-label">{% translate "Collected" %}</span>
+          <span class="stat-value amount">{{ report.collected_rwf|rwf }}</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-label">{% translate "Subscriptions sold" %}</span>
+          <span class="stat-value">{{ report.sales_count }}</span>
+          <span class="small muted">{{ report.sales_value|rwf }}</span>
+        </div>
+      {% endif %}
+      {% if report.has_visits %}
+        <div class="card stat">
+          <span class="stat-label">{% translate "Check-ins" %}</span>
+          <span class="stat-value">{{ report.visits_count }}</span>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if report.has_money and report.by_method or report.by_package %}
+      <div class="split-2">
+        {% if report.by_method %}
+          <div class="card stack">
+            <h2>{% translate "Money collected, by method" %}</h2>
+            <table class="data">
+              <tbody>
+                {% for row in report.by_method %}
+                  <tr><td>{{ row.label }}</td><td class="amount">{{ row.amount|rwf }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+        {% if report.by_package %}
+          <div class="card stack">
+            <h2>{% translate "Sold, by package" %}</h2>
+            <table class="data">
+              <tbody>
+                {% for row in report.by_package %}
+                  <tr><td>{{ row.label }}</td><td class="amount">{{ row.count }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  {% if report.has_money and show != 'visits' %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "Subscriptions sold" %}</h2>
+        {% if not show and report.sales_count > preview_rows %}
+          <a class="btn btn-small" href="?{% if filters %}{{ filters }}&amp;{% endif %}show=sales">{% blocktranslate with total=report.sales_count %}View all {{ total }}{% endblocktranslate %}</a>
+        {% endif %}
+      </div>
+      {% if show == 'sales' %}{% with lines=page %}{% include "dashboard/_sales_table.html" %}{% endwith %}
+      {% else %}{% with lines=rows.sales %}{% include "dashboard/_sales_table.html" %}{% endwith %}{% endif %}
+    </div>
+  {% endif %}
+
+  {% if report.has_visits and show != 'sales' %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "Check-ins" %}</h2>
+        {% if not show and report.visits_count > preview_rows %}
+          <a class="btn btn-small" href="?{% if filters %}{{ filters }}&amp;{% endif %}show=visits">{% blocktranslate with total=report.visits_count %}View all {{ total }}{% endblocktranslate %}</a>
+        {% endif %}
+      </div>
+      {% if show == 'visits' %}{% with visits=page %}{% include "dashboard/_visits_table.html" %}{% endwith %}
+      {% else %}{% with visits=rows.visits %}{% include "dashboard/_visits_table.html" %}{% endwith %}{% endif %}
+    </div>
+  {% endif %}
+
+  {% if page.has_other_pages %}
+    <nav class="pager" aria-label="{% translate 'More rows' %}">
+      {% if page.has_previous %}
+        <a class="btn btn-small" href="?{% if filters %}{{ filters }}&amp;{% endif %}show={{ show }}&amp;page={{ page.previous_page_number }}">{% translate "Back" %}</a>
+      {% endif %}
+      <span class="small muted">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>
+      {% if page.has_next %}
+        <a class="btn btn-small" href="?{% if filters %}{{ filters }}&amp;{% endif %}show={{ show }}&amp;page={{ page.next_page_number }}">{% translate "Next" %}</a>
+      {% endif %}
+    </nav>
+    <p><a href="?{{ filters }}">{% translate "Back to the report" %}</a></p>
+  {% endif %}
+
+  {% if report.has_companies and not show %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "Company staff" %}</h2>
+        <a class="btn btn-small" href="{% url 'corporate:reports' %}">{% translate "Billing report" %}</a>
+      </div>
+      {% if report.companies %}
+        <table class="data">
+          <thead>
+            <tr>
+              <th scope="col">{% translate "Activity" %}</th>
+              <th scope="col">{% translate "Times used" %}</th>
+              <th scope="col">{% translate "Amount" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for name, times, amount in report.companies %}
+              <tr><td>{{ name }}</td><td>{{ times }}</td><td class="amount">{{ amount|rwf }}</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">{% translate "Total" %}</th><td></td><td class="amount">{{ report.companies_total|rwf }}</td></tr>
+          </tfoot>
+        </table>
+        <p class="small muted">{% translate "This is what companies will be billed, not money already collected." %}</p>
+      {% else %}
+        <p class="muted">{% translate "No company staff came in this stretch of days." %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+{% endblock %}

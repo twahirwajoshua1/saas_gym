@@ -322,14 +322,20 @@ def quiet_members(gym: Gym, today: date, after_days: int = 3, before_days: int =
 # --- Figures for the owner --------------------------------------------------
 
 
-def check_ins_between(gym: Gym, start: date, end: date):
-    """Visits between two days, both included, in the order they happened."""
-    return (
+def check_ins_between(gym: Gym, start: date, end: date, name: str = ""):
+    """
+    Visits between two days, both included, in the order they happened.
+
+    `name` narrows the list to members whose name contains it.
+    """
+    visits = (
         CheckIn.objects.for_gym(gym)
         .filter(checked_in_on__range=(start, end))
-        .select_related("branch", "admitted_by")
+        .select_related("branch", "admitted_by", "member")
         .order_by("checked_in_at")
     )
+    name = " ".join((name or "").split())
+    return visits.filter(member__full_name__icontains=name) if name else visits
 
 
 def check_in_count(gym: Gym, start: date, end: date) -> int:
