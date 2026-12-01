@@ -23,7 +23,23 @@
                 <td>{{ v.gym.name }}{% if v.branch.name != "Main branch" %}, {{ v.branch.name }}{% endif %}</td>
                 <td>{% for a in v.activities.all %}{% if a.cancelled_at %}<s class="muted">{{ a.service_name }}</s>{% else %}<span class="nowrap">{{ a.service_name }} {{ a.price_rwf|rwf }}</span>{% endif %}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
                 <td>{% if v.confirmed_at %}{% translate "Yes" %}{% else %}<span class="badge badge-off">{% translate "No" %}</span>{% endif %}</td>
-                <td>{% for f in v.flags.all %}{% if f.is_open %}<span class="badge badge-danger">{{ f.get_kind_display }}</span>{% endif %}{% empty %}
+                {% comment %}
+                  A flagged visit is held off the bill. The company's half of
+                  settling it is accepting it, which is why Accept sits here:
+                  without it a flagged visit could only ever be taken off,
+                  never agreed to.
+                {% endcomment %}
+                <td>{% for f in v.flags.all %}{% if f.is_open %}<span class="badge badge-danger">{{ f.get_kind_display }}</span>
+                    {% if f.kind != "disputed" %}
+                      <form method="post" action="{% url 'corporate:portal_warning_accept' f.public_id %}" class="stack">
+                        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <input name="note" placeholder="{% translate 'Note (optional)' %}" size="12">
+                        <button type="submit" class="btn btn-small">{% translate "Accept the visit" %}</button>
+                      </form>
+                    {% else %}
+                      <span class="small muted">{% translate "Waiting for the gym" %}</span>
+                    {% endif %}
+                  {% endif %}{% empty %}
                   <details><summary class="small">{% translate "Question" %}</summary>
                     <form method="post" action="{% url 'corporate:portal_visit_question' v.public_id %}" class="stack">
                       {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">

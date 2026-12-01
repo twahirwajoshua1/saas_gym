@@ -1,0 +1,48 @@
+{% extends "layouts/company.html" %}
+{% load i18n money %}
+{% comment %}
+  The company telling a gym it has paid. This writes nothing into the gym's
+  books: the gym has to find the money and confirm it, and the page says so
+  rather than letting anyone believe the bill is settled.
+{% endcomment %}
+{% block title %}{% translate "Tell the gym you have paid" %}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'corporate:portal_bill_detail' bill.public_id %}">← {{ bill.display_number }}</a>
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Tell the gym you have paid" %}</h1>
+      <p class="muted">{{ bill.display_number }} · {{ bill.gym.name }} · {% blocktranslate with amount=state.owed_rwf|rwf %}{{ amount }} still owed{% endblocktranslate %}</p>
+    </div>
+  </div>
+
+  <div class="card stack">
+    {% if error %}<p class="notice notice-error">{{ error }}</p>{% endif %}
+    <form method="post" class="form">
+      {% csrf_token %}
+      <div class="form-row">
+        <div class="field">
+          <label for="amount_rwf">{% translate "Amount paid (RWF)" %}</label>
+          <input id="amount_rwf" name="amount_rwf" value="{{ values.amount_rwf }}" inputmode="numeric" required>
+        </div>
+        <div class="field">
+          <label for="reference">{% translate "Transfer reference" %}</label>
+          <input id="reference" name="reference" value="{{ values.reference }}" required>
+          <p class="small muted">{% translate "The reference your bank gave the transfer. The gym looks for it." %}</p>
+        </div>
+        <div class="field">
+          <label for="paid_on">{% translate "Paid on" %}</label>
+          <input id="paid_on" type="date" name="paid_on" value="{{ values.paid_on }}" required>
+        </div>
+      </div>
+      <div class="field">
+        <label for="note">{% translate "Anything the gym should know" %}</label>
+        <input id="note" name="note" value="{{ values.note }}" maxlength="300">
+      </div>
+      <p class="notice">{% blocktranslate with g=bill.gym.name %}This tells {{ g }} to look for the money. The bill stays open until they confirm it arrived.{% endblocktranslate %}</p>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">{% translate "Tell the gym" %}</button>
+        <a class="btn" href="{% url 'corporate:portal_bill_detail' bill.public_id %}">{% translate "Cancel" %}</a>
+      </div>
+    </form>
+  </div>
+{% endblock %}

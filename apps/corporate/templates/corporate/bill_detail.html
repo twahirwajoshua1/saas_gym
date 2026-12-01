@@ -48,6 +48,47 @@
     </div>
   {% endfor %}
 
+  {% comment %}
+    What the company says it has paid. A report is a claim: the bill owes the
+    same until the gym finds the money and confirms it.
+  {% endcomment %}
+  {% if reports %}
+    <div class="card stack">
+      <h2>{% translate "Reported by the company" %}</h2>
+      <ul class="item-list">
+        {% for r in reports %}
+          <li>
+            <div class="item-main">
+              <strong>{{ r.amount_rwf|rwf }}</strong>
+              <span class="muted small">
+                {% translate "Transfer" %} {{ r.reference }} · {{ r.paid_on|date:"j M Y" }}
+                {% if r.note %} · {{ r.note }}{% endif %}
+                {% if r.outcome == "confirmed" %} · {% translate "Confirmed" %}
+                {% elif r.outcome == "rejected" %} · {% translate "Not found:" %} {{ r.decided_note }}
+                {% else %} · {% blocktranslate with g=bill.gym.name %}Waiting for {{ g }}{% endblocktranslate %}{% endif %}
+              </span>
+            </div>
+            {% if side == "gym" and r.is_open %}
+              <div class="item-actions">
+                <form method="post" action="{% url 'corporate:report_confirm' r.public_id %}" class="inline-form">
+                  {% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
+                  <button type="submit" class="btn btn-small btn-primary">{% translate "Money is here" %}</button>
+                </form>
+                <form method="post" action="{% url 'corporate:report_reject' r.public_id %}" class="inline-form">
+                  {% csrf_token %}<input name="reason" placeholder="{% translate 'Why not' %}" required size="12">
+                  <button type="submit" class="btn btn-small">{% translate "Not found" %}</button>
+                </form>
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if side == "gym" and open_report %}
+        <p class="small muted">{% translate "Check the account first. Confirming records the money as received." %}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
   <div class="card stack">
     <h2>{% translate "Payments" %}</h2>
     {% if payments %}
@@ -79,6 +120,12 @@
         </div>
         <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Record bank transfer" %}</button></div>
       </form>
+    {% endif %}
+
+    {% if side == "company" and state.owed_rwf > 0 and not open_report %}
+      <a class="btn btn-primary" href="{% url 'corporate:portal_bill_report_payment' bill.public_id %}">{% translate "I have paid this" %}</a>
+    {% elif side == "company" and open_report %}
+      <p class="notice">{% blocktranslate with g=bill.gym.name %}You have told {{ g }} about a payment. It stays open until they confirm it.{% endblocktranslate %}</p>
     {% endif %}
   </div>
 {% endblock %}

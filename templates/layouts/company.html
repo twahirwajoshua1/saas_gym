@@ -13,13 +13,13 @@
       </div>
       {% with name=request.resolver_match.url_name %}
       <nav class="nav" aria-label="{% translate 'Main menu' %}">
-        <a href="{% url 'corporate:portal_home' %}" {% if name == 'portal_home' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "This month" %}</a>
-        <a href="{% url 'corporate:employee_list' %}" {% if 'employee' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Employees" %}</a>
-        <a href="{% url 'corporate:portal_visits' %}" {% if 'visit' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "Visits" %}</a>
-        <a href="{% url 'corporate:portal_bills' %}" {% if 'bill' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "receipt" %}{% translate "Bills" %}</a>
-        <a href="{% url 'corporate:portal_league' %}" {% if 'league' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "trophy" %}{% translate "League" %}</a>
-        <a href="{% url 'corporate:portal_warnings' %}" {% if 'warning' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "alert" %}{% translate "Warnings" %}</a>
-        <a href="{% url 'corporate:portal_contracts' %}" {% if 'contract' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "building" %}{% translate "Gyms and contracts" %}</a>
+        {# The officer's seven places. Everything one of them does is here. #}
+        <a href="{% url 'corporate:portal_home' %}" {% if name == 'portal_home' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "Overview" %}</a>
+        <a href="{% url 'corporate:portal_contracts' %}" {% if 'contract' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "building" %}{% translate "Partner facility" %}</a>
+        <a href="{% url 'corporate:employee_list' %}" {% if 'employee' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Staff" %}</a>
+        <a href="{% url 'corporate:portal_today' %}" {% if name == 'portal_today' or 'visit' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "Live attendance" %}</a>
+        <a href="{% url 'corporate:portal_notifications' %}" {% if 'notification' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "bell" %}{% translate "Notification" %}{% if company_unread %}<span class="badge badge-info">{{ company_unread }}</span>{% endif %}</a>
+        <a href="{% url 'corporate:portal_bills' %}" {% if 'bill' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "receipt" %}{% translate "Billing" %}</a>
       </nav>
       {% endwith %}
       <div class="sidebar-foot">

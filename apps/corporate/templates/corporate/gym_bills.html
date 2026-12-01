@@ -9,6 +9,33 @@
       <p class="muted">{% translate "Bills are issued automatically on the last evening of each month. You can also issue one yourself once the month's last day has come." %}</p>
     </div>
   </div>
+  {% comment %}
+    Companies that say they have paid. Nothing is recorded until someone here
+    checks the account and confirms it, so this sits above the bill list.
+  {% endcomment %}
+  {% if reports %}
+    <div class="card stack">
+      <h2>{% translate "Payments to check" %}</h2>
+      <ul class="item-list">
+        {% for r in reports %}
+          <li>
+            <div class="item-main">
+              <strong>{{ r.company.name }} · {{ r.amount_rwf|rwf }}</strong>
+              <span class="muted small">
+                {{ r.bill.display_number }} · {% translate "transfer" %} {{ r.reference }} ·
+                {% blocktranslate with day=r.paid_on|date:"j M Y" %}says paid {{ day }}{% endblocktranslate %}
+                {% if r.note %} · {{ r.note }}{% endif %}
+              </span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small" href="{% url 'corporate:bill_detail' r.bill.public_id %}">{% translate "Open the bill" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
   {% if ready %}
     <div class="card stack">
       <h2>{% translate "Ready to issue" %}</h2>

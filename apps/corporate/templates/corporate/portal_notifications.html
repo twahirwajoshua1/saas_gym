@@ -1,0 +1,49 @@
+{% extends "layouts/company.html" %}
+{% load i18n money %}
+{% comment %}
+  What has happened to this company. Read from the bills, contracts,
+  payment reports and flags themselves, so nothing here can disagree with
+  the page it points at.
+{% endcomment %}
+{% block title %}{% translate "Notification" %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Notification" %}</h1>
+      <p class="muted">{% translate "What the gyms have done, newest first." %}</p>
+    </div>
+  </div>
+
+  <div class="card">
+    {% if items %}
+      <ul class="item-list">
+        {% for item in items %}
+          <li>
+            <div class="item-main">
+              <strong>
+                {{ item.title }}
+                {% if item.is_new %}<span class="badge badge-info">{% translate "New" %}</span>{% endif %}
+              </strong>
+              <span class="muted small">
+                {{ item.when|date:"j M Y H:i" }}
+                {% if item.amount_rwf %} · {{ item.amount_rwf|rwf }}{% endif %}
+              </span>
+              <span class="small">{{ item.detail }}</span>
+            </div>
+            {% if item.url_name %}
+              <div class="item-actions">
+                {% if item.url_arg %}
+                  <a class="btn btn-small" href="{% url item.url_name item.url_arg %}">{% translate "Open" %}</a>
+                {% else %}
+                  <a class="btn btn-small" href="{% url item.url_name %}">{% translate "Open" %}</a>
+                {% endif %}
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{% translate "Nothing has happened yet. Bills, contracts and answers from your gyms will appear here." %}</p>
+    {% endif %}
+  </div>
+{% endblock %}

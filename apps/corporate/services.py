@@ -49,8 +49,10 @@ from apps.corporate.models import (
     Flag,
     FlagKind,
     FlagOutcome,
+    PaymentReport,
     PaymentReversal,
     PinAttempt,
+    ReportOutcome,
     VisitActivity,
     VisitMethod,
 )
@@ -1484,6 +1486,179 @@ def bills_for_company(company: Company):
     return [bill_state(b) for b in bills]
 
 
+# --- What the officer has to look at -----------------------------------------
+
+
+@dataclass
+class Item:
+    """One line on the Verification or Notification page."""
+
+    kind: str
+    when: datetime
+    title: str
+    detail: str
+    gym_name: str
+    url_name: str = ""
+    url_arg: str = ""
+    amount_rwf: int = 0
+    visit: object = None
+    flag_id: str = ""
+    waiting_on_gym: bool = False
+    is_new: bool = False
+
+
+def to_verify(company: Company) -> list[Item]:
+    """
+    Visits the officer should look at before they are billed.
+
+    Two kinds: ones the gym's own checks flagged (the same person at two
+    places within an hour, which usually means a lent card), and ones this
+    company has already questioned, which are waiting for the gym. Both stay
+    off the bill until they are settled.
+    """
+    items = []
+    for flag in open_flags_for_company(company).order_by("-raised_at"):
+        visit = flag.visit
+        # DISPUTED is this company's own question, so the gym owes the answer.
+        # TWO_PLACES and QUESTION are the gym's side asking, so they are the
+        # officer's turn.
+        questioned = flag.kind == FlagKind.DISPUTED
+        items.append(
+            Item(
+                kind="questioned" if questioned else "flagged",
+                when=flag.raised_at,
+                title=visit.employee.full_name,
+                detail=flag.message or flag.get_kind_display(),
+                gym_name=f"{flag.gym.name}, {visit.branch.name}",
+                amount_rwf=sum(
+                    a.price_rwf for a in visit.activities.all() if a.cancelled_at is None
+                ),
+                visit=visit,
+                flag_id=str(flag.public_id),
+                waiting_on_gym=questioned,
+            )
+        )
+    return items
+
+
+def notifications(company: Company, limit: int = 40) -> list[Item]:
+    """
+    What has happened to this company, newest first.
+
+    Worked out from the records themselves rather than kept in a table of
+    its own. A gym's session cannot write a row the company owns (the
+    policies see to that), so a notification table would have to be written
+    from somewhere, and anything written twice can disagree with the thing
+    it describes. Reading it back from the bills, contracts, reports and
+    flags cannot drift.
+    """
+    items: list[Item] = []
+
+    for contract in (
+        Contract.objects.filter(company=company).select_related("gym").order_by("-id")[:limit]
+    ):
+        if contract.status == ContractStatus.PROPOSED:
+            items.append(
+                Item(
+                    kind="contract_proposed",
+                    when=contract.created_at,
+                    title=f"{contract.gym.name} has offered you a contract",
+                    detail="Prices and dates are waiting for your answer.",
+                    gym_name=contract.gym.name,
+                    url_name="corporate:portal_contract_detail",
+                    url_arg=str(contract.public_id),
+                )
+            )
+        elif contract.ended_on:
+            items.append(
+                Item(
+                    kind="contract_ended",
+                    when=contract.decided_at or contract.created_at,
+                    title=f"Your contract with {contract.gym.name} ended",
+                    detail="Your staff pay walk-in prices there now.",
+                    gym_name=contract.gym.name,
+                    url_name="corporate:portal_contract_detail",
+                    url_arg=str(contract.public_id),
+                )
+            )
+
+    for bill in CorporateBill.objects.filter(company=company).select_related("gym")[:limit]:
+        items.append(
+            Item(
+                kind="bill_issued",
+                when=bill.created_at,
+                title=f"{bill.gym.name} issued {bill.display_number}",
+                detail=f"{bill.period_start:%B %Y} · due {bill.due_on:%-d %b %Y}",
+                gym_name=bill.gym.name,
+                amount_rwf=bill.total_rwf,
+                url_name="corporate:portal_bill_detail",
+                url_arg=str(bill.public_id),
+            )
+        )
+
+    for report in (
+        PaymentReport.objects.filter(company=company)
+        .exclude(outcome="")
+        .select_related("bill", "bill__gym")[:limit]
+    ):
+        found = report.outcome == ReportOutcome.CONFIRMED
+        items.append(
+            Item(
+                kind="payment_found" if found else "payment_not_found",
+                when=report.decided_at,
+                title=(
+                    f"{report.bill.gym.name} found your payment"
+                    if found
+                    else f"{report.bill.gym.name} could not find your payment"
+                ),
+                detail=(
+                    f"{report.bill.display_number} · transfer {report.reference}"
+                    if found
+                    else f"{report.bill.display_number} · {report.decided_note}"
+                ),
+                gym_name=report.bill.gym.name,
+                amount_rwf=report.amount_rwf,
+                url_name="corporate:portal_bill_detail",
+                url_arg=str(report.bill.public_id),
+            )
+        )
+
+    for flag in (
+        Flag.objects.filter(company=company)
+        .exclude(kind=FlagKind.DISPUTED)  # the company's own question is not news to it
+        .select_related("gym", "visit__employee__person")
+        .order_by("-raised_at")[:limit]
+    ):
+        items.append(
+            Item(
+                kind="visit_flagged",
+                when=flag.raised_at,
+                title=f"A visit by {flag.visit.employee.full_name} was flagged",
+                detail=flag.message or flag.get_kind_display(),
+                gym_name=flag.gym.name,
+                url_name="corporate:portal_visits",
+            )
+        )
+
+    items = [item for item in items if item.when is not None]
+    items.sort(key=lambda item: item.when, reverse=True)
+    return items[:limit]
+
+
+def unseen_count(officer: CompanyOfficer) -> int:
+    """How much has happened since this officer last opened the page."""
+    since = officer.notifications_seen_at
+    items = notifications(officer.company, limit=50)
+    if since is None:
+        return len(items)
+    return sum(1 for item in items if item.when > since)
+
+
+def mark_notifications_seen(officer: CompanyOfficer) -> None:
+    officer.notifications_seen_at = timezone.now()
+    officer.save(update_fields=["notifications_seen_at"])
+
+
 def lines_by_service(bill: CorporateBill) -> list[tuple[str, list[BillLine], int]]:
     """The bill's lines grouped by service, like the paper lists: (service, lines, total)."""
     groups: dict[str, list[BillLine]] = {}
@@ -1538,6 +1713,144 @@ def record_bill_payment(
         details={"reference": reference},
     )
     return payment
+
+
+# --- The company says it has paid; the gym confirms -------------------------
+
+
+@transaction.atomic
+def report_bill_payment(
+    *,
+    by: CompanyOfficer,
+    bill: CorporateBill,
+    amount_rwf: int,
+    reference: str,
+    paid_on: date,
+    note: str = "",
+) -> PaymentReport:
+    """
+    The company tells the gym it has paid a bill.
+
+    Nothing about the bill changes. The gym still has to find the money and
+    confirm it; until then the bill owes exactly what it owed before.
+    """
+    _require_officer(by)
+    _same_company(by, bill)
+    if PaymentReport.objects.filter(bill=bill, outcome="").exists():
+        raise InvalidDetails("bill", "already_reported")
+    reference = _clean(reference)
+    if not reference:
+        raise InvalidDetails("reference", "required")
+    if not isinstance(amount_rwf, int) or isinstance(amount_rwf, bool) or amount_rwf <= 0:
+        raise InvalidDetails("amount_rwf", "out_of_range")
+    if amount_rwf > bill_state(bill).owed_rwf:
+        raise InvalidDetails("amount_rwf", "more_than_owed")
+    if paid_on > timezone.localdate():
+        raise InvalidDetails("paid_on", "future")
+    report = PaymentReport.objects.create(
+        gym=bill.gym,
+        bill=bill,
+        company=by.company,
+        amount_rwf=amount_rwf,
+        reference=reference[:60],
+        paid_on=paid_on,
+        note=_clean(note)[:300],
+        reported_by=by.person,
+    )
+    log(
+        by.company,
+        by.person,
+        "bill.payment_reported",
+        f"RWF {amount_rwf:,} reported as paid for {bill.display_number} at {bill.gym.name}",
+        reference=reference,
+    )
+    # No audit entry here. The gym's audit trail is written in the gym's own
+    # session, and this runs in the company's: the audit table's policy
+    # rightly refuses a row with no gym behind it. The company's log above,
+    # and the report itself, are the record until the gym answers it.
+    return report
+
+
+@transaction.atomic
+def confirm_payment_report(
+    *, by: StaffAssignment, report: PaymentReport, idempotency_key
+) -> BillPayment:
+    """
+    The gym found the money. This is the moment it becomes a payment.
+
+    The amount recorded is the one the company reported: a gym that received
+    something different rejects the report and records what actually arrived.
+    """
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, report)
+    if not report.is_open:
+        raise InvalidDetails("report", "already_decided")
+    payment = record_bill_payment(
+        by=by,
+        bill=report.bill,
+        amount_rwf=report.amount_rwf,
+        reference=report.reference,
+        received_on=report.paid_on,
+        idempotency_key=idempotency_key,
+    )
+    report.outcome = ReportOutcome.CONFIRMED
+    report.decided_by = by.person
+    report.decided_at = timezone.now()
+    report.payment = payment
+    report.save(update_fields=["outcome", "decided_by", "decided_at", "payment"])
+    # Nothing is written to the company's log from here: this runs in the
+    # gym's session, and that log belongs to the company. The company reads
+    # the answer off the report itself, which both sides can see.
+    return payment
+
+
+@transaction.atomic
+def reject_payment_report(*, by: StaffAssignment, report: PaymentReport, reason: str):
+    """
+    The gym could not find the money. The company is told why.
+
+    The report stays, with the reason on it, so neither side can later claim
+    the other said nothing.
+    """
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, report)
+    if not report.is_open:
+        raise InvalidDetails("report", "already_decided")
+    reason = _clean(reason)
+    if not reason:
+        raise InvalidDetails("reason", "required")
+    report.outcome = ReportOutcome.REJECTED
+    report.decided_note = reason[:300]
+    report.decided_by = by.person
+    report.decided_at = timezone.now()
+    report.save(update_fields=["outcome", "decided_note", "decided_by", "decided_at"])
+    audit.record(
+        action="corporate.payment_report_rejected",
+        summary=f"Payment reported by {report.company.name} was not found: {reason}",
+        gym=by.gym,
+        actor=by.person,
+        target=report,
+    )
+    return report
+
+
+def open_report_for(bill: CorporateBill) -> PaymentReport | None:
+    """The report waiting for an answer on this bill, if there is one."""
+    return PaymentReport.objects.filter(bill=bill, outcome="").select_related("bill").first()
+
+
+def open_reports_for_gym(gym: Gym):
+    """Payments companies say they have made, which this gym has not answered."""
+    return (
+        PaymentReport.objects.for_gym(gym)
+        .filter(outcome="")
+        .select_related("bill", "company")
+        .order_by("reported_at")
+    )
+
+
+def reports_for_bill(bill: CorporateBill):
+    return PaymentReport.objects.filter(bill=bill).select_related("decided_by", "reported_by")
 
 
 @transaction.atomic

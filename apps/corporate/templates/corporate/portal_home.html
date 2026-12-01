@@ -4,25 +4,65 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{{ month.start|date:"F" }} {% translate "so far" %}</h1>
-      <p class="sub">{% blocktranslate with c=request.company.name s=month.start|date:"j" e=month.end|date:"j F" %}{{ c }} staff at your contracted gyms · {{ s }}–{{ e }}{% endblocktranslate %}</p>
+      <h1>{% translate "Overview" %}</h1>
+      <p class="sub">{{ request.company.name }} · {{ today|date:"l j F Y" }} · {% blocktranslate count n=employee_count %}{{ n }} person on your list{% plural %}{{ n }} staff on your list{% endblocktranslate %}</p>
     </div>
-    <div class="actions"><a class="btn" href="{% url 'corporate:portal_visits' %}">{% icon "clock" 16 %}{% translate "Every visit" %}</a><a class="btn btn-primary" href="{% url 'corporate:employee_add' %}">{% icon "plus" 16 %}{% translate "Add employee" %}</a></div>
+    <div class="actions"><a class="btn" href="{% url 'corporate:portal_today' %}">{% icon "clock" 16 %}{% translate "Live attendance" %}</a><a class="btn btn-primary" href="{% url 'corporate:employee_add' %}">{% icon "plus" 16 %}{% translate "Add staff" %}</a></div>
   </div>
 
   {% if pending %}
     <div class="notice notice-warn"><strong>{% translate "Contracts waiting for your approval:" %}</strong>
       {% for c in pending %}<a href="{% url 'corporate:portal_contract_detail' c.public_id %}">{{ c.gym.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>
   {% endif %}
-  {% if warnings %}
-    <div class="notice notice-warn"><strong>{% blocktranslate count n=warnings|length %}{{ n }} visit to check{% plural %}{{ n }} visits to check{% endblocktranslate %}.</strong> <a href="{% url 'corporate:portal_warnings' %}">{% translate "See warnings" %}</a></div>
-  {% endif %}
+
+  {% comment %}
+    The three numbers the officer is asked about: this month, last month,
+    and what is owed right now. "This month" is not billed yet, and the
+    card says so rather than letting it look like a final figure.
+  {% endcomment %}
+  <div class="kpis">
+    <div class="card stat">
+      <span class="stat-label">{% translate "Spent this month" %}</span>
+      <span class="stat-value"><span class="cur">RWF</span>{{ spent_rwf|thousands }}</span>
+      <span class="stat-foot">{% blocktranslate with s=month.start|date:"j" e=month.end|date:"j M" %}{{ s }}–{{ e }} · not billed yet{% endblocktranslate %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Spent last month" %}</span>
+      <span class="stat-value"><span class="cur">RWF</span>{{ last_spent_rwf|thousands }}</span>
+      <span class="stat-foot">{{ last_month|date:"F Y" }}</span>
+    </div>
+    <a class="card stat card-link {% if owed_rwf %}stat-warn{% endif %}" href="{% url 'corporate:portal_bills' %}">
+      <span class="stat-label">{% translate "Owed now" %}</span>
+      <span class="stat-value"><span class="cur">RWF</span>{{ owed_rwf|thousands }}</span>
+      <span class="stat-foot">
+        {% if overdue %}{% blocktranslate count n=overdue|length %}{{ n }} bill overdue{% plural %}{{ n }} bills overdue{% endblocktranslate %}
+        {% elif unpaid %}{% blocktranslate count n=unpaid|length %}{{ n }} bill to pay{% plural %}{{ n }} bills to pay{% endblocktranslate %}
+        {% else %}{% translate "Everything is paid" %}{% endif %}
+      </span>
+    </a>
+  </div>
 
   <div class="kpis">
-    <div class="card stat"><span class="stat-label">{% translate "Spent so far" %}</span><span class="stat-value"><span class="cur">RWF</span>{{ month.total_rwf|thousands }}</span><span class="stat-foot">{% blocktranslate with a=month.activities v=month.visits %}{{ a }} services in {{ v }} visits{% endblocktranslate %}</span></div>
-    <a class="card stat card-link {% if month.owed_rwf %}stat-warn{% endif %}" href="{% url 'corporate:portal_bills' %}"><span class="stat-label">{% translate "Owed to gyms" %}</span><span class="stat-value"><span class="cur">RWF</span>{{ month.owed_rwf|thousands }}</span><span class="stat-foot">{% translate "Bills issued and not fully paid" %}</span></a>
-    <div class="card stat"><span class="stat-label">{% translate "Came 4+ times" %}</span><span class="stat-value">{{ month.active }} <span class="cur">/ {{ month.listed }}</span></span><span class="stat-foot">{% translate "of the staff on your list" %}</span></div>
-    <a class="card stat card-link" href="{% url 'corporate:portal_league' %}"><span class="stat-label">{% translate "League" %}</span><span class="stat-value">{% if league_mine %}{{ league_mine.rank }}<span class="cur"> / {{ league|length }}</span>{% else %}—{% endif %}</span><span class="stat-foot">{% if league %}{% blocktranslate with name=league.0.name %}{{ name }} leads{% endblocktranslate %}{% else %}{% translate "Not ranked yet" %}{% endif %}</span></a>
+    <a class="card stat card-link" href="{% url 'corporate:portal_today' %}">
+      <span class="stat-label">{% translate "In today" %}</span>
+      <span class="stat-value">{{ here_today }}</span>
+      <span class="stat-foot">{% blocktranslate with a=spent_today_rwf|thousands %}RWF {{ a }} so far today{% endblocktranslate %}</span>
+    </a>
+    <a class="card stat card-link {% if to_verify_count %}stat-warn{% endif %}" href="{% url 'corporate:portal_visits' %}">
+      <span class="stat-label">{% translate "Visits to check" %}</span>
+      <span class="stat-value">{{ to_verify_count }}</span>
+      <span class="stat-foot">{% if to_verify_count %}{% translate "Held off the bill until settled" %}{% else %}{% translate "Nothing to check" %}{% endif %}</span>
+    </a>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Came 4+ times" %}</span>
+      <span class="stat-value">{{ month.active }} <span class="cur">/ {{ month.listed }}</span></span>
+      <span class="stat-foot">{% translate "of the staff on your list" %}</span>
+    </div>
+    <a class="card stat card-link" href="{% url 'corporate:portal_league' %}">
+      <span class="stat-label">{% translate "League" %}</span>
+      <span class="stat-value">{% if league_mine %}{{ league_mine.rank }}<span class="cur"> / {{ league|length }}</span>{% else %}—{% endif %}</span>
+      <span class="stat-foot">{% if league %}{% blocktranslate with name=league.0.name %}{{ name }} leads{% endblocktranslate %}{% else %}{% translate "Not ranked yet" %}{% endif %}</span>
+    </a>
   </div>
 
   <section class="card stack">

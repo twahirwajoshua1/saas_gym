@@ -1,0 +1,26 @@
+{% extends "layouts/company.html" %}
+{% load i18n %}
+{% comment %}
+  Live attendance: who is in today. The figures and the table live in
+  _live_attendance.html, which this page asks for again every thirty
+  seconds, so an officer can leave it open on a screen.
+{% endcomment %}
+{% block title %}{% translate "Live attendance" %}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Live attendance" %}</h1>
+      <p class="muted">{{ day|date:"l j F Y" }}</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-small" href="{% url 'corporate:portal_visits' %}">{% translate "The whole month" %}</a>
+    </div>
+  </div>
+
+  <div id="live-attendance"
+       hx-get="{% url 'corporate:portal_today' %}"
+       hx-trigger="every 30s"
+       hx-swap="innerHTML">
+    {% include "corporate/_live_attendance.html" %}
+  </div>
+{% endblock %}

@@ -1,8 +1,8 @@
 {% extends "layouts/company.html" %}
 {% load i18n %}
-{% block title %}{% translate "Gyms and contracts" %}{% endblock %}
+{% block title %}{% translate "Partner facility" %}{% endblock %}
 {% block content %}
-  <div class="page-head"><div><h1>{% translate "Gyms and contracts" %}</h1></div></div>
+  <div class="page-head"><div><h1>{% translate "Partner facility" %}</h1><p class="muted">{% translate "The gyms you have an agreement with, and the prices each one charges you." %}</p></div></div>
   <div class="card stack">
     <h2>{% translate "Your company code" %}</h2>
     <p class="stat-value">{{ company.code }}</p>
@@ -14,7 +14,10 @@
       <li>
         <div class="item-main"><a href="{% url 'corporate:portal_contract_detail' c.public_id %}"><strong>{{ c.gym.name }}</strong></a>
           <span class="muted small">{{ c.start_date|date:"j M Y" }} – {{ c.last_day|date:"j M Y" }} · {% blocktranslate with d=c.payment_days %}pay within {{ d }} days{% endblocktranslate %}</span></div>
-        {% if c.status == "proposed" %}<span class="badge badge-warn">{% translate "Needs your approval" %}</span>{% elif c.status == "approved" %}<span class="badge badge-on">{% translate "Approved" %}</span>{% else %}<span class="badge badge-off">{% translate "Declined" %}</span>{% endif %}
+        <div class="item-actions">
+          {% if c.status == "proposed" %}<span class="badge badge-warn">{% translate "Needs your approval" %}</span>{% elif c.status == "approved" %}<span class="badge badge-on">{% translate "Approved" %}</span>{% else %}<span class="badge badge-off">{% translate "Declined" %}</span>{% endif %}
+          <a class="btn btn-small" href="{% url 'corporate:portal_contract_detail' c.public_id %}">{% translate "Prices" %}</a>
+        </div>
       </li>
       {% if forloop.last %}</ul>{% endif %}
     {% empty %}

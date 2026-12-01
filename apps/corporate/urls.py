@@ -47,6 +47,16 @@ urlpatterns = [
     path("gym/companies/bills/<uuid:public_id>/", views.bill_detail, name="bill_detail"),
     path("gym/companies/bills/<uuid:public_id>/pay/", views.bill_payment, name="bill_payment"),
     path(
+        "gym/companies/reports/<uuid:public_id>/confirm/",
+        views.report_confirm,
+        name="report_confirm",
+    ),
+    path(
+        "gym/companies/reports/<uuid:public_id>/reject/",
+        views.report_reject,
+        name="report_reject",
+    ),
+    path(
         "gym/companies/payments/<uuid:public_id>/reverse/",
         views.bill_payment_reverse,
         name="bill_payment_reverse",
@@ -96,7 +106,14 @@ urlpatterns = [
         portal.warning_accept,
         name="portal_warning_accept",
     ),
+    path("company/today/", portal.today, name="portal_today"),
+    path("company/notifications/", portal.notifications, name="portal_notifications"),
     path("company/bills/", portal.bill_list, name="portal_bills"),
+    path(
+        "company/bills/<uuid:public_id>/report-payment/",
+        portal.bill_report_payment,
+        name="portal_bill_report_payment",
+    ),
     path("company/league/", portal.league, name="portal_league"),
     path("company/bills/<uuid:public_id>/", portal.bill_detail, name="portal_bill_detail"),
 ]

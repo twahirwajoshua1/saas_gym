@@ -30,6 +30,7 @@ from apps.corporate.models import (
     CorporateVisit,
     Employee,
     Flag,
+    PaymentReport,
     VisitActivity,
 )
 from apps.corporate.tenancy import select_company
@@ -585,7 +586,11 @@ def bill_list(request):
     return render(
         request,
         "corporate/gym_bills.html",
-        {"bills": services.bills_for_gym(request.gym), "ready": ready},
+        {
+            "bills": services.bills_for_gym(request.gym),
+            "ready": ready,
+            "reports": services.open_reports_for_gym(request.gym),
+        },
     )
 
 
@@ -628,6 +633,8 @@ def bill_detail(request, public_id):
             "payments": BillPayment.objects.for_gym(request.gym)
             .filter(bill=bill)
             .select_related("reversal"),
+            "reports": services.reports_for_bill(bill),
+            "open_report": services.open_report_for(bill),
             "side": "gym",
             "layout": "layouts/gym.html",
             "key": uuid.uuid4(),
@@ -661,6 +668,53 @@ def bill_payment(request, public_id):
     else:
         messages.success(request, _("Payment recorded."))
     return redirect("corporate:bill_detail", public_id=bill.public_id)
+
+
+def _payment_report(request, public_id) -> PaymentReport:
+    return get_object_or_404(
+        PaymentReport.objects.for_gym(request.gym).select_related("bill", "company"),
+        public_id=public_id,
+    )
+
+
+@corporate_gym(*MANAGER_ROLES)
+@require_POST
+def report_confirm(request, public_id):
+    """The money the company reported is in the account. Record it."""
+    report = _payment_report(request, public_id)
+    try:
+        key = uuid.UUID(request.POST.get("key", ""))
+    except ValueError as error:
+        raise PermissionDenied("Missing form code.") from error
+    try:
+        services.confirm_payment_report(by=request.assignment, report=report, idempotency_key=key)
+    except InvalidDetails as problem:
+        messages.error(request, error_text(problem))
+    else:
+        messages.success(
+            request,
+            _("Payment of %(amount)s recorded for %(number)s.")
+            % {"amount": f"RWF {report.amount_rwf:,}", "number": report.bill.display_number},
+        )
+    return redirect("corporate:bill_detail", public_id=report.bill.public_id)
+
+
+@corporate_gym(*MANAGER_ROLES)
+@require_POST
+def report_reject(request, public_id):
+    """The money is not there. The company is told why."""
+    report = _payment_report(request, public_id)
+    try:
+        services.reject_payment_report(
+            by=request.assignment, report=report, reason=request.POST.get("reason", "")
+        )
+    except InvalidDetails as problem:
+        messages.error(request, error_text(problem))
+    else:
+        messages.success(
+            request, _("%(company)s has been told.") % {"company": report.company.name}
+        )
+    return redirect("corporate:bill_detail", public_id=report.bill.public_id)
 
 
 @corporate_gym(*OWNER_ONLY)

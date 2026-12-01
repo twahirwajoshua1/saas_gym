@@ -40,6 +40,13 @@ EMPLOYEE_ERRORS = {
     ("employee_number", "duplicate"): _("Another employee already has this number."),
     ("pin", "invalid"): _("The PIN must be exactly 4 digits."),
     ("message", "required"): _("Say what is wrong with this visit."),
+    ("reference", "required"): _("Enter the transfer reference from your bank."),
+    ("amount_rwf", "out_of_range"): _("Enter the amount you paid, in figures."),
+    ("amount_rwf", "more_than_owed"): _("That is more than this bill still owes."),
+    ("paid_on", "future"): _("Choose the day you paid. It cannot be in the future."),
+    ("bill", "already_reported"): _(
+        "You have already told the gym about a payment on this bill. Wait for them to answer it."
+    ),
     ("status", "not_proposed"): _("This contract has already been decided."),
     ("file", "headings"): _(
         "The file needs columns named Name, Phone and Employee number (Department is optional)."
@@ -67,24 +74,52 @@ def _month(request):
 
 @company_required
 def portal_home(request):
+    """
+    The officer's overview: what this month has cost so far, what last month
+    came to, and what is owed right now.
+
+    "This month" counts visits at the contract price for the days gone by.
+    No bill exists for it yet and a questioned visit can still come off it,
+    so the page says so rather than letting the number look final.
+    """
     company = request.company
     today = timezone.localdate()
+    last_month = today.replace(day=1) - timedelta(days=1)
+    this_month = services.company_month(company, today)
+    previous = services.company_month(company, last_month)
+
     mine, league = services.league_place(company.id, today)
+    unpaid = [bill for bill in services.bills_for_company(company) if bill.owed_rwf > 0]
+    waiting = [item for item in services.to_verify(company) if not item.waiting_on_gym]
+    visits_today = services.visits_for_company(company, today, today)
     return render(
         request,
         "corporate/portal_home.html",
         {
-            "month": services.company_month(company, today),
+            "month": this_month,
+            "spent_rwf": this_month["total_rwf"],
+            "last_spent_rwf": previous["total_rwf"],
+            "last_month": last_month,
+            "owed_rwf": sum(bill.owed_rwf for bill in unpaid),
+            "overdue": [bill for bill in unpaid if bill.overdue],
+            "unpaid": unpaid,
             "league": league,
             "league_mine": mine,
             "departments": services.department_league(company, today)[:6],
-            "warnings": services.open_flags_for_company(company)[:10],
+            "to_verify": waiting[:5],
+            "to_verify_count": len(waiting),
             "pending": Contract.objects.filter(
                 company=company, status=ContractStatus.PROPOSED
             ).select_related("gym"),
-            "unpaid": [b for b in services.bills_for_company(company) if b.owed_rwf > 0],
             "employee_count": services.employees_for(company).count(),
-            "today": timezone.localdate(),
+            "here_today": len({visit.employee_id for visit in visits_today}),
+            "spent_today_rwf": sum(
+                a.price_rwf
+                for visit in visits_today
+                for a in visit.activities.all()
+                if a.cancelled_at is None
+            ),
+            "today": today,
         },
     )
 
@@ -424,7 +459,7 @@ def warning_accept(request, public_id):
     flag = get_object_or_404(Flag.objects.filter(company=request.company), public_id=public_id)
     services.settle_flag(by=request.officer, flag=flag, note=request.POST.get("note", ""))
     messages.success(request, _("Accepted. The visit will go on the next bill."))
-    return redirect("corporate:portal_warnings")
+    return redirect(request.POST.get("next") or "corporate:portal_visits")
 
 
 # --- League ---------------------------------------------------------------------------
@@ -473,7 +508,95 @@ def bill_detail(request, public_id):
             "bill": bill,
             "groups": services.lines_by_service(bill),
             "payments": BillPayment.objects.filter(bill=bill).select_related("reversal"),
+            "reports": services.reports_for_bill(bill),
+            "open_report": services.open_report_for(bill),
             "side": "company",
             "layout": "layouts/company.html",
         },
     )
+
+
+@company_required
+def bill_report_payment(request, public_id):
+    """
+    The company tells the gym it has paid: date, amount and the transfer
+    reference. The bill still owes the same until the gym confirms it.
+    """
+    bill = get_object_or_404(
+        CorporateBill.objects.filter(company=request.company).select_related("gym"),
+        public_id=public_id,
+    )
+    state = services.bill_state(bill)
+    values = {
+        "amount_rwf": str(state.owed_rwf),
+        "reference": "",
+        "paid_on": timezone.localdate().isoformat(),
+        "note": "",
+    }
+    error = ""
+    if request.method == "POST":
+        values = {field: (request.POST.get(field) or "").strip() for field in values}
+        try:
+            services.report_bill_payment(
+                by=request.officer,
+                bill=bill,
+                amount_rwf=int(values["amount_rwf"] or 0),
+                reference=values["reference"],
+                paid_on=parse_date(values["paid_on"]) or timezone.localdate(),
+                note=values["note"],
+            )
+        except ValueError:
+            error = _("Enter the amount in figures, with no spaces.")
+        except InvalidDetails as problem:
+            error = _error(problem)
+        else:
+            messages.success(
+                request,
+                _("%(gym)s has been told. The bill stays open until they confirm it.")
+                % {"gym": bill.gym.name},
+            )
+            return redirect("corporate:portal_bill_detail", public_id=bill.public_id)
+    return render(
+        request,
+        "corporate/portal_report_payment.html",
+        {"bill": bill, "state": state, "values": values, "error": error},
+    )
+
+
+@company_required
+def notifications(request):
+    """
+    What has happened to this company, newest first.
+
+    Opening the page marks it seen, so the count beside the menu means
+    "since you last looked" rather than a number that never goes down.
+    """
+    items = services.notifications(request.company)
+    seen_before = request.officer.notifications_seen_at
+    for item in items:
+        item.is_new = seen_before is None or item.when > seen_before
+    services.mark_notifications_seen(request.officer)
+    return render(request, "corporate/portal_notifications.html", {"items": items})
+
+
+@company_required
+def today(request):
+    """
+    Who is in today, what they used and what it has cost so far.
+
+    The page asks for itself again every thirty seconds, so an officer
+    watching it sees arrivals without touching anything.
+    """
+    day = timezone.localdate()
+    visits = services.visits_for_company(request.company, day, day)
+    spent = sum(a.price_rwf for v in visits for a in v.activities.all() if a.cancelled_at is None)
+    context = {
+        "visits": visits,
+        "day": day,
+        "spent": spent,
+        "people": len({visit.employee_id for visit in visits}),
+        "now": timezone.localtime(),
+    }
+    if request.headers.get("HX-Request"):
+        return render(request, "corporate/_live_attendance.html", context)
+    return render(request, "corporate/portal_today.html", context)

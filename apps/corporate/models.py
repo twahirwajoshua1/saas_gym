@@ -60,6 +60,10 @@ class CompanyOfficer(models.Model):
     person = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="company_roles")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    # When this officer last opened the notification page. What is newer than
+    # this is what the menu counts, so the number means "since you looked"
+    # rather than "how many there have ever been".
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -371,6 +375,56 @@ class PaymentReversal(GymOwnedModel):
     reason = models.CharField(max_length=300)
     reversed_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ReportOutcome(models.TextChoices):
+    CONFIRMED = "confirmed", "The gym found the money"
+    REJECTED = "rejected", "The gym could not find it"
+
+
+class PaymentReport(GymOwnedModel):
+    """
+    The company saying it has paid a bill: the date, the amount and the
+    transfer reference.
+
+    This is a claim, not money. It changes nothing the bill owes. Only the
+    gym can turn it into a payment, by confirming that the transfer arrived,
+    and the database enforces that split: the company may add a report and
+    never decide one, the gym may decide one and never add one.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    bill = models.ForeignKey(CorporateBill, on_delete=models.PROTECT, related_name="reports")
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    amount_rwf = models.PositiveIntegerField()
+    reference = models.CharField(max_length=60)
+    paid_on = models.DateField()
+    note = models.CharField(max_length=300, blank=True)
+    reported_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    reported_at = models.DateTimeField(default=timezone.now)
+    outcome = models.CharField(max_length=9, choices=ReportOutcome.choices, blank=True)
+    decided_note = models.CharField(max_length=300, blank=True)
+    decided_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    # The payment the gym recorded when it confirmed this report.
+    payment = models.ForeignKey(
+        BillPayment, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-reported_at"]
+        constraints = [
+            # One report at a time per bill: a company that has told the gym
+            # once waits for an answer before telling it again.
+            models.UniqueConstraint(
+                fields=["bill"], condition=Q(outcome=""), name="one_open_report_per_bill"
+            ),
+            models.CheckConstraint(condition=Q(amount_rwf__gt=0), name="payment_report_positive"),
+        ]
+
+    @property
+    def is_open(self) -> bool:
+        return not self.outcome
 
 
 class CorporateSequence(GymOwnedModel):
