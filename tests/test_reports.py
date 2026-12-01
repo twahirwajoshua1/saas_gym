@@ -147,7 +147,9 @@ def test_check_ins_are_listed_newest_first(gym, package):
     came_in(gym, first, days(-3))
     came_in(gym, second)
 
-    figures = report(gym)
+    # An explicit stretch of days, so that this still holds on the 1st of a
+    # month, when "this month so far" would not reach back three days.
+    figures = services.gym_report(gym.gym, start=days(-7), end=today())
 
     assert figures.visits_count == 2
     assert [visit.member.full_name for visit in figures.visits] == ["Came Today", "Came Monday"]

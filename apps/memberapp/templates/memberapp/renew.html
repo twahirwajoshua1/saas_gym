@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% comment %}
+  What the member could renew into. Nothing is bought on this page: it is a
+  price list with the member's own package at the top.
+{% endcomment %}
+{% block title %}{% translate "Renew" %} · {{ gym_name }}{% endblock %}
+{% block body %}
+  <main class="plain" style="align-items:flex-start">
+    <div class="plain-card stack">
+      <div>
+        <p class="small muted">{{ gym_name }}</p>
+        <h1>{% translate "Renew your membership" %}</h1>
+      </div>
+
+      {% if status.allowed %}
+        <p class="small muted">{% blocktranslate with day=status.membership.end_date|date:"j F Y" %}Your membership runs until {{ day }}. A renewal starts the day after it ends.{% endblocktranslate %}</p>
+      {% elif status.reason == "expired" %}
+        <p class="small muted">{% blocktranslate with day=status.membership.end_date|date:"j F Y" %}Your membership ended on {{ day }}.{% endblocktranslate %}</p>
+      {% endif %}
+
+      {% if offers %}
+        <ul class="item-list">
+          {% for offer in offers %}
+            <li>
+              <div class="item-main">
+                <div>
+                  <strong>{{ offer.package.name }}</strong>
+                  {% if offer.is_current %}<span class="badge badge-info">{% translate "The one you have" %}</span>{% endif %}
+                </div>
+                <span class="muted small">
+                  {% blocktranslate with start=offer.start|date:"j M" end=offer.end|date:"j M Y" %}{{ start }} to {{ end }}{% endblocktranslate %}
+                  {% if offer.services %}· {{ offer.services|join:", " }}{% endif %}
+                </span>
+              </div>
+              <div class="item-actions">
+                <strong class="amount">{{ offer.price_rwf|rwf }}</strong>
+                <a class="btn btn-small" href="{% url 'memberapp:card_renew_confirm' member.card_token offer.package.public_id %}">{% translate "Choose" %}</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">{% translate "This gym has no memberships on sale right now. Ask at reception." %}</p>
+      {% endif %}
+
+      <p><a href="{% url 'memberapp:card' member.card_token %}">{% translate "Back to your card" %}</a></p>
+    </div>
+  </main>
+{% endblock %}

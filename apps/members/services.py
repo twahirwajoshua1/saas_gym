@@ -616,6 +616,23 @@ def current_membership(member: Member, on: date | None = None) -> Membership | N
     )
 
 
+def last_membership(member: Member) -> Membership | None:
+    """
+    The member's most recent membership, running or finished.
+
+    Used to offer "the one you were on" when a member renews, which is why a
+    membership that ended last month still counts. A cancelled one does not:
+    it was undone.
+    """
+    return (
+        memberships_for(member)
+        .filter(cancelled_at__isnull=True)
+        .select_related("package")
+        .order_by("-end_date", "-id")
+        .first()
+    )
+
+
 def next_start_date(member: Member) -> date:
     """
     The natural start for a new membership: the day after the member's last

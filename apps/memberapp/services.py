@@ -7,13 +7,17 @@ same thing.
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 import segno
+from django.http import Http404
 
 from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.core.templatetags.phones import phone_masked
-from apps.members.models import Member
+from apps.members import services as members
+from apps.members.durations import end_date_for
+from apps.members.models import Member, PackageKind
 
 
 @dataclass
@@ -69,6 +73,64 @@ def card_as_data(summary: CardSummary) -> dict:
             for p in summary.receipts
         ],
     }
+
+
+# --- Renewing, from the member's own card -----------------------------------
+
+
+@dataclass
+class Renewal:
+    """
+    One thing the member could renew into: a package, what it costs, what it
+    covers, and the days it would run.
+
+    Nothing here is written down. It is an offer on a screen until the member
+    pays, and paying is not built yet.
+    """
+
+    package: object
+    price_rwf: int
+    start: date
+    end: date
+    services: list[str]
+    is_current: bool
+
+
+def renewal_choices(member: Member) -> list[Renewal]:
+    """
+    What this member could renew into, the one they are already on first.
+
+    Only memberships are offered: a book of visits is a different purchase,
+    not a renewal, and buying one is still done at the desk.
+    """
+    on_now = members.current_membership(member) or members.last_membership(member)
+    on_now_id = on_now.package_id if on_now else None
+    start = members.next_start_date(member)
+
+    offers = []
+    for package in members.packages_on_sale(member.gym):
+        if package.kind != PackageKind.TIME or not package.expires:
+            continue
+        offers.append(
+            Renewal(
+                package=package,
+                price_rwf=package.price_rwf,
+                start=start,
+                end=end_date_for(start, package.duration_count, package.duration_unit),
+                services=[service.name for service in package.included_services.all()],
+                is_current=package.pk == on_now_id,
+            )
+        )
+    offers.sort(key=lambda offer: (not offer.is_current, offer.price_rwf))
+    return offers
+
+
+def renewal_for(member: Member, package) -> Renewal:
+    """The one offer the member picked, worked out the same way as the list."""
+    for offer in renewal_choices(member):
+        if offer.package.pk == package.pk:
+            return offer
+    raise Http404("That package is not on sale.")
 
 
 def qr_svg(text: str, scale: int = 6) -> str:

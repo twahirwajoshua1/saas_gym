@@ -22,12 +22,13 @@ from apps.attendance import services as attendance
 from apps.classes import services as classes
 from apps.classes.models import ClassSession, PersonalSession, TrainerProfile
 from apps.core import streaks, tenant_db
+from apps.core.templatetags.phones import phone_masked
 from apps.gyms.models import Branch
 from apps.gyms.permissions import FRONT_DESK_ROLES
 from apps.gyms.tenancy import gym_required
 from apps.memberapp import services
 from apps.members import services as members
-from apps.members.models import Member
+from apps.members.models import Member, Package
 from apps.modules import services as module_services
 from apps.modules.catalog import TRAINING_CLASSES
 
@@ -96,6 +97,9 @@ def card(request, token):
                 "my_classes": classes.bookings_for(member)[:5],
                 "my_trainer_sessions": classes.personal_sessions_for(member)[:5],
                 "to_review": _waiting_for_a_review(member),
+                # No point offering a renewal at a gym that sells no
+                # memberships, or to a member already paid up for months.
+                "renew_on": bool(services.renewal_choices(member)),
             },
         )
     )
@@ -173,6 +177,59 @@ def _chosen_branch(request, member, branches):
     if last is not None:
         return last.branch
     return member.branch
+
+
+@require_GET
+def card_renew(request, token):
+    """
+    What the member could renew into: the package they are on first, then the
+    others the gym sells, each with its price and the days it would cover.
+
+    Nothing is bought here. The member picks one and the next page says what
+    it would cost and how to pay for it.
+    """
+    member = _member_for_token(token)
+    offers = services.renewal_choices(member)
+    return _private(
+        render(
+            request,
+            "memberapp/renew.html",
+            {
+                "member": member,
+                "gym_name": member.gym.name,
+                "offers": offers,
+                "status": attendance.assess(member),
+            },
+        )
+    )
+
+
+@require_GET
+def card_renew_confirm(request, token, public_id):
+    """
+    The one package the member picked: price, what it covers, the days it
+    would run, and the number that would be charged.
+
+    Paying is not built yet, so this page says so plainly rather than showing
+    a button that does nothing.
+    """
+    member = _member_for_token(token)
+    package = get_object_or_404(
+        Package.objects.for_gym(member.gym).filter(is_active=True), public_id=public_id
+    )
+    offer = services.renewal_for(member, package)
+    return _private(
+        render(
+            request,
+            "memberapp/renew_confirm.html",
+            {
+                "member": member,
+                "gym_name": member.gym.name,
+                "offer": offer,
+                "phone_masked": phone_masked(member.person.phone),
+            },
+        )
+    )
 
 
 @require_GET

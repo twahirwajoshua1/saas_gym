@@ -6,9 +6,10 @@ with the restricted database role, as in real use.
 """
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
+import time_machine
 from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError, transaction
 from django.test import Client
@@ -33,6 +34,8 @@ from apps.modules import services as module_services
 from apps.modules.catalog import ATTENDANCE_ACCESS, CORPORATE_WELLNESS, PAYMENTS_FINANCE
 
 pytestmark = pytest.mark.django_db
+
+KIGALI = timezone.get_fixed_timezone(120)
 
 
 @pytest.fixture
@@ -318,21 +321,23 @@ def test_the_league_ranks_companies_by_share_of_active_staff(alpha, company_setu
     assert [r.name for r in rows] == ["Small Co", "WASAC Test"] or [r.name for r in rows] == [
         "WASAC Test"
     ]
-    # Four visits this month put WASAC's only employee (100%) on top.
-    today = timezone.localdate()
-    for days_ago in range(4):
-        CorporateVisit.objects.create(
-            gym=alpha.gym,
-            company=created.company,
-            contract=created.company.contracts.get(),
-            employee=employee,
-            branch=branch,
-            checked_in_on=today.replace(day=1) + timedelta(days=days_ago)
-            if today.day >= 4
-            else today - timedelta(days=days_ago),
-            method="phone",
-        )
-    rows = corp.league(today)
+    # Four visits this month put WASAC's only employee (100%) on top. The
+    # league counts from the first of the month and an employee may come once
+    # a day, so four of them need a month at least four days old: the clock is
+    # held on the 20th rather than letting the test fail on the 1st.
+    with time_machine.travel(datetime(2027, 1, 20, 9, 0, tzinfo=KIGALI), tick=False):
+        today = timezone.localdate()
+        for offset in range(4):
+            CorporateVisit.objects.create(
+                gym=alpha.gym,
+                company=created.company,
+                contract=created.company.contracts.get(),
+                employee=employee,
+                branch=branch,
+                checked_in_on=today.replace(day=1) + timedelta(days=offset),
+                method="phone",
+            )
+        rows = corp.league(today)
     assert rows[0].name == "WASAC Test" and rows[0].percent == 100
     assert small.company.name not in [r.name for r in rows]  # no staff listed yet
 

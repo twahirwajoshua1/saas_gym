@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load i18n money %}
+{% comment %}
+  The package the member picked, and what paying for it would mean.
+
+  Mobile money is not connected yet, so this page says so instead of showing
+  a button that charges nothing. When the payment work lands, the notice at
+  the bottom becomes the "Pay" button and nothing above it changes.
+{% endcomment %}
+{% block title %}{{ offer.package.name }} · {{ gym_name }}{% endblock %}
+{% block body %}
+  <main class="plain" style="align-items:flex-start">
+    <div class="plain-card stack">
+      <div>
+        <p class="small muted">{{ gym_name }}</p>
+        <h1>{{ offer.package.name }}</h1>
+      </div>
+
+      <div class="card stack">
+        <div class="spread">
+          <span>{% translate "To pay" %}</span>
+          <strong class="amount" style="font-size:1.5rem">{{ offer.price_rwf|rwf }}</strong>
+        </div>
+        <div class="spread">
+          <span>{% translate "Covers" %}</span>
+          <span>{% blocktranslate with start=offer.start|date:"j F Y" end=offer.end|date:"j F Y" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
+        </div>
+        {% if offer.services %}
+          <div class="spread">
+            <span>{% translate "You may use" %}</span>
+            <span>{{ offer.services|join:", " }}</span>
+          </div>
+        {% endif %}
+        <div class="spread">
+          <span>{% translate "Your number" %}</span>
+          <span>{{ phone_masked }}</span>
+        </div>
+      </div>
+
+      <div class="card stack">
+        <p class="notice notice-warn">{% translate "This gym has not connected mobile money yet, so you cannot pay from this page." %}</p>
+        <p class="small">{% translate "Show this screen at reception and pay there. They will start your renewal on the dates above." %}</p>
+      </div>
+
+      <p><a href="{% url 'memberapp:card_renew' member.card_token %}">{% translate "Choose something else" %}</a></p>
+      <p><a href="{% url 'memberapp:card' member.card_token %}">{% translate "Back to your card" %}</a></p>
+    </div>
+  </main>
+{% endblock %}
