@@ -101,6 +101,9 @@ def _member_details(form) -> services.MemberDetails:
         emergency_contact_name=data["emergency_contact_name"],
         emergency_contact_phone=data["emergency_contact_phone"],
         notes=data["notes"],
+        joined_because=data.get("joined_because", ""),
+        invited_by=data.get("invited_by"),
+        joined_note=data.get("joined_note", ""),
     )
 
 

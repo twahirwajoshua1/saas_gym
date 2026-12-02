@@ -10,7 +10,7 @@ from datetime import date, timedelta
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Exists, Max, OuterRef, Subquery
+from django.db.models import Count, Exists, Max, OuterRef, Subquery
 from django.utils import timezone
 
 from apps.attendance.models import CheckIn, CheckInActivity, CheckInMethod, GuestRule, GuestVisit
@@ -320,6 +320,28 @@ def quiet_members(gym: Gym, today: date, after_days: int = 3, before_days: int =
 
 
 # --- Figures for the owner --------------------------------------------------
+
+
+def last_seen_for(gym: Gym, member_ids) -> dict[int, date]:
+    """The day each of these members last came in."""
+    rows = (
+        CheckIn.objects.for_gym(gym)
+        .filter(member_id__in=member_ids)
+        .values("member_id")
+        .annotate(last=Max("checked_in_on"))
+    )
+    return {row["member_id"]: row["last"] for row in rows}
+
+
+def visit_counts(gym: Gym, member_ids, start: date, end: date) -> dict[int, int]:
+    """How many times each of these members came, between two days."""
+    rows = (
+        CheckIn.objects.for_gym(gym)
+        .filter(member_id__in=member_ids, checked_in_on__range=(start, end))
+        .values("member_id")
+        .annotate(times=Count("id"))
+    )
+    return {row["member_id"]: row["times"] for row in rows}
 
 
 def check_ins_between(gym: Gym, start: date, end: date, name: str = ""):

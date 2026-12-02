@@ -1,0 +1,147 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money icons %}
+{% comment %}
+  Is the gym getting bigger or smaller, and why. Written for an owner who
+  has thirty seconds: the net change first, then what it cost, then the
+  people he can still do something about.
+{% endcomment %}
+{% block title %}{% translate "Growth" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Growth" %}</h1>
+      <p class="muted">
+        {% blocktranslate with s=figures.start|date:"j M" e=figures.end|date:"j M Y" %}{{ s }} to {{ e }}{% endblocktranslate %}
+      </p>
+    </div>
+    <div class="page-actions">
+      {% for m in months %}
+        <a class="btn btn-small {% if m == figures.start %}btn-primary{% endif %}" href="?start={{ m|date:'Y-m-d' }}">{{ m|date:"M" }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="card stat">
+      <span class="stat-label">{% translate "Joined" %}</span>
+      <span class="stat-value">{{ figures.joined_count }}</span>
+      <span class="small muted">{% blocktranslate with n=previous.joined_count %}{{ n }} the month before{% endblocktranslate %}</span>
+    </div>
+    <div class="card stat {% if figures.left_count %}stat-warn{% endif %}">
+      <span class="stat-label">{% translate "Left" %}</span>
+      <span class="stat-value">{{ figures.left_count }}</span>
+      <span class="small muted">{% blocktranslate with a=figures.lost_rwf|rwf %}{{ a }} a month gone{% endblocktranslate %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Net" %}</span>
+      <span class="stat-value">{% if figures.net > 0 %}+{% endif %}{{ figures.net }}</span>
+      <span class="small muted">
+        {% if figures.net > 0 %}{% translate "The gym grew" %}
+        {% elif figures.net < 0 %}{% translate "The gym shrank" %}
+        {% else %}{% translate "Running to stand still" %}{% endif %}
+      </span>
+    </div>
+  </div>
+
+  {% comment %}
+    The money line. An owner decides on this, not on member counts.
+  {% endcomment %}
+  {% if figures.at_risk %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "Still paying, stopped coming" %}</h2>
+        <span class="badge badge-warn">{{ figures.at_risk|length }}</span>
+      </div>
+      <p class="small muted">
+        {% blocktranslate with a=figures.at_risk_rwf|rwf %}Worth {{ a }}. Nothing has gone wrong yet, which is why these are the cheapest members to keep.{% endblocktranslate %}
+      </p>
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>{% translate "Member" %}</th><th>{% translate "Last came" %}</th>
+              <th>{% translate "Membership ends" %}</th><th>{% translate "Worth" %}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in figures.at_risk|slice:":12" %}
+              <tr>
+                <td><a href="{% url 'members:member_detail' m.member.public_id %}">{{ m.member.full_name }}</a></td>
+                <td class="nowrap">
+                  {% if m.last_seen_on %}{% blocktranslate count n=m.days_quiet %}{{ n }} day ago{% plural %}{{ n }} days ago{% endblocktranslate %}
+                  {% else %}{% translate "Never" %}{% endif %}
+                </td>
+                <td class="nowrap">{{ m.end_date|date:"j M" }}</td>
+                <td class="amount">{{ m.price_rwf|rwf }}</td>
+                <td><a class="btn btn-small" href="{% url 'members:member_detail' m.member.public_id %}">{% translate "Open" %}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% endif %}
+
+  <div class="split-2">
+    <div class="card stack">
+      <h2>{% translate "Where the new members came from" %}</h2>
+      {% if figures.where_from %}
+        <table class="data">
+          <tbody>
+            {% for row in figures.where_from %}
+              <tr>
+                <td>{% if row.code %}{{ row.label }}{% else %}<span class="muted">{% translate "Not recorded" %}</span>{% endif %}</td>
+                <td class="amount">{{ row.count }}</td>
+                <td class="muted small">{{ row.share }}%</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if not figures.recorded %}
+          <p class="small muted">{% translate "Nobody has been asked yet. The question is on the registration form; one month of answers tells you which of your efforts is working." %}</p>
+        {% endif %}
+      {% else %}
+        <p class="muted">{% translate "Nobody joined in this stretch of days." %}</p>
+      {% endif %}
+    </div>
+
+    <div class="card stack">
+      <h2>{% translate "Trial passes" %}</h2>
+      {% if figures.trials.given %}
+        <table class="data">
+          <tbody>
+            <tr><td>{% translate "Given" %}</td><td class="amount">{{ figures.trials.given }}</td></tr>
+            <tr><td>{% translate "Bought a membership" %}</td><td class="amount">{{ figures.trials.converted }}</td></tr>
+            <tr><td>{% translate "Of every hundred" %}</td><td class="amount">{{ figures.trials.rate }}</td></tr>
+          </tbody>
+        </table>
+        <p><a href="{% url 'dashboard:trials' %}">{% translate "Who is on a trial now" %} →</a></p>
+      {% else %}
+        <p class="muted">{% translate "No trial passes given out. A short pass marked as a trial in Prices is the cheapest way to get a stranger through the door." %}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if figures.left %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "Members lost" %}</h2>
+        <span class="badge badge-off">{{ figures.left_count }}</span>
+      </div>
+      <p class="small muted">{% translate "Their membership ran out and was not renewed. They already know the place, so they are easier to win back than a stranger is to find." %}</p>
+      <ul class="item-list">
+        {% for m in figures.left|slice:":10" %}
+          <li>
+            <div class="item-main">
+              <strong><a href="{% url 'members:member_detail' m.member.public_id %}">{{ m.member.full_name }}</a></strong>
+              <span class="muted small">
+                {% blocktranslate with p=m.package_name d=m.end_date|date:"j M" %}{{ p }} ended {{ d }}{% endblocktranslate %} · {{ m.price_rwf|rwf }}
+              </span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p><a href="{% url 'dashboard:renewals' %}?show=lapsed">{% translate "All of them, with their numbers" %} →</a></p>
+    </div>
+  {% endif %}
+{% endblock %}

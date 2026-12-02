@@ -19,6 +19,24 @@ class PackageKind(models.TextChoices):
     COUNT = "count", "A number of visits"
 
 
+class JoinedBecause(models.TextChoices):
+    """
+    How a member came to the gym.
+
+    Asked once, at the desk, when the member is written down. Without it the
+    gym can count how many joined but never say what brought them, so it
+    cannot tell which of the things it does are working.
+    """
+
+    WALK_IN = "walk_in", "Walked in"
+    INVITED = "invited", "Invited by a member"
+    TRIAL = "trial", "Came on a trial pass"
+    COACH = "coach", "Came for a coach"
+    COMPANY = "company", "Through their company"
+    ONLINE = "online", "Found us online"
+    OTHER = "other", "Something else"
+
+
 class Package(GymOwnedModel):
     """
     Something the gym sells. A package is three things: which services it
@@ -58,6 +76,11 @@ class Package(GymOwnedModel):
     visit_count = models.PositiveSmallIntegerField(null=True, blank=True)
 
     is_active = models.BooleanField(default=True)
+    # A way in, not a membership: a short free or cheap pass the gym gives
+    # someone who has never been. Marked so the gym can count how many of
+    # them went on to buy something, which is the only number that says
+    # whether the offer is working.
+    is_trial = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -179,6 +202,16 @@ class Member(GymOwnedModel):
     card_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
 
     joined_on = models.DateField(default=timezone.localdate)
+    # Where this member came from. Blank on everyone who joined before the
+    # gym started being asked, which is why the figures say "not recorded"
+    # rather than pretending those were walk-ins.
+    joined_because = models.CharField(
+        max_length=8, choices=JoinedBecause.choices, blank=True, db_index=True
+    )
+    invited_by = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="invited"
+    )
+    joined_note = models.CharField(max_length=120, blank=True)
     registered_by = models.ForeignKey(
         Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )

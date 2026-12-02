@@ -1,0 +1,107 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money icons %}
+{% comment %}
+  Trial passes and what became of them. Split by what the desk can still do
+  about each one: the live ones are worth a phone call, the lost ones are
+  only worth learning from.
+{% endcomment %}
+{% block title %}{% translate "Trials" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Trial passes" %}</h1>
+      <p class="muted">{% translate "People given a way in, and whether they stayed." %}</p>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="card stat">
+      <span class="stat-label">{% translate "Given this month" %}</span>
+      <span class="stat-value">{{ figures.given }}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Bought a membership" %}</span>
+      <span class="stat-value">{{ figures.converted }}</span>
+    </div>
+    <div class="card stat {% if figures.given and figures.rate < 30 %}stat-warn{% endif %}">
+      <span class="stat-label">{% translate "Of every hundred" %}</span>
+      <span class="stat-value">{{ figures.rate }}</span>
+      <span class="small muted">{% translate "went on to pay" %}</span>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <div class="card-head">
+      <h2>{% translate "On a trial now" %}</h2>
+      {% if live %}<span class="badge badge-info">{{ live|length }}</span>{% endif %}
+    </div>
+    {% if live %}
+      <p class="small muted">{% translate "Ask these people while they are still coming in. A trial nobody speaks to ends quietly." %}</p>
+      <ul class="item-list">
+        {% for t in live %}
+          <li>
+            <div class="item-main">
+              <strong><a href="{% url 'members:member_detail' t.member.public_id %}">{{ t.member.full_name }}</a></strong>
+              <span class="muted small">
+                {{ t.membership.package_name }} ·
+                {% blocktranslate count n=t.days_left %}{{ n }} day left{% plural %}{{ n }} days left{% endblocktranslate %} ·
+                {% blocktranslate count v=t.visits %}{{ v }} visit{% plural %}{{ v }} visits{% endblocktranslate %}
+              </span>
+              {% if not t.came_back %}
+                <span class="small">{% translate "Has not come back since the first visit." %}</span>
+              {% endif %}
+            </div>
+            <div class="item-actions">
+              {% if t.days_left <= 2 %}<span class="badge badge-warn">{% translate "Ending" %}</span>{% endif %}
+              <a class="btn btn-small btn-primary" href="{% url 'billing:sell' t.member.public_id %}">{% translate "Sell them a membership" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{% translate "Nobody is on a trial. Mark a short package as a trial pass in Prices to start giving them out." %}</p>
+    {% endif %}
+  </div>
+
+  {% if won %}
+    <div class="card stack">
+      <div class="card-head"><h2>{% translate "Stayed" %}</h2><span class="badge badge-on">{{ won|length }}</span></div>
+      <ul class="item-list">
+        {% for t in won %}
+          <li>
+            <div class="item-main">
+              <strong>{{ t.member.full_name }}</strong>
+              <span class="muted small">
+                {% blocktranslate with p=t.bought.package_name d=t.bought.start_date|date:"j M" %}Bought {{ p }} on {{ d }}{% endblocktranslate %}
+                · {{ t.bought.price_rwf|rwf }}
+              </span>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if lost %}
+    <div class="card stack">
+      <div class="card-head"><h2>{% translate "Ended without buying" %}</h2><span class="badge badge-off">{{ lost|length }}</span></div>
+      <p class="small muted">{% translate "Still reachable. Most people who try a gym and leave were never asked twice." %}</p>
+      <ul class="item-list">
+        {% for t in lost %}
+          <li>
+            <div class="item-main">
+              <strong><a href="{% url 'members:member_detail' t.member.public_id %}">{{ t.member.full_name }}</a></strong>
+              <span class="muted small">
+                {% blocktranslate with d=t.membership.end_date|date:"j M" %}Trial ended {{ d }}{% endblocktranslate %} ·
+                {% blocktranslate count v=t.visits %}came {{ v }} time{% plural %}came {{ v }} times{% endblocktranslate %}
+              </span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small" href="{% url 'members:member_detail' t.member.public_id %}">{% translate "Open" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+{% endblock %}

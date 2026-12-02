@@ -49,6 +49,21 @@
       </div>
       {% include "components/field.html" with field=form.notes %}
 
+      {% comment %}
+        Asked once, when the member is written down. Without it the gym can
+        count how many joined but never say what brought them.
+      {% endcomment %}
+      {% if form.joined_because %}
+        <fieldset class="stack">
+          <legend class="small muted">{% translate "Where they came from" %}</legend>
+          <div class="form-row">
+            {% include "components/field.html" with field=form.joined_because %}
+            {% include "components/field.html" with field=form.invited_by %}
+          </div>
+          {% include "components/field.html" with field=form.joined_note %}
+        </fieldset>
+      {% endif %}
+
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{% if member %}{% translate "Save changes" %}{% else %}{% translate "Register member" %}{% endif %}</button>
         <a class="btn" href="{% if member %}{% url 'members:member_detail' member.public_id %}{% else %}{% url 'frontdesk:people' %}{% endif %}">{% translate "Cancel" %}</a>

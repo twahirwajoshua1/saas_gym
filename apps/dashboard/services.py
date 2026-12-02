@@ -10,12 +10,14 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from django.db.models import Count, Sum
+from django.utils import timezone
 
 from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.corporate import services as corporate
 from apps.gyms.models import Gym
 from apps.members import services as members
+from apps.members.models import JoinedBecause
 from apps.modules import services as modules
 from apps.modules.catalog import ATTENDANCE_ACCESS, CORPORATE_WELLNESS, PAYMENTS_FINANCE
 
@@ -236,6 +238,187 @@ def renewals(gym: Gym, today: date, view: str) -> list:
         membership.owes_rwf = balances.get(membership.member_id, 0)
         membership.days_from_today = (membership.end_date - today).days
     return memberships
+
+
+# --- Trial passes, and whether they turn into members -------------------------
+
+# How long after a trial ends a purchase still counts as that trial working.
+CONVERSION_DAYS = 30
+
+
+@dataclass
+class Trial:
+    """One person given a way in, and what became of it."""
+
+    membership: object
+    member: object
+    days_left: int
+    visits: int
+    bought: object = None
+    ended: bool = False
+
+    @property
+    def converted(self) -> bool:
+        return self.bought is not None
+
+    @property
+    def came_back(self) -> bool:
+        """More than the first visit: the signal that they might stay."""
+        return self.visits > 1
+
+
+def trials(gym: Gym, day: date | None = None, *, days_back: int = 60) -> list[Trial]:
+    """
+    Everyone on a trial pass, and everyone whose trial ended recently,
+    newest first.
+
+    A trial counts as converted when that member bought something that is
+    not a trial, on or after the day the trial started. Nothing records the
+    conversion: it is read off what they bought, so it cannot drift.
+    """
+    day = timezone.localdate() if day is None else day
+    started_after = day - timedelta(days=days_back)
+    on_trial = list(
+        members.memberships_in(gym)
+        .filter(
+            package__is_trial=True,
+            cancelled_at__isnull=True,
+            start_date__gte=started_after,
+        )
+        .select_related("member", "package")
+        .order_by("-start_date", "-id")[:200]
+    )
+    if not on_trial:
+        return []
+
+    member_ids = {m.member_id for m in on_trial}
+    bought = {}
+    for sale in (
+        members.memberships_in(gym)
+        .filter(member_id__in=member_ids, package__is_trial=False, cancelled_at__isnull=True)
+        .select_related("package")
+        .order_by("start_date")
+    ):
+        bought.setdefault(sale.member_id, sale)
+
+    visits = attendance.visit_counts(gym, member_ids, started_after, day)
+
+    found = []
+    for membership in on_trial:
+        sale = bought.get(membership.member_id)
+        if sale is not None and sale.start_date < membership.start_date:
+            sale = None  # they were already a member; this was not a way in
+        found.append(
+            Trial(
+                membership=membership,
+                member=membership.member,
+                days_left=(membership.end_date - day).days,
+                visits=visits.get(membership.member_id, 0),
+                bought=sale,
+                ended=membership.end_date < day,
+            )
+        )
+    return found
+
+
+def trial_figures(gym: Gym, start: date, end: date) -> dict:
+    """How many trials were given out in a stretch of days, and how many bought."""
+    given = (
+        members.memberships_in(gym)
+        .filter(package__is_trial=True, start_date__range=(start, end), cancelled_at__isnull=True)
+        .count()
+    )
+    converted = sum(
+        1
+        for trial in trials(gym, end, days_back=(end - start).days + CONVERSION_DAYS)
+        if trial.converted and start <= trial.membership.start_date <= end
+    )
+    return {
+        "given": given,
+        "converted": converted,
+        "rate": round(converted * 100 / given) if given else 0,
+    }
+
+
+# --- Growth: who came, who went, and what it is worth -------------------------
+
+# A member who has not come for this long has gone, whatever their card says.
+GONE_DAYS = 30
+
+
+def growth(gym: Gym, start: date, end: date) -> dict:
+    """
+    What happened to the size of this gym between two days.
+
+    Joined and left are counted from different things on purpose. Joined is
+    people written down. Left is memberships that ran out and were not
+    renewed, because a gym loses a member when they stop paying, not when
+    somebody remembers to mark them gone.
+    """
+    joined = list(
+        members.joined_between(gym, start, end).select_related("invited_by").order_by("-joined_on")
+    )
+    left = list(members.lapsed_between(gym, start, end)[:200])
+
+    sources = {}
+    for member in joined:
+        key = member.joined_because or ""
+        sources[key] = sources.get(key, 0) + 1
+    labels = dict(JoinedBecause.choices)
+    where_from = sorted(
+        (
+            {
+                "code": code,
+                "label": labels.get(code, "Not recorded"),
+                "count": count,
+                "share": round(count * 100 / len(joined)) if joined else 0,
+            }
+            for code, count in sources.items()
+        ),
+        key=lambda row: -row["count"],
+    )
+
+    at_risk = _at_risk(gym, end)
+    return {
+        "start": start,
+        "end": end,
+        "joined": joined,
+        "joined_count": len(joined),
+        "left": left,
+        "left_count": len(left),
+        "net": len(joined) - len(left),
+        "where_from": where_from,
+        "recorded": sum(row["count"] for row in where_from if row["code"]),
+        "trials": trial_figures(gym, start, end),
+        "at_risk": at_risk,
+        "at_risk_rwf": sum(m.price_rwf for m in at_risk),
+        "lost_rwf": sum(m.price_rwf for m in left),
+    }
+
+
+def _at_risk(gym: Gym, day: date):
+    """
+    Members still paid up who have stopped coming.
+
+    Nothing has gone wrong yet, which is the point: these are the ones that
+    can still be saved, and each one is worth what they last paid.
+    """
+    running = list(
+        members.running_on(gym, day).select_related("member__person").order_by("end_date")[:300]
+    )
+    if not running:
+        return []
+    last_seen = attendance.last_seen_for(gym, {m.member_id for m in running})
+    quiet = []
+    for membership in running:
+        seen = last_seen.get(membership.member_id)
+        days = (day - seen).days if seen else (day - membership.start_date).days
+        if days >= GONE_DAYS:
+            membership.days_quiet = days
+            membership.last_seen_on = seen
+            quiet.append(membership)
+    quiet.sort(key=lambda m: -m.days_quiet)
+    return quiet
 
 
 # --- The report the desk and the owner read -----------------------------------

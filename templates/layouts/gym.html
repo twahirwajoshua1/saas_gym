@@ -32,7 +32,9 @@
           {% if 'payments_finance' in modules_on %}
             <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>
           {% endif %}
+          <a href="{% url 'dashboard:growth' %}" {% if nav_section == 'growth' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Growth" %}</a>
           <a href="{% url 'dashboard:renewals' %}" {% if nav_section == 'renewals' %}class="is-current" aria-current="page"{% endif %}>{% icon "refresh" %}{% translate "Renewals" %}</a>
+          <a href="{% url 'dashboard:trials' %}" {% if nav_section == 'trials' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}{% translate "Trials" %}</a>
           <a href="{% url 'dashboard:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Reports" %}</a>
           <a href="{% url 'gyms:settings' %}" {% if nav_section == 'settings' %}class="is-current" aria-current="page"{% endif %}>{% icon "settings" %}{% translate "Settings" %}</a>
         {% else %}
@@ -44,6 +46,7 @@
             <a href="{% url 'frontdesk:people' %}" {% if nav_section == 'member' or nav_section == 'register' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Members" %}</a>
             {# She is asked prices on the telephone, so she can read the list. #}
             <a href="{% url 'members:package_list' %}" {% if nav_section == 'packages' %}class="is-current" aria-current="page"{% endif %}>{% icon "tag" %}{% translate "Prices" %}</a>
+            <a href="{% url 'dashboard:trials' %}" {% if nav_section == 'trials' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}{% translate "Trials" %}</a>
           {% endif %}
           {% if 'training_classes' in modules_on and role_is_trainer and gives_massages %}
             <a href="{% url 'massage:my_day' %}" {% if nav_section == 'myday' %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "My day" %}</a>

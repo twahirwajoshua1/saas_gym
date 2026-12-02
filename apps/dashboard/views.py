@@ -1,9 +1,12 @@
 """The owner's figures, the renewals list and the report. Read only."""
 
+from datetime import timedelta
+
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from apps.corporate import services as corporate
 from apps.dashboard import reportfiles, services
@@ -34,6 +37,74 @@ def renewals(request):
         request,
         "dashboard/renewals.html",
         {"view": view, "today": today, "memberships": services.renewals(request.gym, today, view)},
+    )
+
+
+def _recent_months(today, how_many: int) -> list:
+    """
+    The first day of this month and the ones before it.
+
+    Stepping back a fixed number of days skips a month whenever one is
+    shorter than the step, which is how November disappeared the first time.
+    """
+    months = [today.replace(day=1)]
+    while len(months) < how_many:
+        months.append((months[-1] - timedelta(days=1)).replace(day=1))
+    return months
+
+
+@gym_required(*MANAGER_ROLES)
+def growth(request):
+    """
+    Whether the gym is getting bigger or smaller, and why.
+
+    Joined, left, net, where the new ones came from, how trials are doing,
+    and who is still paying but has stopped coming — the last being the
+    cheapest members the gym will ever win back.
+    """
+    today = timezone.localdate()
+    start = request.GET.get("start")
+    start = parse_date(start) if start else today.replace(day=1)
+    if start is None or start > today:
+        start = today.replace(day=1)
+    # A month button means that month, not "from then until now": picking
+    # November must not quietly include December.
+    next_month = (start.replace(day=28) + timedelta(days=4)).replace(day=1)
+    end = min(today, next_month - timedelta(days=1))
+    before = start - timedelta(days=1)
+    return render(
+        request,
+        "dashboard/growth.html",
+        {
+            "today": today,
+            "figures": services.growth(request.gym, start, end),
+            "previous": services.growth(request.gym, before.replace(day=1), before),
+            "months": _recent_months(today, 4),
+        },
+    )
+
+
+@gym_required(*FRONT_DESK_ROLES)
+def trials(request):
+    """
+    Everyone on a trial pass: how long they have left, whether they came
+    back after the first visit, and whether they have bought anything.
+
+    The desk works down this list. A trial that ends with nobody asking is
+    a person the gym paid to meet and then let walk away.
+    """
+    today = timezone.localdate()
+    found = services.trials(request.gym, today)
+    return render(
+        request,
+        "dashboard/trials.html",
+        {
+            "today": today,
+            "live": [t for t in found if not t.ended and not t.converted],
+            "won": [t for t in found if t.converted],
+            "lost": [t for t in found if t.ended and not t.converted],
+            "figures": services.trial_figures(request.gym, today.replace(day=1), today),
+        },
     )
 
 

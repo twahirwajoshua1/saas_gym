@@ -12,7 +12,15 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.amounts import parse_rwf
 from apps.gyms.models import Branch
-from apps.members.models import DurationUnit, Gender, Package, PackageKind, Service
+from apps.members.models import (
+    DurationUnit,
+    Gender,
+    JoinedBecause,
+    Member,
+    Package,
+    PackageKind,
+    Service,
+)
 
 
 class PackageForm(forms.Form):
@@ -72,6 +80,14 @@ class PackageForm(forms.Form):
         help_text=_("Whole francs, for example 30000"),
         widget=forms.TextInput(attrs={"inputmode": "numeric"}),
     )
+    is_trial = forms.BooleanField(
+        label=_("This is a trial pass"),
+        required=False,
+        help_text=_(
+            "A short way in for someone who has never been. "
+            "The gym can then see how many of them went on to buy."
+        ),
+    )
 
     field_order = [
         "name",
@@ -81,6 +97,7 @@ class PackageForm(forms.Form):
         "duration_count",
         "duration_unit",
         "price_rwf",
+        "is_trial",
     ]
 
     def __init__(self, *args, gym=None, **kwargs):
@@ -140,9 +157,31 @@ class MemberForm(forms.Form):
     notes = forms.CharField(
         label=_("Notes"), required=False, widget=forms.Textarea(attrs={"rows": 3})
     )
+    joined_because = forms.ChoiceField(
+        label=_("How did they hear about us?"),
+        required=False,
+        choices=[("", "—"), *JoinedBecause.choices],
+        help_text=_("One question at the desk. It is how the gym learns what is working."),
+    )
+    invited_by = forms.ModelChoiceField(
+        label=_("Invited by"),
+        required=False,
+        queryset=Member.objects.none(),
+        to_field_name="public_id",
+        empty_label=_("— the member who brought them —"),
+    )
+    joined_note = forms.CharField(
+        label=_("Which coach, company or campaign"), max_length=120, required=False
+    )
 
     def __init__(self, *args, gym, editing=False, at_branch=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["invited_by"].queryset = Member.objects.for_gym(gym).order_by("full_name")
+        if editing:
+            # Asked once, when they are written down. Changing it later would
+            # quietly rewrite what the gym learned about its own month.
+            for field in ("joined_because", "invited_by", "joined_note"):
+                del self.fields[field]
         branches = Branch.objects.for_gym(gym).filter(is_active=True)
         self.fields["branch"].queryset = branches
         if at_branch is not None and not self.is_bound:

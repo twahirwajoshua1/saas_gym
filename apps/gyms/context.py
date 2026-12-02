@@ -43,6 +43,8 @@ def _nav_section(request) -> str:
     if match.app_name == "dashboard":
         if name.startswith("report"):
             return "reports"
+        if name in ("trials", "growth"):
+            return name
         return "renewals" if name == "renewals" else "overview"
     if match.app_name == "attendance":
         return "member" if name == "member_visits" else "checkin"

@@ -25,6 +25,7 @@ from apps.members.models import (
     RENEWABLE_UNITS,
     DurationUnit,
     Gender,
+    JoinedBecause,
     Member,
     Membership,
     MembershipFreeze,
@@ -113,6 +114,7 @@ def _clean_package(
     duration_unit,
     visit_count,
     existing=None,
+    is_trial=False,
 ):
     name = _clean_text(name)
     if not name:
@@ -122,7 +124,11 @@ def _clean_package(
         same_name = same_name.exclude(pk=existing.pk)
     if same_name.exists():
         raise InvalidDetails("name", "duplicate")
-    if not isinstance(price_rwf, int) or not 0 < price_rwf <= MAX_PRICE_RWF:
+    # A package costs money, with one exception: a trial pass may be free,
+    # because "come and try it for three days" is a real offer and charging
+    # a franc for it would be theatre.
+    lowest = 0 if is_trial else 1
+    if not isinstance(price_rwf, int) or not lowest <= price_rwf <= MAX_PRICE_RWF:
         raise InvalidDetails("price_rwf", "out_of_range")
     if kind not in PackageKind.values:
         raise InvalidDetails("kind", "invalid")
@@ -183,6 +189,7 @@ def create_package(
     duration_count: int | None = None,
     duration_unit: str = "",
     visit_count: int | None = None,
+    is_trial: bool = False,
 ) -> Package:
     """Add something the gym sells. Owner only."""
     require_role(by, OWNER_ONLY)
@@ -195,8 +202,9 @@ def create_package(
         duration_count=duration_count,
         duration_unit=duration_unit,
         visit_count=visit_count,
+        is_trial=bool(is_trial),
     )
-    package = Package.objects.create(gym=by.gym, **values)
+    package = Package.objects.create(gym=by.gym, is_trial=bool(is_trial), **values)
     _set_package_services(package, chosen)
     audit.record(
         action="package.created",
@@ -221,6 +229,7 @@ def update_package(
     duration_count: int | None = None,
     duration_unit: str = "",
     visit_count: int | None = None,
+    is_trial: bool | None = None,
 ) -> Package:
     """
     Change a package. Owner only.
@@ -244,6 +253,7 @@ def update_package(
         duration_unit=duration_unit,
         visit_count=visit_count,
         existing=package,
+        is_trial=package.is_trial if is_trial is None else bool(is_trial),
     )
     changes = {
         field: {"from": getattr(package, field), "to": new}
@@ -254,11 +264,15 @@ def update_package(
     now = sorted(service.name for service in chosen)
     if was != now:
         changes["services"] = {"from": was, "to": now}
+    if is_trial is not None and bool(is_trial) != package.is_trial:
+        changes["is_trial"] = {"from": package.is_trial, "to": bool(is_trial)}
     if not changes:
         return package
 
     for field, new in values.items():
         setattr(package, field, new)
+    if is_trial is not None:
+        package.is_trial = bool(is_trial)
     package.save()
     _set_package_services(package, chosen)
     audit.record(
@@ -390,6 +404,9 @@ class MemberDetails:
     emergency_contact_name: str = ""
     emergency_contact_phone: str = ""
     notes: str = ""
+    joined_because: str = ""
+    invited_by: "Member | None" = None
+    joined_note: str = ""
 
 
 def _clean_member(gym: Gym, details: MemberDetails) -> dict:
@@ -418,6 +435,16 @@ def _clean_member(gym: Gym, details: MemberDetails) -> dict:
         except InvalidPhoneNumber:
             raise InvalidDetails("emergency_contact_phone", "invalid") from None
 
+    because = details.joined_because or ""
+    if because and because not in JoinedBecause.values:
+        raise InvalidDetails("joined_because", "invalid")
+    inviter = details.invited_by
+    if inviter is not None and inviter.gym_id != gym.id:
+        raise InvalidDetails("invited_by", "invalid")
+    if inviter is not None and because != JoinedBecause.INVITED:
+        # A named inviter only means something against "invited by a member".
+        because = JoinedBecause.INVITED
+
     return {
         "full_name": full_name,
         "branch": branch,
@@ -426,6 +453,9 @@ def _clean_member(gym: Gym, details: MemberDetails) -> dict:
         "emergency_contact_name": _clean_text(details.emergency_contact_name),
         "emergency_contact_phone": emergency_phone,
         "notes": (details.notes or "").strip(),
+        "joined_because": because,
+        "invited_by": inviter,
+        "joined_note": _clean_text(details.joined_note)[:120],
     }
 
 
@@ -1064,6 +1094,34 @@ def _not_renewed(memberships):
         member=OuterRef("member"), cancelled_at__isnull=True, start_date__gt=OuterRef("end_date")
     )
     return memberships.filter(duration_unit__in=RENEWABLE_UNITS).filter(~Exists(later))
+
+
+def joined_between(gym: Gym, start: date, end: date):
+    """Members written down between two days, both included."""
+    return Member.objects.for_gym(gym).filter(joined_on__range=(start, end))
+
+
+def lapsed_between(gym: Gym, start: date, end: date):
+    """
+    Memberships that ran out between two days and were not renewed: the
+    members the gym lost in that stretch.
+    """
+    memberships = Membership.objects.for_gym(gym).filter(
+        cancelled_at__isnull=True, end_date__range=(start, end)
+    )
+    return _not_renewed(memberships).select_related("member__person").order_by("-end_date", "id")
+
+
+def running_on(gym: Gym, day: date):
+    """Memberships that are valid on a day."""
+    return Membership.objects.for_gym(gym).filter(
+        cancelled_at__isnull=True, start_date__lte=day, end_date__gte=day
+    )
+
+
+def memberships_in(gym: Gym):
+    """Every membership this gym has sold. For counting, not for showing."""
+    return Membership.objects.for_gym(gym)
 
 
 def ending_soon(gym: Gym, today: date, within_days: int):
