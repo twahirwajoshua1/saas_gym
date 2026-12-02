@@ -1,0 +1,63 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons %}
+{% comment %}
+  A coach's own figures. Work done, and how much of it stuck. No money and
+  no targets: a coach who is told to sell stops being a coach.
+{% endcomment %}
+{% block title %}{% translate "My numbers" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "My numbers" %}</h1>
+      <p class="muted">{{ start|date:"F Y" }}</p>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="card stat">
+      <span class="stat-label">{% translate "People you trained" %}</span>
+      <span class="stat-value">{{ figures.people }}</span>
+      <span class="small muted">{% blocktranslate with n=previous.people %}{{ n }} last month{% endblocktranslate %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Sessions you took" %}</span>
+      <span class="stat-value">{{ figures.sessions_held }}</span>
+      <span class="small muted">
+        {% blocktranslate with c=figures.classes_held p=figures.personal_held %}{{ c }} classes, {{ p }} one-to-one{% endblocktranslate %}
+      </span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Your regulars" %}</span>
+      <span class="stat-value">{{ figures.regulars }}</span>
+      <span class="small muted">{% translate "came three times or more" %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Stars" %}</span>
+      <span class="stat-value">{% if figures.stars %}{{ figures.stars }}{% else %}—{% endif %}</span>
+      <span class="small muted">{% translate "from members who reviewed you" %}</span>
+    </div>
+  </div>
+
+  <div class="split-2">
+    <div class="card stack">
+      <h2>{% translate "People who joined for you" %}</h2>
+      <p class="stat-value">{{ figures.came_for_me }}</p>
+      <p class="small muted">
+        {% translate "Members who told the desk they came to this gym because of you. Share your classes and this number grows." %}
+      </p>
+    </div>
+
+    <div class="card stack">
+      <h2>{% translate "New to you this month" %}</h2>
+      <p class="stat-value">{{ figures.new_people }}</p>
+      {% if figures.slipping %}
+        <p class="small">
+          {% blocktranslate count n=figures.slipping %}{{ n }} of your people has stopped coming.{% plural %}{{ n }} of your people have stopped coming.{% endblocktranslate %}
+          <a href="{% url 'classes:my_people' %}">{% translate "See who" %} →</a>
+        </p>
+      {% else %}
+        <p class="small muted">{% translate "Nobody of yours has drifted away. That is the number that matters most." %}</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Avg, Count, Q
 from django.utils import timezone
 
+from apps.attendance import services as attendance
 from apps.audit import services as audit
 from apps.classes.models import (
     WEEKDAY_NAMES,
@@ -26,6 +27,7 @@ from apps.classes.models import (
 )
 from apps.gyms.models import Branch, Gym, Role, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, require_role
+from apps.members import services as members
 from apps.members.models import Member
 from apps.members.services import InvalidDetails
 
@@ -717,3 +719,224 @@ def weekly_pattern(
             slots.items(), key=lambda row: (row[0][1], row[0][0])
         )
     ]
+
+
+# --- What a coach sees of their own work -------------------------------------
+
+# Someone who has done this many of a coach's sessions in the last month is
+# one of their regulars.
+REGULAR_SESSIONS = 3
+# A coach's person who has not been through the gym door for this long has
+# started to drift, and is worth a message while they still might come back.
+SLIPPING_DAYS = 14
+# How far back "my people" reaches. Someone last seen six months ago is a
+# memory, not a client.
+HISTORY_DAYS = 180
+
+
+@dataclass
+class Person:
+    """One of a coach's people, and everything the coach needs to act."""
+
+    member: Member
+    sessions: int
+    recent_sessions: int
+    first_on: date
+    last_on: date
+    last_seen_on: date | None = None
+    days_quiet: int | None = None
+    membership: object = None
+
+    @property
+    def is_new(self) -> bool:
+        return (timezone.localdate() - self.first_on).days <= SLIPPING_DAYS
+
+    @property
+    def is_regular(self) -> bool:
+        return self.recent_sessions >= REGULAR_SESSIONS
+
+    @property
+    def is_slipping(self) -> bool:
+        return self.days_quiet is not None and self.days_quiet >= SLIPPING_DAYS
+
+
+def my_people(trainer: TrainerProfile, today: date | None = None) -> list[Person]:
+    """
+    Everyone who has trained with this coach: their classes and their
+    one-to-one sessions, together.
+
+    A coach's people are only the ones who came to them. The rest of the
+    gym's members are not theirs to see.
+    """
+    today = timezone.localdate() if today is None else today
+    since = today - timedelta(days=HISTORY_DAYS)
+    recent_since = today - timedelta(days=30)
+    # Someone booked in with this coach is already one of their people, so the
+    # coach can confirm the session before it happens.
+    until = today + timedelta(days=BOOK_AHEAD_DAYS)
+
+    found: dict[int, dict] = {}
+
+    def note(member_id: int, day: date, came: bool):
+        row = found.setdefault(
+            member_id, {"sessions": 0, "recent": 0, "first": day, "last": day, "came": None}
+        )
+        row["sessions"] += 1
+        row["recent"] += 1 if recent_since <= day <= today else 0
+        row["first"] = min(row["first"], day)
+        row["last"] = max(row["last"], day)
+        if came:
+            # The last day we know they were actually in the building with
+            # this coach. A booking nobody turned up to does not count.
+            row["came"] = day if row["came"] is None else max(row["came"], day)
+
+    booked = list(
+        Booking.objects.for_gym(trainer.gym)
+        .filter(
+            session__trainer=trainer,
+            session__held_on__range=(since, until),
+            session__cancelled_at__isnull=True,
+            cancelled_at__isnull=True,
+        )
+        .values_list("member_id", "session__held_on", "came_at")
+    )
+    one_to_one = list(
+        PersonalSession.objects.for_gym(trainer.gym)
+        .filter(trainer=trainer, held_on__range=(since, until), cancelled_at__isnull=True)
+        .values_list("member_id", "held_on")
+    )
+    everyone = {row[0] for row in booked} | {row[0] for row in one_to_one}
+    door = attendance.who_came_on(trainer.gym, everyone, since, today)
+
+    for member_id, day, came_at in booked:
+        # Ticked off at the class, or let in at the door that day: either way
+        # they were there. Not every gym ticks the class list.
+        note(member_id, day, came=came_at is not None or (member_id, day) in door)
+
+    for member_id, day in one_to_one:
+        # A one-to-one is not ticked off at the desk; the day it was held is
+        # the record that it happened.
+        note(member_id, day, came=day <= today)
+
+    if not found:
+        return []
+
+    people = {
+        member.id: member
+        for member in Member.objects.for_gym(trainer.gym)
+        .filter(id__in=found)
+        .select_related("person")
+    }
+    last_seen = attendance.last_seen_for(trainer.gym, set(found))
+    running = {
+        membership.member_id: membership
+        for membership in members.running_on(trainer.gym, today).select_related("package")
+    }
+
+    rows = []
+    for member_id, row in found.items():
+        member = people.get(member_id)
+        if member is None:
+            continue
+        # "Last came" is the later of the door and the gym floor: a member
+        # ticked off at this coach's class was there, whether or not anyone
+        # checked them in at the desk.
+        seen = max(filter(None, (last_seen.get(member_id), row["came"])), default=None)
+        rows.append(
+            Person(
+                member=member,
+                sessions=row["sessions"],
+                recent_sessions=row["recent"],
+                first_on=row["first"],
+                last_on=row["last"],
+                last_seen_on=seen,
+                days_quiet=(today - seen).days if seen else None,
+                membership=running.get(member_id),
+            )
+        )
+    rows.sort(key=lambda person: person.last_on, reverse=True)
+    return rows
+
+
+def my_numbers(trainer: TrainerProfile, start: date, end: date) -> dict:
+    """
+    A coach's own figures: how much work they did, and how much of it stuck.
+
+    Deliberately not money. A coach who is told to sell stops being a coach,
+    and "people who kept coming" is the same business result said in a way
+    they can be proud of.
+    """
+    end = min(end, timezone.localdate())
+    classes_held = (
+        ClassSession.objects.for_gym(trainer.gym)
+        .filter(trainer=trainer, held_on__range=(start, end), cancelled_at__isnull=True)
+        .count()
+    )
+    personal_held = (
+        PersonalSession.objects.for_gym(trainer.gym)
+        .filter(trainer=trainer, held_on__range=(start, end), cancelled_at__isnull=True)
+        .count()
+    )
+    # Who they actually trained in this window: a place booked for next week
+    # is not work done this month.
+    booked = list(
+        Booking.objects.for_gym(trainer.gym)
+        .filter(
+            session__trainer=trainer,
+            session__held_on__range=(start, end),
+            session__cancelled_at__isnull=True,
+            cancelled_at__isnull=True,
+        )
+        .values_list("member_id", "session__held_on", "came_at")
+    )
+    door = attendance.who_came_on(trainer.gym, {row[0] for row in booked}, start, end)
+    came = {
+        member_id
+        for member_id, day, came_at in booked
+        if came_at is not None or (member_id, day) in door
+    }
+    came |= set(
+        PersonalSession.objects.for_gym(trainer.gym)
+        .filter(trainer=trainer, held_on__range=(start, end), cancelled_at__isnull=True)
+        .values_list("member_id", flat=True)
+    )
+    people = my_people(trainer, end)
+    in_window = [p for p in people if p.member.pk in came]
+    rating = reviews_of(trainer, limit=500).aggregate(stars=Avg("stars"))["stars"]
+    came_for_me = members.joined_for_coach(trainer.gym, trainer.full_name, start, end)
+    return {
+        "classes_held": classes_held,
+        "personal_held": personal_held,
+        "sessions_held": classes_held + personal_held,
+        "people": len(in_window),
+        "regulars": sum(1 for p in in_window if p.is_regular),
+        "slipping": sum(1 for p in people if p.is_slipping),
+        "new_people": sum(1 for p in in_window if p.first_on >= start),
+        "stars": round(rating, 1) if rating else None,
+        "came_for_me": came_for_me,
+    }
+
+
+def my_day(trainer: TrainerProfile, day: date | None = None) -> dict:
+    """This coach's work today: classes, one-to-ones, and who is booked."""
+    day = timezone.localdate() if day is None else day
+    sessions = list(
+        ClassSession.objects.for_gym(trainer.gym)
+        .filter(trainer=trainer, held_on=day, cancelled_at__isnull=True)
+        .select_related("class_type", "branch")
+        .prefetch_related("bookings__member__person")
+        .order_by("starts_at")
+    )
+    personal = list(
+        PersonalSession.objects.for_gym(trainer.gym)
+        .filter(trainer=trainer, held_on=day, cancelled_at__isnull=True)
+        .select_related("member__person", "branch")
+        .order_by("starts_at")
+    )
+    known = {person.member.pk for person in my_people(trainer, day) if person.first_on < day}
+    for session in sessions:
+        session.coming = [b for b in session.bookings.all() if b.cancelled_at is None]
+        session.first_timers = [b for b in session.coming if b.member_id not in known]
+    for one in personal:
+        one.first_time = one.member_id not in known
+    return {"day": day, "sessions": sessions, "personal": personal}

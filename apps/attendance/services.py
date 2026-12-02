@@ -344,6 +344,18 @@ def visit_counts(gym: Gym, member_ids, start: date, end: date) -> dict[int, int]
     return {row["member_id"]: row["times"] for row in rows}
 
 
+def who_came_on(gym: Gym, member_ids, start: date, end: date) -> set[tuple[int, date]]:
+    """
+    Which days each of these members came in, between two days. Used to tell
+    whether somebody who had booked a class was actually in the building.
+    """
+    return set(
+        CheckIn.objects.for_gym(gym)
+        .filter(member_id__in=member_ids, checked_in_on__range=(start, end))
+        .values_list("member_id", "checked_in_on")
+    )
+
+
 def check_ins_between(gym: Gym, start: date, end: date, name: str = ""):
     """
     Visits between two days, both included, in the order they happened.

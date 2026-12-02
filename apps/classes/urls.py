@@ -5,6 +5,11 @@ from apps.classes import views
 app_name = "classes"
 
 urlpatterns = [
+    # A coach's own three screens. No id in the URL: a coach reaches their
+    # own work and nobody else's.
+    path("coach/", views.my_day, name="my_day"),
+    path("coach/people/", views.my_people, name="my_people"),
+    path("coach/numbers/", views.my_numbers, name="my_numbers"),
     path("classes/", views.timetable, name="timetable"),
     path("classes/schedule/", views.schedule, name="schedule"),
     path("classes/session/<uuid:public_id>/", views.session_detail, name="session_detail"),

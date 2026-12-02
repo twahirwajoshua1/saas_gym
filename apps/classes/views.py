@@ -9,6 +9,7 @@ pages live in memberapp and call these services).
 from datetime import timedelta
 
 from django.contrib import messages
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -17,6 +18,7 @@ from django.views.decorators.http import require_POST
 from apps.classes import services
 from apps.classes.forms import ClassTypeForm, HoursForm, NewTrainerForm, ScheduleForm, TrainerForm
 from apps.classes.models import ClassSession, ClassType, Review, TrainerProfile
+from apps.core.messaging import whatsapp_url
 from apps.gyms.models import Branch, Role, StaffAssignment
 from apps.gyms.permissions import CHECK_IN_ROLES, MANAGER_ROLES
 from apps.gyms.session import desk_branch
@@ -418,3 +420,95 @@ def trainer_add(request):
             )
             return redirect("classes:trainer_hours", public_id=trainer.public_id)
     return render(request, "classes/trainer_add.html", {"form": form})
+
+
+# --- The coach's own three screens -------------------------------------------
+
+
+def _my_profile(request) -> TrainerProfile:
+    """
+    The signed-in person's own trainer profile.
+
+    A coach reaches their own work and nobody else's: there is no profile
+    in the URL to change. An owner who has no profile is sent to the list,
+    because these screens are a coach's, not a manager's.
+    """
+    profile = TrainerProfile.objects.for_gym(request.gym).filter(staff=request.assignment).first()
+    if profile is None:
+        raise Http404("You do not have a trainer profile at this gym.")
+    return profile
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(TRAINING_CLASSES)
+def my_day(request):
+    """A coach's day: their classes, their one-to-ones, and who is coming."""
+    profile = _my_profile(request)
+    return render(
+        request,
+        "classes/my_day.html",
+        {"trainer": profile, **services.my_day(profile)},
+    )
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(TRAINING_CLASSES)
+def my_people(request):
+    """
+    The people who train with this coach, grouped by what to do about them.
+
+    This is the one place a trainer sees a member's telephone number, and
+    only for people who have come to their own sessions.
+    """
+    profile = _my_profile(request)
+    people = services.my_people(profile)
+    for person in people:
+        # The words are written for the coach; they press send themselves,
+        # in their own WhatsApp. The system never sends anything.
+        if person.is_slipping:
+            words = _(
+                "Hello %(name)s, this is %(coach)s from %(gym)s. "
+                "I have not seen you in a while. Are you coming this week?"
+            )
+        else:
+            words = _("Hello %(name)s, this is %(coach)s from %(gym)s.")
+        text = words % {
+            "name": person.member.full_name.split()[0],
+            "coach": profile.full_name,
+            "gym": request.gym.name,
+        }
+        person.whatsapp_url = whatsapp_url(person.member.person.phone, text)
+    return render(
+        request,
+        "classes/my_people.html",
+        {
+            "trainer": profile,
+            "people": people,
+            # Each person appears once, under the thing to do about them:
+            # win them back, make them feel welcome, or keep them.
+            "slipping": [p for p in people if p.is_slipping],
+            "new_people": [p for p in people if p.is_new and not p.is_slipping],
+            "regulars": [p for p in people if p.is_regular and not p.is_slipping and not p.is_new],
+            "gym_name": request.gym.name,
+        },
+    )
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(TRAINING_CLASSES)
+def my_numbers(request):
+    """A coach's own figures for a month: work done, and how much of it stuck."""
+    profile = _my_profile(request)
+    today = timezone.localdate()
+    start = today.replace(day=1)
+    last_start = (start - timedelta(days=1)).replace(day=1)
+    return render(
+        request,
+        "classes/my_numbers.html",
+        {
+            "trainer": profile,
+            "start": start,
+            "figures": services.my_numbers(profile, start, today),
+            "previous": services.my_numbers(profile, last_start, start - timedelta(days=1)),
+        },
+    )

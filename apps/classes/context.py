@@ -14,6 +14,10 @@ def trainer_work(request):
     """
     `gives_massages` is for the menu: a trainer who only takes classes should
     never be shown a massage diary, a massage tab, or anybody's notes.
+
+    `has_trainer_profile` is what the coach's own screens hang off. A person
+    with the trainer role but no profile yet has no people and no figures,
+    so they are not shown doors that open onto nothing.
     """
     assignment = getattr(request, "assignment", None)
     if assignment is None or assignment.role != Role.TRAINER:
@@ -24,4 +28,7 @@ def trainer_work(request):
         .only("gives_massages")
         .first()
     )
-    return {"gives_massages": profile is not None and profile.gives_massages}
+    return {
+        "gives_massages": profile is not None and profile.gives_massages,
+        "has_trainer_profile": profile is not None,
+    }

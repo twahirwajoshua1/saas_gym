@@ -1,0 +1,109 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money icons %}
+{% comment %}
+  The people who train with this coach, grouped by what to do about them.
+  Slipping first, because a message this week may be the difference between
+  a member and a former member.
+{% endcomment %}
+{% block title %}{% translate "My people" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "My people" %}</h1>
+      <p class="muted">{% blocktranslate count n=people|length %}{{ n }} person has trained with you{% plural %}{{ n }} people have trained with you{% endblocktranslate %}</p>
+    </div>
+  </div>
+
+  {% if slipping %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "Have not been in" %}</h2>
+        <span class="badge badge-warn">{{ slipping|length }}</span>
+      </div>
+      <p class="small muted">{% translate "They trained with you, then stopped coming to the gym. One message from you works better than one from the desk." %}</p>
+      <ul class="item-list">
+        {% for p in slipping %}
+          <li>
+            <div class="item-main">
+              <strong>{{ p.member.full_name }}</strong>
+              <span class="muted small">
+                {% blocktranslate count n=p.days_quiet %}Last came {{ n }} day ago{% plural %}Last came {{ n }} days ago{% endblocktranslate %} ·
+                {% blocktranslate count s=p.sessions %}{{ s }} session with you{% plural %}{{ s }} sessions with you{% endblocktranslate %}
+                {% if p.membership %} · {% blocktranslate with d=p.membership.end_date|date:"j M" %}paid until {{ d }}{% endblocktranslate %}
+                {% else %} · {% translate "no membership running" %}{% endif %}
+              </span>
+              <span class="small">{{ p.member.person.phone }}</span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small btn-primary" href="{{ p.whatsapp_url }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a>
+              <a class="btn btn-small" href="tel:{{ p.member.person.phone }}">{% translate "Call" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  {% if new_people %}
+    <div class="card stack">
+      <div class="card-head">
+        <h2>{% translate "New to you" %}</h2>
+        <span class="badge badge-info">{{ new_people|length }}</span>
+      </div>
+      <p class="small muted">{% translate "Their first session with you was in the last two weeks. Whether they come back is mostly decided now." %}</p>
+      <ul class="item-list">
+        {% for p in new_people %}
+          <li>
+            <div class="item-main">
+              <strong>{{ p.member.full_name }}</strong>
+              <span class="muted small">
+                {% blocktranslate with d=p.first_on|date:"j M" %}First came {{ d }}{% endblocktranslate %} ·
+                {% blocktranslate count s=p.sessions %}{{ s }} session{% plural %}{{ s }} sessions{% endblocktranslate %}
+              </span>
+              <span class="small">{{ p.member.person.phone }}</span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small btn-primary" href="{{ p.whatsapp_url }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+
+  <div class="card stack">
+    <div class="card-head">
+      <h2>{% translate "Your regulars" %}</h2>
+      {% if regulars %}<span class="badge badge-on">{{ regulars|length }}</span>{% endif %}
+    </div>
+    {% if regulars %}
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>{% translate "Name" %}</th><th>{% translate "With you" %}</th>
+              <th>{% translate "Last came" %}</th><th>{% translate "Telephone" %}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in regulars %}
+              <tr>
+                <td>{{ p.member.full_name }}</td>
+                <td class="nowrap">{% blocktranslate count s=p.recent_sessions %}{{ s }} this month{% plural %}{{ s }} this month{% endblocktranslate %}</td>
+                <td class="nowrap">{% if p.days_quiet == 0 %}{% translate "Today" %}{% else %}{{ p.last_seen_on|date:"j M" }}{% endif %}</td>
+                <td class="nowrap">{{ p.member.person.phone }}</td>
+                <td><a class="btn btn-small" href="{{ p.whatsapp_url }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">{% translate "Nobody has come to three of your sessions in a month yet. Regulars are built one week at a time." %}</p>
+    {% endif %}
+  </div>
+
+  {% if not people %}
+    <p class="muted">{% translate "Nobody has trained with you yet. People appear here once they book your class or a session with you." %}</p>
+  {% endif %}
+{% endblock %}

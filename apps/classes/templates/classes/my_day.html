@@ -1,0 +1,69 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons %}
+{% comment %}
+  A coach's working day. First-timers are marked, because the person at
+  their first class is the one most likely never to come back.
+{% endcomment %}
+{% block title %}{% translate "My day" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% blocktranslate with name=trainer.full_name %}Hello, {{ name }}{% endblocktranslate %}</h1>
+      <p class="muted">{{ day|date:"l j F Y" }}</p>
+    </div>
+    <div class="page-actions">
+      <a class="btn btn-small" href="{% url 'classes:my_people' %}">{% icon "users" 16 %}{% translate "My people" %}</a>
+    </div>
+  </div>
+
+  <div class="card stack">
+    <h2>{% translate "Your classes today" %}</h2>
+    {% if sessions %}
+      <ul class="item-list">
+        {% for s in sessions %}
+          <li>
+            <div class="item-main">
+              <strong>{{ s.starts_at|time:"H:i" }} · {{ s.class_type.name }}</strong>
+              <span class="muted small">
+                {{ s.branch.name }} ·
+                {% blocktranslate count n=s.coming|length %}{{ n }} booked{% plural %}{{ n }} booked{% endblocktranslate %}
+                {% if s.first_timers %} · {% blocktranslate count n=s.first_timers|length %}{{ n }} new face{% plural %}{{ n }} new faces{% endblocktranslate %}{% endif %}
+              </span>
+              {% if s.first_timers %}
+                <span class="small">
+                  {% translate "First time with you:" %}
+                  {% for b in s.first_timers %}{{ b.member.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </span>
+              {% endif %}
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small btn-primary" href="{% url 'classes:session_detail' s.public_id %}">{% translate "Who came" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{% translate "No classes for you today." %}</p>
+    {% endif %}
+  </div>
+
+  {% if personal %}
+    <div class="card stack">
+      <h2>{% translate "One-to-one today" %}</h2>
+      <ul class="item-list">
+        {% for one in personal %}
+          <li>
+            <div class="item-main">
+              <strong>{{ one.starts_at|time:"H:i" }} · {{ one.member.full_name }}</strong>
+              <span class="muted small">
+                {{ one.minutes }} {% translate "minutes" %} · {{ one.branch.name }}
+                {% if one.first_time %} · {% translate "first time with you" %}{% endif %}
+              </span>
+              {% if one.note %}<span class="small">{% translate "Wants to work on:" %} {{ one.note }}</span>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+{% endblock %}

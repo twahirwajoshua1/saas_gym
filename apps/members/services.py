@@ -1096,6 +1096,29 @@ def _not_renewed(memberships):
     return memberships.filter(duration_unit__in=RENEWABLE_UNITS).filter(~Exists(later))
 
 
+def joined_for_coach(gym: Gym, coach_name: str, start: date, end: date) -> int:
+    """
+    How many members said they joined for this coach.
+
+    The desk writes the coach's name in a note beside the reason, so this
+    matches on the name rather than on a link. A name typed differently
+    will not match, which is honest: it under-counts rather than claiming
+    members the coach did not bring.
+    """
+    coach_name = " ".join((coach_name or "").split())
+    if not coach_name:
+        return 0
+    return (
+        Member.objects.for_gym(gym)
+        .filter(
+            joined_because=JoinedBecause.COACH,
+            joined_on__range=(start, end),
+            joined_note__icontains=coach_name,
+        )
+        .count()
+    )
+
+
 def joined_between(gym: Gym, start: date, end: date):
     """Members written down between two days, both included."""
     return Member.objects.for_gym(gym).filter(joined_on__range=(start, end))
