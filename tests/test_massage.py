@@ -696,14 +696,15 @@ def test_a_masseuse_reaches_her_own_day(gym, add_staff, sign_in, branch):
     assert response.status_code == 200
 
 
-def test_a_class_only_trainer_is_sent_to_their_timetable_instead(gym, add_staff, sign_in):
+def test_a_class_only_trainer_is_sent_to_their_own_day_instead(gym, add_staff, sign_in):
+    """The massage page is not theirs, but the coach's own day is."""
     staff = add_staff(gym.gym, "0788000078", Role.TRAINER, "Kevin Bizimana")
     classes.save_trainer(by=gym.assignment, staff=staff.assignment, gives_massages=False)
 
     response = sign_in(staff).get(reverse("massage:my_day"))
 
     assert response.status_code == 302
-    assert response.url == reverse("classes:timetable")
+    assert response.url == reverse("classes:my_day")
 
 
 def test_a_trainer_lands_on_their_own_page_not_the_receptionists_desk(gym, add_staff, sign_in):

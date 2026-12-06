@@ -12,7 +12,15 @@ class StaffForm(forms.Form):
         help_text=_("They will sign in with this number."),
         widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off"}),
     )
-    role = forms.ChoiceField(label=_("Role"), choices=Role.choices, initial=Role.RECEPTIONIST)
+    role = forms.ChoiceField(
+        label=_("Role"),
+        choices=Role.choices,
+        initial=Role.RECEPTIONIST,
+        help_text=_(
+            "Trainers and massage therapists share the trainer role. What "
+            "each of them does is set on their own page."
+        ),
+    )
     branch = forms.ModelChoiceField(
         label=_("Works at"),
         queryset=Branch.objects.none(),

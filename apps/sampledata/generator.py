@@ -30,6 +30,7 @@ from apps.frontdesk.models import ProblemKind, ScanProblem
 from apps.gyms import services as gyms
 from apps.gyms.models import Branch, Role, StaffAssignment
 from apps.massage import services as massage
+from apps.massage.models import BookingStatus, MassageBooking
 from apps.members import services as members
 from apps.members.models import Gender
 from apps.members.services import InvalidDetails, MemberDetails
@@ -720,6 +721,9 @@ class Generator:
                 name=name,
                 minutes=minutes,
                 price_rwf=int(round(base * share / 1000 / 500)) * 500,
+                # A quarter of the price, to the nearest 500, is what these
+                # gyms pay a masseuse for giving one.
+                commission_rwf=int(round(base * share * 0.25 / 1000 / 500)) * 500,
                 what_to_expect=expect,
             )
             sim.massage_types[name] = made
@@ -729,11 +733,11 @@ class Generator:
         # One masseuse per branch, working mornings and late afternoons.
         for branch_id in sim.desk:
             branch = sim.branches[branch_id]
-            person = self.staff(sim, Role.TRAINER, branch, f"Masseuse, {branch.name}")
+            person = self.staff(sim, Role.TRAINER, branch, f"Massage therapist, {branch.name}")
             profile = classes.save_trainer(
                 by=owner,
                 staff=person,
-                headline="Massage therapist",
+                headline="Deep tissue and sports recovery",
                 about="Sports and deep tissue massage.",
                 takes_personal_sessions=False,
                 gives_massages=True,
@@ -832,6 +836,54 @@ class Generator:
                     except InvalidDetails:
                         continue
                     self.counts["massages"] = self.counts.get("massages", 0) + 1
+
+    def massages_already_given(self, sims):
+        """
+        Months of massages behind each masseuse, so her own screens have
+        something to show: regulars with a rhythm, somebody about due, and
+        somebody who came once and never came back.
+
+        These rows are written straight to the table rather than through
+        `massage.book`, which refuses a day that has gone by, and rightly so:
+        nobody should be able to add a massage to last month.
+        """
+        today = timezone.localdate()
+        for sim in sims:
+            if not sim.massage_types:
+                continue
+            kinds = list(sim.massage_types.values())
+            for branch_id, masseuse in sim.masseuses.items():
+                branch = sim.branches[branch_id]
+                people_here = [sm for sm in sim.people if sm.branch_id == branch_id]
+                self.rng.shuffle(people_here)
+                for position, sm in enumerate(people_here[:7]):
+                    kind = self.rng.choice(kinds)
+                    # Everyone has their own rhythm; the last one has been
+                    # only once, which is the person the gym most often loses.
+                    rhythm = self.rng.choice([14, 21, 30])
+                    times = 1 if position == 6 else self.rng.randint(2, 5)
+                    last = self.rng.randint(2, rhythm + 10)
+                    for step in range(times):
+                        day = today - timedelta(days=last + rhythm * step)
+                        MassageBooking.objects.create(
+                            gym=sim.gym,
+                            massage_type=kind,
+                            type_name=kind.name,
+                            minutes=kind.minutes,
+                            price_rwf=kind.price_rwf,
+                            commission_rwf=kind.commission_rwf,
+                            masseuse=masseuse,
+                            branch=branch,
+                            person=sm.member.person,
+                            member=sm.member,
+                            held_on=day,
+                            starts_at=time(self.rng.randint(8, 16), 0),
+                            status=BookingStatus.DONE,
+                            asked_at=timezone.now() - timedelta(days=last + rhythm * step + 1),
+                            decided_at=timezone.now() - timedelta(days=last + rhythm * step + 1),
+                            note=self.rng.choice(rwanda.MASSAGE_NOTES) if step == 0 else "",
+                        )
+                        self.counts["massages_given"] = self.counts.get("massages_given", 0) + 1
 
     def sell_ticketbooks(self, sims):
         """
@@ -997,6 +1049,7 @@ class Generator:
             self.schedule_classes(sims)
             self.fill_classes(sims)
             self.book_massages(sims)
+            self.massages_already_given(sims)
             self.sell_ticketbooks(sims)
             self.waiting_signups(sims)
             self.bring_friends(sims, today)

@@ -51,10 +51,67 @@ def starts(session) -> datetime:
 
 
 def list_trainers(gym: Gym, listed_only: bool = True):
-    trainers = TrainerProfile.objects.for_gym(gym).select_related("staff__person")
+    """
+    The people who train members. A massage therapist is not one of them and
+    is never offered for a class or a one-to-one session.
+    """
+    return _pages(gym, listed_only).filter(gives_massages=False)
+
+
+def list_therapists(gym: Gym, listed_only: bool = True):
+    """The people who give massages. They take no classes and no training."""
+    return _pages(gym, listed_only).filter(gives_massages=True)
+
+
+def list_team(gym: Gym, listed_only: bool = True):
+    """Everybody with a page, trainers and therapists together."""
+    return _pages(gym, listed_only)
+
+
+def _pages(gym: Gym, listed_only: bool):
+    pages = TrainerProfile.objects.for_gym(gym).select_related("staff__person")
     if listed_only:
-        trainers = trainers.filter(is_listed=True, staff__is_active=True)
-    return trainers.order_by("staff__person__full_name")
+        pages = pages.filter(is_listed=True, staff__is_active=True)
+    return pages.order_by("staff__person__full_name")
+
+
+# Work a trainer may be holding that this module knows nothing about. The
+# massage diary is one: it sits above this module and may not be imported
+# from here, so it adds its own check when the application starts.
+_TRADE_GUARDS: list = []
+
+
+def add_trade_guard(check) -> None:
+    """
+    Register a check run before somebody's trade is changed.
+
+    Called with the person's page as it stands (None if they have none yet)
+    and whether they are about to become a massage therapist. A check that
+    objects raises `InvalidDetails`.
+    """
+    _TRADE_GUARDS.append(check)
+
+
+def _refuse_if_training(gym: Gym, staff: StaffAssignment) -> None:
+    """
+    A person cannot be turned into a massage therapist while training still
+    has their name on it: somebody must take those classes and sessions.
+    """
+    today = timezone.localdate()
+    teaching = (
+        ClassSession.objects.for_gym(gym)
+        .filter(trainer__staff=staff, cancelled_at__isnull=True, held_on__gte=today)
+        .exists()
+    )
+    if teaching:
+        raise InvalidDetails("gives_massages", "still_teaching")
+    training = (
+        PersonalSession.objects.for_gym(gym)
+        .filter(trainer__staff=staff, cancelled_at__isnull=True, held_on__gte=today)
+        .exists()
+    )
+    if training:
+        raise InvalidDetails("gives_massages", "still_training")
 
 
 @transaction.atomic
@@ -81,6 +138,15 @@ def save_trainer(
     _same_gym(by, staff)
     if staff.role != Role.TRAINER:
         raise InvalidDetails("staff", "not_a_trainer")
+    current = TrainerProfile.objects.for_gym(by.gym).filter(staff=staff).first()
+    if gives_massages:
+        # Giving massages and training people are two trades, not one job.
+        # A therapist takes no classes and no one-to-one training, so saying
+        # she does both is a mistake, not a choice.
+        takes_personal_sessions = False
+        _refuse_if_training(by.gym, staff)
+    for check in _TRADE_GUARDS:
+        check(current, gives_massages)
     profile, _created = TrainerProfile.objects.update_or_create(
         gym=by.gym,
         staff=staff,
@@ -202,6 +268,8 @@ def add_to_timetable(
     _same_gym(by, branch)
     if trainer is not None:
         _same_gym(by, trainer)
+        if trainer.gives_massages:
+            raise InvalidDetails("trainer", "gives_massages")
     if repeat_weeks < 1 or repeat_weeks > MAX_REPEAT_WEEKS:
         raise InvalidDetails("repeat_weeks", "out_of_range")
     if first_day < timezone.localdate():

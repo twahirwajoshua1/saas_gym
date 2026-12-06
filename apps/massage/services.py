@@ -25,7 +25,7 @@ from apps.audit import services as audit
 from apps.classes.models import TrainerHours, TrainerProfile
 from apps.corporate.models import Employee
 from apps.corporate.services import agreed_price
-from apps.gyms.models import Branch, Gym, StaffAssignment
+from apps.gyms.models import Branch, Gym, Role, StaffAssignment
 from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, OWNER_ONLY, require_role
 from apps.massage.models import BookingStatus, MassageBooking, MassageRule, MassageType
 from apps.members.models import Member, Service
@@ -57,6 +57,18 @@ def types_for(gym: Gym, *, active_only: bool = True):
     return found.filter(is_active=True) if active_only else found
 
 
+def _check_commission(commission_rwf: int, price_rwf: int) -> None:
+    """
+    What the masseuse earns must be a sensible amount of what the gym charges.
+    A gym may pay nothing extra, but it cannot promise more than the massage
+    brings in.
+    """
+    if not isinstance(commission_rwf, int) or commission_rwf < 0:
+        raise InvalidDetails("commission_rwf", "out_of_range")
+    if commission_rwf > price_rwf:
+        raise InvalidDetails("commission_rwf", "above_price")
+
+
 @transaction.atomic
 def create_type(
     *,
@@ -64,6 +76,7 @@ def create_type(
     name: str,
     minutes: int,
     price_rwf: int,
+    commission_rwf: int = 0,
     what_to_expect: str = "",
 ) -> MassageType:
     """
@@ -83,6 +96,7 @@ def create_type(
         raise InvalidDetails("name", "duplicate")
     if not isinstance(minutes, int) or not MIN_MINUTES <= minutes <= MAX_MINUTES:
         raise InvalidDetails("minutes", "out_of_range")
+    _check_commission(commission_rwf, price_rwf)
 
     service = member_services.create_service(by=by, name=name, price_rwf=price_rwf)
     massage_type = MassageType.objects.create(
@@ -90,6 +104,7 @@ def create_type(
         name=name,
         minutes=minutes,
         service=service,
+        commission_rwf=commission_rwf,
         what_to_expect=_clean(what_to_expect),
     )
     audit.record(
@@ -110,6 +125,7 @@ def update_type(
     name: str,
     minutes: int,
     price_rwf: int,
+    commission_rwf: int = 0,
     what_to_expect: str = "",
 ) -> MassageType:
     """Change a kind of massage. Owner only. Bookings already made keep their own copy."""
@@ -127,12 +143,14 @@ def update_type(
         raise InvalidDetails("name", "duplicate")
     if not isinstance(minutes, int) or not MIN_MINUTES <= minutes <= MAX_MINUTES:
         raise InvalidDetails("minutes", "out_of_range")
+    _check_commission(commission_rwf, price_rwf)
 
     member_services.update_service(
         by=by, service=massage_type.service, name=name, price_rwf=price_rwf
     )
     massage_type.name = name
     massage_type.minutes = minutes
+    massage_type.commission_rwf = commission_rwf
     massage_type.what_to_expect = _clean(what_to_expect)
     massage_type.save()
     audit.record(
@@ -173,6 +191,11 @@ def set_type_active(*, by: StaffAssignment, massage_type: MassageType, active: b
 # --- How this gym runs its bookings ------------------------------------------
 
 
+# How long after one massage somebody is due another, when they have only
+# ever had one and so have no rhythm of their own yet.
+DUE_WEEKS = 4
+
+
 def rules_for(gym: Gym) -> MassageRule:
     rule = MassageRule.objects.for_gym(gym).first()
     return rule or MassageRule(gym=gym)
@@ -185,13 +208,15 @@ def set_rules(
     cut_off_minutes: int,
     gap_minutes: int,
     reminder_minutes: int,
+    due_weeks: int = DUE_WEEKS,
 ) -> MassageRule:
-    """Set the cut-off, the gap between massages and when to remind. Owner only."""
+    """Set the cut-off, the gap, the reminder and the due number. Owner only."""
     require_role(by, OWNER_ONLY)
     for field, value, top in (
         ("cut_off_minutes", cut_off_minutes, 24 * 60),
         ("gap_minutes", gap_minutes, 120),
         ("reminder_minutes", reminder_minutes, 120),
+        ("due_weeks", due_weeks, 52),
     ):
         if not isinstance(value, int) or not 0 <= value <= top:
             raise InvalidDetails(field, "out_of_range")
@@ -200,6 +225,7 @@ def set_rules(
     rule.cut_off_minutes = cut_off_minutes
     rule.gap_minutes = gap_minutes
     rule.reminder_minutes = reminder_minutes
+    rule.due_weeks = due_weeks
     rule.updated_by = by.person
     rule.save()
     audit.record(
@@ -394,6 +420,7 @@ def book(
         type_name=massage_type.name,
         minutes=massage_type.minutes,
         price_rwf=price,
+        commission_rwf=massage_type.commission_rwf,
         masseuse=masseuse,
         branch=branch,
         person=person,
@@ -420,11 +447,30 @@ def book(
     return booking
 
 
+def _may_answer(by: StaffAssignment, booking: MassageBooking) -> None:
+    """
+    Who may say yes or no to a request: the desk and managers, as before, and
+    the masseuse it was asked of. She is the one who knows whether she can
+    take it, and the desk keeps its say so nothing waits while she is working.
+    """
+    if by.role == Role.TRAINER:
+        hers = (
+            TrainerProfile.objects.for_gym(by.gym).filter(staff=by, pk=booking.masseuse_id).exists()
+        )
+        if not hers:
+            raise PermissionDenied("That request was not asked of you.")
+        return
+    require_role(by, FRONT_DESK_ROLES)
+
+
 @transaction.atomic
 def accept(*, by: StaffAssignment, booking: MassageBooking) -> MassageBooking:
-    """Say yes to a request. The slot is held from this moment. Front-desk roles."""
-    require_role(by, FRONT_DESK_ROLES)
+    """Say yes to a request. The slot is held from this moment.
+
+    The desk, a manager, or the masseuse it was asked of.
+    """
     _same_gym(by, booking)
+    _may_answer(by, booking)
     if booking.status != BookingStatus.REQUESTED:
         raise InvalidDetails("booking", "already_decided")
     _check_slot(
@@ -450,9 +496,12 @@ def accept(*, by: StaffAssignment, booking: MassageBooking) -> MassageBooking:
 
 @transaction.atomic
 def decline(*, by: StaffAssignment, booking: MassageBooking, reason: str) -> MassageBooking:
-    """Say no to a request, with a reason the person can be told. Front-desk roles."""
-    require_role(by, FRONT_DESK_ROLES)
+    """Say no to a request, with a reason the person can be told.
+
+    The desk, a manager, or the masseuse it was asked of.
+    """
     _same_gym(by, booking)
+    _may_answer(by, booking)
     reason = _clean(reason)
     if not reason:
         raise InvalidDetails("reason", "required")
@@ -706,3 +755,250 @@ def come_back_message(gym: Gym, client: LapsedClient) -> str:
         f"It has been a while since your last {client.type_name or 'massage'}. "
         "Would you like me to book you a time this week?"
     )
+
+
+# --- What a masseuse sees of her own work ------------------------------------
+#
+# A massage is a rhythm, not a one-off. Somebody who books every fortnight and
+# is three weeks late has gone, and nobody at the desk will notice. She will.
+#
+# Two massages counts as a regular here, not three: a person who comes back a
+# second time has decided they like her, and the second booking is the one the
+# whole business rests on.
+
+BACK_AGAIN = 2
+HISTORY_DAYS = 540
+# A short list is a list somebody acts on.
+DUE_MOST = 15
+
+
+@dataclass
+class Client:
+    """One of a masseuse's clients, and what she needs to act on."""
+
+    person: Person
+    member: Member | None
+    massages: int
+    first_on: date
+    last_on: date
+    type_name: str
+    note: str
+    rhythm_days: int | None
+    due_on: date
+    booked_next: date | None = None
+
+    @property
+    def full_name(self) -> str:
+        return self.person.full_name
+
+    @property
+    def phone(self) -> str:
+        return self.person.phone
+
+    @property
+    def days_since(self) -> int:
+        return (timezone.localdate() - self.last_on).days
+
+    @property
+    def days_over(self) -> int:
+        """How many days past due. Negative means not due yet."""
+        return (timezone.localdate() - self.due_on).days
+
+    @property
+    def is_due(self) -> bool:
+        return self.booked_next is None and self.days_over >= 0
+
+    @property
+    def knows_their_rhythm(self) -> bool:
+        return self.rhythm_days is not None
+
+    @property
+    def came_back(self) -> bool:
+        return self.massages >= BACK_AGAIN
+
+
+def _rhythm(days: list[date]) -> int | None:
+    """
+    How often this person comes, in days, from the gaps between their own
+    massages. None until they have been twice, because one visit says nothing.
+    """
+    if len(days) < BACK_AGAIN:
+        return None
+    gaps = [(later - earlier).days for earlier, later in zip(days, days[1:], strict=False)]
+    gaps = [gap for gap in gaps if gap > 0]
+    return round(sum(gaps) / len(gaps)) if gaps else None
+
+
+def my_clients(masseuse: TrainerProfile, today: date | None = None) -> list[Client]:
+    """
+    Everybody this masseuse has actually massaged, soonest due first.
+
+    Only massages that happened: somebody who booked once and called off was
+    never her client. Her own note about each person comes with them, because
+    remembering the shoulder is half of why they come back.
+    """
+    today = today or timezone.localdate()
+    since = today - timedelta(days=HISTORY_DAYS)
+    done = list(
+        MassageBooking.objects.for_gym(masseuse.gym)
+        .filter(
+            masseuse=masseuse,
+            status=BookingStatus.DONE,
+            held_on__range=(since, today),
+        )
+        .select_related("person", "member")
+        .order_by("held_on", "starts_at")
+    )
+    if not done:
+        return []
+
+    weeks = rules_for(masseuse.gym).due_weeks
+    booked = {}
+    for booking in (
+        MassageBooking.objects.for_gym(masseuse.gym)
+        .filter(masseuse=masseuse, held_on__gt=today)
+        .exclude(status__in=(BookingStatus.DECLINED, BookingStatus.CANCELLED))
+        .order_by("held_on")
+    ):
+        booked.setdefault(booking.person_id, booking.held_on)
+
+    seen: dict[int, dict] = {}
+    for booking in done:
+        row = seen.setdefault(
+            booking.person_id,
+            {"person": booking.person, "member": booking.member, "days": [], "note": ""},
+        )
+        row["days"].append(booking.held_on)
+        row["type_name"] = booking.type_name
+        if booking.note:
+            row["note"] = booking.note
+
+    clients = []
+    for person_id, row in seen.items():
+        days = row["days"]
+        rhythm = _rhythm(days)
+        # Their own rhythm once we know it; the gym's number until then.
+        wait = rhythm if rhythm is not None else weeks * 7
+        clients.append(
+            Client(
+                person=row["person"],
+                member=row["member"],
+                massages=len(days),
+                first_on=days[0],
+                last_on=days[-1],
+                type_name=row.get("type_name", ""),
+                note=row["note"],
+                rhythm_days=rhythm,
+                due_on=days[-1] + timedelta(days=wait),
+                booked_next=booked.get(person_id),
+            )
+        )
+    clients.sort(key=lambda client: (client.booked_next is not None, client.due_on))
+    return clients
+
+
+def due_now(masseuse: TrainerProfile, today: date | None = None) -> list[Client]:
+    """Her clients who are past due and have nothing booked, longest first."""
+    due = [client for client in my_clients(masseuse, today) if client.is_due]
+    due.sort(key=lambda client: client.days_over, reverse=True)
+    return due[:DUE_MOST]
+
+
+def come_back_text(gym: Gym, client: Client) -> str:
+    """
+    The words she sends, from her own phone. The system sends nothing.
+    """
+    first = client.full_name.split()[0]
+    what = client.type_name or "massage"
+    if client.knows_their_rhythm:
+        return (
+            f"Hello {first}, it's {gym.name}. You are about due for your {what}. "
+            "Shall I keep a time for you this week?"
+        )
+    return (
+        f"Hello {first}, it's {gym.name}. It has been a while since your {what}. "
+        "Would you like me to book you a time this week?"
+    )
+
+
+def my_numbers(masseuse: TrainerProfile, start: date, end: date) -> dict:
+    """
+    Her own figures for a stretch of days: work done, people, and what she
+    earned by the gym's own rate.
+
+    "Came back" is the number that matters: a massage client who returns is
+    worth more to the gym than any advertisement.
+    """
+    end = min(end, timezone.localdate())
+    done = list(
+        MassageBooking.objects.for_gym(masseuse.gym)
+        .filter(masseuse=masseuse, status=BookingStatus.DONE, held_on__range=(start, end))
+        .values_list("person_id", "commission_rwf", "price_rwf")
+    )
+    no_show = (
+        MassageBooking.objects.for_gym(masseuse.gym)
+        .filter(masseuse=masseuse, status=BookingStatus.NO_SHOW, held_on__range=(start, end))
+        .count()
+    )
+    clients = my_clients(masseuse, end)
+    in_window = [client for client in clients if client.person.pk in {row[0] for row in done}]
+    return {
+        "massages": len(done),
+        "people": len({row[0] for row in done}),
+        "came_back": sum(1 for client in in_window if client.came_back),
+        "new_people": sum(1 for client in in_window if client.first_on >= start),
+        "earned_rwf": sum(row[1] for row in done),
+        "brought_in_rwf": sum(row[2] for row in done),
+        "no_show": no_show,
+        "due": len([client for client in clients if client.is_due]),
+    }
+
+
+def requests_for(masseuse: TrainerProfile):
+    """Massages somebody has asked her for, that nobody has answered yet."""
+    return (
+        MassageBooking.objects.for_gym(masseuse.gym)
+        .filter(masseuse=masseuse, status=BookingStatus.REQUESTED)
+        .filter(held_on__gte=timezone.localdate())
+        .select_related("person", "branch")
+        .order_by("held_on", "starts_at")
+    )
+
+
+def gaps_for(masseuse: TrainerProfile, day: date) -> list[FreeSlot]:
+    """
+    The times she is free on a day and nobody has them, for every massage she
+    gives. Her empty hours are the gym's cheapest way to make money.
+    """
+    free: dict[time, FreeSlot] = {}
+    for massage_type in types_for(masseuse.gym):
+        for branch in {hours.branch for hours in masseuse.hours.select_related("branch")}:
+            for slot in free_slots(
+                masseuse.gym,
+                branch=branch,
+                massage_type=massage_type,
+                day=day,
+                masseuse=masseuse,
+            ):
+                free.setdefault(slot.at, slot)
+    return [free[at] for at in sorted(free)]
+
+
+def refuse_if_massages_booked(profile, gives_massages: bool) -> None:
+    """
+    A massage therapist with massages still in her diary cannot be turned
+    back into a trainer: a trainer may not give massages, so those bookings
+    would be left with nobody able to take them.
+
+    Registered with the classes module when the application starts.
+    """
+    if profile is None or gives_massages or not profile.gives_massages:
+        return
+    booked = (
+        MassageBooking.objects.for_gym(profile.gym)
+        .filter(masseuse=profile, held_on__gte=timezone.localdate())
+        .exclude(status__in=(BookingStatus.DECLINED, BookingStatus.CANCELLED))
+        .exists()
+    )
+    if booked:
+        raise InvalidDetails("gives_massages", "still_massaging")

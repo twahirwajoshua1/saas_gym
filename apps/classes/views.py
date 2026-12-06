@@ -37,6 +37,21 @@ MESSAGES = {
     ("first_day", "in_the_past"): _("Start today or later."),
     ("hours", "ends_before_it_starts"): _("The finish time must be after the start time."),
     ("staff", "not_a_trainer"): _("Only a staff member whose role is Trainer can have a page."),
+    ("gives_massages", "still_training"): _(
+        "This person still has one-to-one sessions booked. Move them to "
+        "somebody else first, then make them a massage therapist."
+    ),
+    ("gives_massages", "still_massaging"): _(
+        "This person still has massages booked. Move them to another "
+        "therapist first, because a trainer cannot give massages."
+    ),
+    ("gives_massages", "still_teaching"): _(
+        "This person still has classes to take. Give those classes to "
+        "somebody else first, then make them a massage therapist."
+    ),
+    ("trainer", "gives_massages"): _(
+        "A massage therapist does not take classes. Choose a trainer."
+    ),
     ("reason", "required"): _("Give a reason."),
 }
 
@@ -227,8 +242,9 @@ def class_type_archive(request, public_id):
 @gym_required(*CHECK_IN_ROLES)
 @module_required(TRAINING_CLASSES)
 def trainers(request):
+    """Everybody with a page: trainers and massage therapists together."""
     people = []
-    for trainer in services.list_trainers(request.gym, listed_only=False):
+    for trainer in services.list_team(request.gym, listed_only=False):
         average, count = services.rating(trainer)
         people.append({"trainer": trainer, "rating": average, "count": count})
     unlisted = (
@@ -442,8 +458,16 @@ def _my_profile(request) -> TrainerProfile:
 @gym_required(*CHECK_IN_ROLES)
 @module_required(TRAINING_CLASSES)
 def my_day(request):
-    """A coach's day: their classes, their one-to-ones, and who is coming."""
-    profile = _my_profile(request)
+    """
+    A coach's day: their classes, their one-to-ones, and who is coming.
+
+    Signing in lands a trainer here, so it never refuses: somebody with no
+    trainer page yet goes on to the timetable rather than seeing a locked
+    door on the first screen they are shown.
+    """
+    profile = TrainerProfile.objects.for_gym(request.gym).filter(staff=request.assignment).first()
+    if profile is None:
+        return redirect("classes:timetable")
     return render(
         request,
         "classes/my_day.html",

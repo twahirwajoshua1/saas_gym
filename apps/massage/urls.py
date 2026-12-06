@@ -12,7 +12,11 @@ urlpatterns = [
     path("massage/<uuid:public_id>/cancel/", views.cancel, name="cancel"),
     path("massage/<uuid:public_id>/done/", views.mark_done, name="mark_done"),
     path("massage/<uuid:public_id>/note/", views.note, name="note"),
+    # A masseuse's own three screens. No id in any of them: she reaches her
+    # own work and nobody else's.
     path("my-day/", views.my_day, name="my_day"),
+    path("my-day/people/", views.my_people, name="my_people"),
+    path("my-day/numbers/", views.my_numbers, name="my_numbers"),
     # Settings (owner)
     path("massage/types/", views.type_list, name="type_list"),
     path("massage/types/new/", views.type_new, name="type_new"),

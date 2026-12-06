@@ -1,0 +1,119 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% comment %}
+  Her clients, in the order she should think about them. Her private note
+  travels with each person: remembering the shoulder is half of why they
+  come back.
+{% endcomment %}
+{% block title %}{% translate "My people" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "My people" %}</h1>
+      <p class="muted">{% blocktranslate count n=clients|length %}{{ n }} person has had a massage with you{% plural %}{{ n }} people have had a massage with you{% endblocktranslate %}</p>
+    </div>
+  </div>
+
+  {% if due %}
+    <section class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "Due now" %}</h2>
+          <p class="sub">{% translate "Each by how often they normally come, not by one rule for everybody. Anyone already booked in is left out." %}</p>
+        </div>
+        <span class="badge badge-warn">{{ due|length }}</span>
+      </div>
+      <ul class="item-list">
+        {% for client, whatsapp in due %}
+          <li>
+            <div class="item-main">
+              <strong>{{ client.full_name }}</strong>
+              <span class="small muted">
+                {% blocktranslate count n=client.days_over %}{{ n }} day past due{% plural %}{{ n }} days past due{% endblocktranslate %}
+                {% if client.knows_their_rhythm %} · {% blocktranslate with n=client.rhythm_days %}usually every {{ n }} days{% endblocktranslate %}
+                {% else %} · {% translate "been once" %}{% endif %}
+                · {% blocktranslate count n=client.massages %}{{ n }} massage with you{% plural %}{{ n }} massages with you{% endblocktranslate %}
+              </span>
+              {% if client.note %}<span class="small">{% translate "My note:" %} {{ client.note }}</span>{% endif %}
+              <span class="small">{{ client.phone }}</span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small btn-primary" href="{{ whatsapp }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a>
+              <a class="btn btn-small" href="tel:{{ client.phone }}">{% translate "Call" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="card stack">
+    <div class="card-head">
+      <div>
+        <h2>{% translate "Your regulars" %}</h2>
+        <p class="sub">{% translate "They came back for a second. These are the people who pay for the room." %}</p>
+      </div>
+      {% if regulars %}<span class="badge badge-on">{{ regulars|length }}</span>{% endif %}
+    </div>
+    {% if regulars %}
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>{% translate "Name" %}</th><th>{% translate "With you" %}</th>
+              <th>{% translate "Last came" %}</th><th>{% translate "Next" %}</th>
+              <th>{% translate "My note" %}</th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for client, whatsapp in regulars %}
+              <tr>
+                <td>{{ client.full_name }}<br><span class="small muted">{{ client.phone }}</span></td>
+                <td class="nowrap">{{ client.massages }}{% if client.knows_their_rhythm %}<br><span class="small muted">{% blocktranslate with n=client.rhythm_days %}every {{ n }} days{% endblocktranslate %}</span>{% endif %}</td>
+                <td class="nowrap">{{ client.last_on|date:"j M" }}</td>
+                <td class="nowrap">{% if client.booked_next %}{{ client.booked_next|date:"j M" }}{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td class="muted small">{% if client.note %}{{ client.note }}{% else %}—{% endif %}</td>
+                <td><a class="btn btn-small" href="{{ whatsapp }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">{% translate "Nobody has come back for a second massage yet. The second one is the one that matters." %}</p>
+    {% endif %}
+  </section>
+
+  {% if once %}
+    <section class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "Been once" %}</h2>
+          <p class="sub">{% translate "Not due yet. Whether they come back is being decided now." %}</p>
+        </div>
+      </div>
+      <ul class="item-list">
+        {% for client, whatsapp in once %}
+          <li>
+            <div class="item-main">
+              <strong>{{ client.full_name }}</strong>
+              <span class="small muted">
+                {% blocktranslate with d=client.last_on|date:"j M" %}Came {{ d }}{% endblocktranslate %}
+                {% if client.type_name %} · {{ client.type_name }}{% endif %}
+                {% if client.booked_next %} · {% blocktranslate with d=client.booked_next|date:"j M" %}booked again {{ d }}{% endblocktranslate %}{% endif %}
+              </span>
+              <span class="small">{{ client.phone }}</span>
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small" href="{{ whatsapp }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if not clients %}
+    <p class="muted">{% translate "Nobody yet. People appear here once you have given them a massage." %}</p>
+  {% endif %}
+{% endblock %}

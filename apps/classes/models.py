@@ -15,6 +15,7 @@ import uuid
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.gyms.models import Branch, GymOwnedModel, StaffAssignment
 from apps.members.models import Member
@@ -47,6 +48,20 @@ class TrainerProfile(GymOwnedModel):
     @property
     def full_name(self) -> str:
         return self.staff.person.full_name
+
+    @property
+    def job_name(self) -> str:
+        """
+        What this person actually does, for anywhere their trade is shown.
+
+        Giving massages and training people are two trades. A massage
+        therapist is given the trainer role because that is the role for
+        staff who work with members on the floor, but she takes no classes
+        and no training, and nobody should be told she does.
+        """
+        if self.gives_massages:
+            return _("Massage therapist")
+        return _("Trainer")
 
     def __str__(self) -> str:
         return self.full_name

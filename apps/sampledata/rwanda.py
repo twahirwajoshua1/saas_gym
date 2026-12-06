@@ -392,3 +392,15 @@ TRAINER_WORDS = [
         "turn up, I can help.",
     ),
 ]
+
+
+# What a masseuse writes to herself about somebody, so she remembers next
+# time. Invented, like every other person and detail in the sample data.
+MASSAGE_NOTES = [
+    "Sore left shoulder, works at a desk all day.",
+    "Prefers firm pressure. No oil on the back.",
+    "Runs on Saturdays, always tight calves.",
+    "Does not like the room cold.",
+    "Old knee injury on the right.",
+    "Likes to talk. Quiet at the end.",
+]

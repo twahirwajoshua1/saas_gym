@@ -24,11 +24,30 @@ class MassageTypeForm(forms.Form):
             "own price in their contract."
         ),
     )
+    commission_rwf = forms.CharField(
+        label=_("What the masseuse earns (RWF)"),
+        max_length=15,
+        required=False,
+        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        help_text=_(
+            "A flat amount for each one given, shown to her on her own page. "
+            "Leave it empty if you do not pay per massage."
+        ),
+    )
     what_to_expect = forms.CharField(
         label=_("What to expect"),
         required=False,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
+
+    def clean_commission_rwf(self):
+        text = (self.cleaned_data.get("commission_rwf") or "").strip()
+        if not text:
+            return 0
+        amount = parse_rwf(text)
+        if amount is None:
+            raise forms.ValidationError(_("Enter the amount as a whole number of francs."))
+        return amount
 
     def clean_price_rwf(self):
         amount = parse_rwf(self.cleaned_data["price_rwf"])
@@ -53,6 +72,16 @@ class MassageRuleForm(forms.Form):
         min_value=0,
         max_value=120,
         initial=10,
+    )
+    due_weeks = forms.IntegerField(
+        label=_("Chase a first-time client after (weeks)"),
+        min_value=1,
+        max_value=52,
+        initial=4,
+        help_text=_(
+            "Only for somebody who has had one massage. After two, the system "
+            "learns how often that person comes and uses their own rhythm."
+        ),
     )
 
 

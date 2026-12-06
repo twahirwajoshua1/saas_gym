@@ -81,13 +81,24 @@ class TrainerForm(forms.Form):
         label=_("Members may book one-to-one sessions"), required=False, initial=True
     )
     gives_massages = forms.BooleanField(
-        label=_("Gives massages"),
+        label=_("This person is a massage therapist"),
         required=False,
-        help_text=_("Massages are booked in their own diary, under Sessions."),
+        help_text=_(
+            "A massage therapist gives massages and nothing else: no classes "
+            "and no one-to-one training. Their massages are booked in the "
+            "massage diary, under Sessions."
+        ),
     )
     is_listed = forms.BooleanField(
-        label=_("Show this trainer to members"), required=False, initial=True
+        label=_("Show this person to members"), required=False, initial=True
     )
+
+    def clean(self):
+        """Two trades, never both. The massage tick wins over the rest."""
+        cleaned = super().clean()
+        if cleaned.get("gives_massages"):
+            cleaned["takes_personal_sessions"] = False
+        return cleaned
 
 
 class HoursForm(forms.Form):
@@ -140,7 +151,10 @@ class NewTrainerForm(forms.Form):
         help_text=_("For example: Strength and conditioning. Shown to members."),
     )
     gives_massages = forms.BooleanField(
-        label=_("Gives massages"),
+        label=_("This person is a massage therapist"),
         required=False,
-        help_text=_("Massages are booked in their own diary, under Sessions."),
+        help_text=_(
+            "A massage therapist gives massages and nothing else: no classes "
+            "and no one-to-one training."
+        ),
     )

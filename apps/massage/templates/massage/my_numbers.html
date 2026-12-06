@@ -1,0 +1,72 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money %}
+{% comment %}
+  Her month. "Came back" first, because a massage client who returns is worth
+  more to the gym than any advertisement, and she is the reason they return.
+{% endcomment %}
+{% block title %}{% translate "My numbers" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "My numbers" %}</h1>
+      <p class="muted">{{ start|date:"F Y" }}</p>
+    </div>
+    <div class="page-actions">
+      {% for month in months %}
+        <a class="btn btn-small{% if month == start %} btn-primary{% endif %}"
+           href="?from={{ month|date:'Y-m-d' }}">{{ month|date:"M" }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="card stat">
+      <span class="stat-label">{% translate "Massages given" %}</span>
+      <span class="stat-value">{{ figures.massages }}</span>
+      <span class="stat-foot">{% blocktranslate with n=previous.massages %}{{ n }} last month{% endblocktranslate %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "People" %}</span>
+      <span class="stat-value">{{ figures.people }}</span>
+      <span class="stat-foot">{% blocktranslate with n=figures.new_people %}{{ n }} new to you{% endblocktranslate %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Came back" %}</span>
+      <span class="stat-value">{{ figures.came_back }}</span>
+      <span class="stat-foot">{% translate "had been with you before" %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "You have earned" %}</span>
+      <span class="stat-value">{{ figures.earned_rwf|rwf }}</span>
+      <span class="stat-foot">{% blocktranslate with n=previous.earned_rwf|rwf %}{{ n }} last month{% endblocktranslate %}</span>
+    </div>
+  </div>
+
+  <div class="split-2">
+    <section class="card stack">
+      <h2>{% translate "What your work brought the gym" %}</h2>
+      <p class="stat-value">{{ figures.brought_in_rwf|rwf }}</p>
+      <p class="small muted">
+        {% translate "What was charged for the massages you gave in this month. Your own earnings are your gym's rate for each one, counted on the day it was given." %}
+      </p>
+    </section>
+
+    <section class="card stack">
+      <h2>{% translate "Waiting to be asked" %}</h2>
+      <p class="stat-value">{{ figures.due }}</p>
+      {% if figures.due %}
+        <p class="small">
+          {% translate "Clients of yours who are past due with nothing booked." %}
+          <a href="{% url 'massage:my_people' %}">{% translate "See who" %} →</a>
+        </p>
+      {% else %}
+        <p class="small muted">{% translate "Nobody is overdue. That is the number to keep at zero." %}</p>
+      {% endif %}
+      {% if figures.no_show %}
+        <p class="small muted">
+          {% blocktranslate count n=figures.no_show %}{{ n }} person did not come.{% plural %}{{ n }} people did not come.{% endblocktranslate %}
+        </p>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

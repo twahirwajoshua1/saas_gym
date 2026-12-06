@@ -1,5 +1,10 @@
 {% extends "layouts/gym.html" %}
-{% load i18n %}
+{% load i18n money %}
+{% comment %}
+  A masseuse's whole day: what she is doing, what is waiting for her answer,
+  what time she has free, and who is due. Her notes are on this page and
+  nowhere else in the system.
+{% endcomment %}
 {% block title %}{% translate "My day" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -7,55 +12,68 @@
       <h1>{% translate "My day" %}</h1>
       <p class="muted">{{ profile.staff.person.full_name }} · {{ day|date:"l j F" }}</p>
     </div>
+    <div class="page-actions">
+      <a class="btn btn-small" href="{% url 'massage:my_people' %}">{% translate "My people" %}</a>
+    </div>
   </div>
 
   {% if next_one %}
     <section class="card card-attention stack">
       <p class="small muted" style="margin:0">{% translate "Next" %}</p>
-      <h2 style="margin:0">{{ next_one.starts_at|time:"H:i" }} · {{ next_one.person.full_name }} · {{ next_one.type_name }}</h2>
-      <p style="margin:0">
-        {% if next_one.paid_by %}{% blocktranslate with c=next_one.paid_by %}{{ c }} pays.{% endblocktranslate %}{% endif %}
-        {% if next_one.note %}<br><span class="strong">{% translate "My note:" %}</span> {{ next_one.note }}{% endif %}
-      </p>
+      <h2 style="margin:0">{{ next_one.at|time:"H:i" }} · {{ next_one.who }} · {{ next_one.title }}</h2>
+      {% if next_one.note %}
+        <p style="margin:0"><span class="strong">{% translate "My note:" %}</span> {{ next_one.note }}</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if requests %}
+    <section class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "Waiting for your answer" %}</h2>
+          <p class="sub">{% translate "Somebody has asked for you. The time is not held until you say yes, so answer while it is still free." %}</p>
+        </div>
+        <span class="badge badge-warn">{{ requests|length }}</span>
+      </div>
+      <ul class="item-list">
+        {% for ask in requests %}
+          <li>
+            <div class="item-main">
+              <strong>{{ ask.held_on|date:"D j M" }} {{ ask.starts_at|time:"H:i" }} · {{ ask.person.full_name }}</strong>
+              <span class="small muted">{{ ask.type_name }} · {{ ask.minutes }} {% translate "minutes" %} · {{ ask.branch.name }}</span>
+            </div>
+            <div class="item-actions">
+              <form method="post" action="{% url 'massage:answer' ask.public_id %}">
+                {% csrf_token %}
+                <input type="hidden" name="answer" value="yes">
+                <button type="submit" class="btn btn-small btn-primary">{% translate "Yes, book it" %}</button>
+              </form>
+              <a class="btn btn-small" href="{% url 'massage:answer' ask.public_id %}">{% translate "Cannot do it" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
     </section>
   {% endif %}
 
   <div class="kpis">
     <div class="card stat">
-      <span class="stat-label">{% translate "Done this month" %}</span>
-      <span class="stat-value">{{ done_this_month }}</span>
+      <span class="stat-label">{% translate "Done in 30 days" %}</span>
+      <span class="stat-value">{{ figures.massages }}</span>
       <span class="stat-foot">{% translate "massages" %}</span>
     </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "You have earned" %}</span>
+      <span class="stat-value">{{ figures.earned_rwf|rwf }}</span>
+      <span class="stat-foot">{% translate "in 30 days, at your gym's rate" %}</span>
+    </div>
+    <div class="card stat">
+      <span class="stat-label">{% translate "Due a massage" %}</span>
+      <span class="stat-value">{{ figures.due }}</span>
+      <span class="stat-foot">{% translate "of your clients" %}</span>
+    </div>
   </div>
-
-  {% if lapsed %}
-    <section class="card stack">
-      <div class="card-head">
-        <div>
-          <h2>{% translate "Not seen in a while" %}</h2>
-          <p class="sub">{% blocktranslate with n=lapsed_weeks %}Your clients who have not been back for {{ n }} weeks or more, longest away first. Anyone already booked in is left out.{% endblocktranslate %}</p>
-        </div>
-      </div>
-      <ul class="item-list">
-        {% for client, whatsapp in lapsed %}
-          <li>
-            <div class="item-main">
-              <strong>{{ client.full_name }}</strong>
-              <span class="small muted">
-                {% blocktranslate with n=client.weeks_away %}{{ n }} weeks ago{% endblocktranslate %}
-                {% if client.type_name %} · {{ client.type_name }}{% endif %}
-                · {% blocktranslate count n=client.times %}{{ n }} massage with you{% plural %}{{ n }} massages with you{% endblocktranslate %}
-              </span>
-            </div>
-            <div class="item-actions">
-              <a class="btn btn-small" href="{{ whatsapp }}" target="_blank" rel="noopener">{% translate "Message" %}</a>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-      <p class="small muted">{% translate "The message opens on your own phone, already written. Change it before you send it." %}</p>
-    </section>
-  {% endif %}
 
   <section class="card stack">
     <div class="card-head">
@@ -64,44 +82,97 @@
         <p class="sub">{% translate "In time order. Only you can see your notes: not the desk, not the owner, not the company." %}</p>
       </div>
     </div>
-    {% if bookings %}
-      <div class="table-wrap">
-        <table class="data">
-          <thead>
-            <tr>
-              <th>{% translate "Time" %}</th>
-              <th>{% translate "Client" %}</th>
-              <th>{% translate "Type" %}</th>
-              <th>{% translate "My note" %}</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for booking in bookings %}
-              <tr>
-                <td class="strong">{{ booking.starts_at|time:"H:i" }}</td>
-                <td>{{ booking.person.full_name }}{% if booking.paid_by %}<br><span class="small muted">{{ booking.paid_by }}</span>{% endif %}</td>
-                <td>{{ booking.type_name }}</td>
-                <td class="muted">{% if booking.note %}{{ booking.note }}{% else %}—{% endif %}</td>
-                <td>
-                  <details class="quiet">
-                    <summary class="small strong">{% if booking.note %}{% translate "Change my note" %}{% else %}{% translate "Write a note" %}{% endif %}</summary>
-                    <form method="post" action="{% url 'massage:note' booking.public_id %}" class="form">
-                      {% csrf_token %}
-                      <textarea name="note" rows="2" maxlength="300">{{ booking.note }}</textarea>
-                      <div class="form-actions"><button type="submit" class="btn btn-small btn-primary">{% translate "Save" %}</button></div>
-                    </form>
-                  </details>
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+    {% if entries %}
+      <ul class="item-list">
+        {% for entry in entries %}
+          <li>
+            <div class="item-main">
+              <strong>{{ entry.at|time:"H:i" }} · {{ entry.who }}</strong>
+              <span class="small muted">
+                {{ entry.title }}
+                {% if entry.kind == "class" %} · {% translate "class" %}{% endif %}
+                {% if entry.booking and entry.booking.paid_by %} · {{ entry.booking.paid_by }}{% endif %}
+              </span>
+              {% if entry.note %}<span class="small">{% translate "My note:" %} {{ entry.note }}</span>{% endif %}
+            </div>
+            <div class="item-actions">
+              {% if entry.kind == "massage" %}
+                <details class="quiet">
+                  <summary class="small strong">{% if entry.note %}{% translate "Change my note" %}{% else %}{% translate "Write a note" %}{% endif %}</summary>
+                  <form method="post" action="{% url 'massage:note' entry.booking.public_id %}" class="form">
+                    {% csrf_token %}
+                    <textarea name="note" rows="2" maxlength="300">{{ entry.note }}</textarea>
+                    <div class="form-actions"><button type="submit" class="btn btn-small btn-primary">{% translate "Save" %}</button></div>
+                  </form>
+                </details>
+              {% elif entry.session %}
+                <a class="btn btn-small" href="{% url 'classes:session_detail' entry.session.public_id %}">{% translate "Who came" %}</a>
+              {% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
     {% else %}
       <p class="muted">{% translate "Nothing booked today." %}</p>
     {% endif %}
   </section>
+
+  {% if gaps_today or gaps_tomorrow %}
+    <section class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "Your free time" %}</h2>
+          <p class="sub">{% translate "Times nobody has yet. An empty hour earns the gym nothing, and somebody below is due." %}</p>
+        </div>
+      </div>
+      {% if gaps_today %}
+        <p class="small" style="margin:0">
+          <span class="strong">{% translate "Today" %}:</span>
+          {% for slot in gaps_today %}{{ slot.at|time:"H:i" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </p>
+      {% endif %}
+      {% if gaps_tomorrow %}
+        <p class="small" style="margin:0">
+          <span class="strong">{{ tomorrow|date:"l" }}:</span>
+          {% for slot in gaps_tomorrow %}{{ slot.at|time:"H:i" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+        </p>
+      {% endif %}
+      {% if not due %}
+        <p class="small muted" style="margin:0">{% translate "Nobody is due right now. Ask the desk to put a walk-in your way." %}</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  {% if due %}
+    <section class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "Due a massage" %}</h2>
+          <p class="sub">{% translate "Your own clients, by how often each of them normally comes. Anyone already booked in is left out." %}</p>
+        </div>
+      </div>
+      <ul class="item-list">
+        {% for client, whatsapp in due %}
+          <li>
+            <div class="item-main">
+              <strong>{{ client.full_name }}</strong>
+              <span class="small muted">
+                {% blocktranslate count n=client.days_since %}Last came {{ n }} day ago{% plural %}Last came {{ n }} days ago{% endblocktranslate %}
+                {% if client.knows_their_rhythm %} · {% blocktranslate with n=client.rhythm_days %}usually every {{ n }} days{% endblocktranslate %}{% endif %}
+                {% if client.type_name %} · {{ client.type_name }}{% endif %}
+              </span>
+              {% if client.note %}<span class="small">{% translate "My note:" %} {{ client.note }}</span>{% endif %}
+            </div>
+            <div class="item-actions">
+              <a class="btn btn-small btn-primary" href="{{ whatsapp }}" target="_blank" rel="noopener">{% translate "Message" %}</a>
+              <a class="btn btn-small" href="tel:{{ client.phone }}">{% translate "Call" %}</a>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+      <p class="small muted">{% translate "The message opens on your own phone, already written. Change it before you send it." %}</p>
+    </section>
+  {% endif %}
 
   <section class="card stack">
     <div class="card-head">

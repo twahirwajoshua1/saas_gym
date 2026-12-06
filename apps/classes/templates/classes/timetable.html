@@ -8,7 +8,7 @@
       <p class="sub">{% if branch %}{{ branch.name }} · {% endif %}{% blocktranslate with a=week_start|date:"j M" b=week_start|date:"Y" %}Week of {{ a }} {{ b }}{% endblocktranslate %}</p>
     </div>
     <div class="actions">
-      <a class="btn" href="{% url 'classes:trainers' %}">{% icon "users" %}{% translate "Trainers" %}</a>
+      <a class="btn" href="{% url 'classes:trainers' %}">{% icon "users" %}{% translate "Trainers and therapists" %}</a>
       {% if is_manager %}
         <a class="btn" href="{% url 'classes:class_types' %}">{% translate "What we teach" %}</a>
         <a class="btn btn-primary" href="{% url 'classes:schedule' %}">{% icon "plus" %}{% translate "Add to timetable" %}</a>
@@ -64,7 +64,7 @@
                 <div class="item-main">
                   <strong>{{ s.starts_at|time:"H:i" }} · <a href="{% url 'classes:session_detail' s.public_id %}">{{ s.class_type.name }}</a></strong>
                   <span class="small muted">
-                    {% if s.trainer %}{{ s.trainer.full_name }}{% else %}{% translate "No trainer yet" %}{% endif %}
+                    {% if s.trainer %}{{ s.trainer.full_name }}{% else %}{% translate "Nobody yet" %}{% endif %}
                     · {{ s.branch.name }} · {{ s.minutes }} {% translate "min" %}
                   </span>
                 </div>

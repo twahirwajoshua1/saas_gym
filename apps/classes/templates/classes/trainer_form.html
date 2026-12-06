@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{{ staff.person.full_name }} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'classes:trainers' %}">← {% translate "Trainers" %}</a>
+  <a class="back-link" href="{% url 'classes:trainers' %}">← {% translate "Trainers and therapists" %}</a>
   <div class="page-head">
     <div><h1>{{ staff.person.full_name }}</h1>
       <p class="sub">{% translate "This is what members read before they book." %}</p></div>

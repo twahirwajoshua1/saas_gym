@@ -2,11 +2,11 @@
 {% load i18n %}
 {% block title %}{{ trainer.full_name }} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'classes:trainers' %}">← {% translate "Trainers" %}</a>
+  <a class="back-link" href="{% url 'classes:trainers' %}">← {% translate "Trainers and therapists" %}</a>
   <div class="page-head">
     <div>
       <h1>{{ trainer.full_name }}</h1>
-      <p class="muted">{{ trainer.headline|default:"" }}</p>
+      <p class="muted">{{ trainer.job_name }}{% if trainer.headline and trainer.headline != trainer.job_name %} · {{ trainer.headline }}{% endif %}</p>
     </div>
     <div class="actions">
       {% if is_manager or is_them %}
@@ -48,7 +48,7 @@
           {% endfor %}
         </ul>
       {% elif not trainer.takes_personal_sessions %}
-        <p class="muted small">{% translate "This trainer does not take one-to-one sessions." %}</p>
+        <p class="muted small">{% translate "This person does not take one-to-one sessions." %}</p>
       {% else %}
         <p class="muted small">{% translate "No free hours set, so members cannot book them." %}</p>
       {% endif %}

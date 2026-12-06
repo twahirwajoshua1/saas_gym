@@ -1,14 +1,14 @@
 {% extends "layouts/gym.html" %}
 {% load i18n %}
-{% block title %}{% translate "Trainers" %} · {{ gym.name }}{% endblock %}
+{% block title %}{% translate "Trainers and therapists" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <div><h1>{% translate "Sessions" %}</h1>
-      <p class="sub">{% translate "Trainers: what members see, and how members rate them." %}</p></div>
+      <p class="sub">{% translate "Trainers and massage therapists: what members see, and how members rate them." %}</p></div>
   </div>
   {% include "components/session_tabs.html" with tab="personal" %}
   <div class="form-actions" style="margin-bottom:12px">
-    <a class="btn btn-primary" href="{% url 'classes:trainer_add' %}">{% translate "+ Add a trainer" %}</a>
+    <a class="btn btn-primary" href="{% url 'classes:trainer_add' %}">{% translate "+ Add a page" %}</a>
   </div>
   <div class="card stack">
     {% if people %}
@@ -17,7 +17,7 @@
           <li>
             <div class="item-main">
               <strong><a href="{% url 'classes:trainer_detail' row.trainer.public_id %}">{{ row.trainer.full_name }}</a></strong>
-              <span class="small muted">{{ row.trainer.headline|default:"—" }}</span>
+              <span class="small muted">{{ row.trainer.job_name }}{% if row.trainer.headline and row.trainer.headline != row.trainer.job_name %} · {{ row.trainer.headline }}{% endif %}</span>
             </div>
             <div class="item-actions">
               {% if row.rating %}
@@ -31,13 +31,13 @@
         {% endfor %}
       </ul>
     {% else %}
-      <p class="muted">{% translate "No trainer pages yet." %}</p>
+      <p class="muted">{% translate "No pages yet." %}</p>
     {% endif %}
   </div>
 
   {% if without_page %}
     <div class="card stack">
-      <div class="card-head"><div><h2>{% translate "Staff without a trainer page" %}</h2>
+      <div class="card-head"><div><h2>{% translate "Staff without a page" %}</h2>
         <p class="sub">{% translate "Members cannot book them until they have one." %}</p></div></div>
       <ul class="item-list">
         {% for staff in without_page %}

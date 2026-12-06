@@ -22,7 +22,7 @@ def _nav_section(request) -> str:
     if match.app_name in ("classes", "massage"):
         if match.app_name == "classes" and (match.url_name or "").startswith("my_"):
             return "coach"
-        if match.url_name in ("my_day", "note"):
+        if (match.url_name or "").startswith("my_") or match.url_name == "note":
             return "myday"
         if match.app_name == "massage" and (match.url_name or "").startswith(("type", "rules")):
             return "settings"

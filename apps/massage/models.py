@@ -38,6 +38,11 @@ class MassageType(GymOwnedModel):
     # the prices each company agreed in its contract.
     service = models.OneToOneField(Service, on_delete=models.PROTECT, related_name="massage_type")
 
+    # What the masseuse earns for giving one of these. A flat amount, not a
+    # share of the price, so a company's discounted rate does not cut her pay.
+    # The system shows it to her; it does not pay anybody.
+    commission_rwf = models.PositiveIntegerField(default=0)
+
     what_to_expect = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -79,6 +84,10 @@ class MassageRule(GymOwnedModel):
     cut_off_minutes = models.PositiveSmallIntegerField(default=120)
     gap_minutes = models.PositiveSmallIntegerField(default=10)
     reminder_minutes = models.PositiveSmallIntegerField(default=10)
+
+    # How long after their last massage somebody counts as due, for a person
+    # who has only ever had one and so has no rhythm of their own yet.
+    due_weeks = models.PositiveSmallIntegerField(default=4)
     updated_by = models.ForeignKey(
         Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -111,6 +120,9 @@ class MassageBooking(GymOwnedModel):
     type_name = models.CharField(max_length=80)
     minutes = models.PositiveSmallIntegerField()
     price_rwf = models.PositiveIntegerField()
+    # Copied from the type when the booking is made, like the price, so that
+    # changing the rate later cannot rewrite what she already earned.
+    commission_rwf = models.PositiveIntegerField(default=0)
 
     masseuse = models.ForeignKey(TrainerProfile, on_delete=models.PROTECT, related_name="massages")
     branch = models.ForeignKey(Branch, on_delete=models.PROTECT, related_name="+")

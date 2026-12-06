@@ -13,7 +13,7 @@
         <span class="logo">{{ gym.name|initials }}</span>
         <div>
           <span class="brand-name">{{ gym.name }}</span>
-          <span class="brand-sub">{% if assignment.branch %}{{ assignment.branch.name }}{% else %}{{ assignment.get_role_display }}{% endif %}</span>
+          <span class="brand-sub">{% if assignment.branch %}{{ assignment.branch.name }}{% else %}{{ job_name|default:assignment.get_role_display }}{% endif %}</span>
         </div>
       </div>
       <nav class="nav" aria-label="{% translate 'Main menu' %}">
@@ -48,14 +48,18 @@
             <a href="{% url 'members:package_list' %}" {% if nav_section == 'packages' %}class="is-current" aria-current="page"{% endif %}>{% icon "tag" %}{% translate "Prices" %}</a>
             <a href="{% url 'dashboard:trials' %}" {% if nav_section == 'trials' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}{% translate "Trials" %}</a>
           {% endif %}
-          {# A coach's own work: their day, their people, their figures. #}
-          {% if 'training_classes' in modules_on and role_is_trainer and has_trainer_profile %}
-            <a href="{% url 'classes:my_day' %}" {% if nav_section == 'coach' and request.resolver_match.url_name == 'my_day' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "My day" %}</a>
-            <a href="{% url 'classes:my_people' %}" {% if request.resolver_match.url_name == 'my_people' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "My people" %}</a>
-            <a href="{% url 'classes:my_numbers' %}" {% if request.resolver_match.url_name == 'my_numbers' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "My numbers" %}</a>
-          {% endif %}
+          {% comment %}
+            One set of screens for whoever is on the floor. A masseuse's day
+            includes her massages, so she is never shown two "My day"s.
+          {% endcomment %}
           {% if 'training_classes' in modules_on and role_is_trainer and gives_massages %}
-            <a href="{% url 'massage:my_day' %}" {% if nav_section == 'myday' %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "My day" %}</a>
+            <a href="{% url 'massage:my_day' %}" {% if nav_section == 'myday' and request.resolver_match.url_name == 'my_day' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "My day" %}</a>
+            <a href="{% url 'massage:my_people' %}" {% if nav_section == 'myday' and request.resolver_match.url_name == 'my_people' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "My people" %}</a>
+            <a href="{% url 'massage:my_numbers' %}" {% if nav_section == 'myday' and request.resolver_match.url_name == 'my_numbers' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "My numbers" %}</a>
+          {% elif 'training_classes' in modules_on and role_is_trainer and has_trainer_profile %}
+            <a href="{% url 'classes:my_day' %}" {% if nav_section == 'coach' and request.resolver_match.url_name == 'my_day' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "My day" %}</a>
+            <a href="{% url 'classes:my_people' %}" {% if nav_section == 'coach' and request.resolver_match.url_name == 'my_people' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "My people" %}</a>
+            <a href="{% url 'classes:my_numbers' %}" {% if nav_section == 'coach' and request.resolver_match.url_name == 'my_numbers' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "My numbers" %}</a>
           {% endif %}
           {% if 'training_classes' in modules_on and role_can_check_in %}
             <a href="{% url 'classes:timetable' %}" {% if nav_section == 'classes' %}class="is-current" aria-current="page"{% endif %}>{% icon "cal" %}{% translate "Sessions" %}</a>
@@ -71,7 +75,7 @@
         {% endif %}
       </nav>
       <div class="sidebar-foot">
-        <div class="who"><span class="avatar">{{ user.person.full_name|initials }}</span><span><span style="display:block;font-weight:600">{{ user.person.full_name }}</span><span class="small" style="color:#9aa3b5">{{ assignment.get_role_display }}</span></span></div>
+        <div class="who"><span class="avatar">{{ user.person.full_name|initials }}</span><span><span style="display:block;font-weight:600">{{ user.person.full_name }}</span><span class="small" style="color:#9aa3b5">{{ job_name|default:assignment.get_role_display }}</span></span></div>
         <div class="row">
           <a href="{% url 'accounts:password_change' %}">{% translate "Password" %}</a>
           <span aria-hidden="true">·</span>

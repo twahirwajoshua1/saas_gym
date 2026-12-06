@@ -6,7 +6,8 @@ rules; a masseuse sees her own day. A masseuse's note about somebody is hers
 alone, so it is never put in a page anybody else can open.
 """
 
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
 from functools import wraps
 
 from django.contrib import messages
@@ -41,6 +42,11 @@ ERRORS = {
     ("name", "duplicate"): _("Another massage already has this name."),
     ("minutes", "out_of_range"): _("Enter a length between 5 and 240 minutes."),
     ("price_rwf", "out_of_range"): _("Enter a price above zero."),
+    ("commission_rwf", "out_of_range"): _("Enter nothing, or a whole number of francs."),
+    ("commission_rwf", "above_price"): _(
+        "She cannot earn more than the massage costs. Lower this, or raise the price."
+    ),
+    ("due_weeks", "out_of_range"): _("Enter a number of weeks between 1 and 52."),
     ("starts_at", "taken"): _("That time has gone. Pick one of the free times."),
     ("held_on", "out_of_range"): _("Pick a day from today onwards."),
     ("massage_type", "not_offered"): _("This massage is no longer offered."),
@@ -363,58 +369,177 @@ def mark_done(request, public_id):
 # --- The masseuse's own page -------------------------------------------------
 
 
+@dataclass
+class Entry:
+    """One thing in her day, massage or class, so the day reads in time order."""
+
+    at: time
+    kind: str
+    title: str
+    who: str = ""
+    note: str = ""
+    booking: object = None
+    session: object = None
+
+
+def _her_day(profile, day: date) -> list[Entry]:
+    """
+    Her massages for a day, earliest first. A massage therapist takes no
+    classes and no training sessions, so there is nothing else to merge in.
+    """
+    entries = [
+        Entry(
+            at=booking.starts_at,
+            kind="massage",
+            title=booking.type_name,
+            who=booking.person.full_name,
+            note=booking.note,
+            booking=booking,
+        )
+        for booking in services.day_for(profile, day)
+    ]
+    entries.sort(key=lambda entry: entry.at)
+    return entries
+
+
+def _her_profile(request):
+    """
+    Her trainer page at this gym, or None. Somebody with no page yet and
+    somebody who only takes classes both belong on the class screens.
+    """
+    return TrainerProfile.objects.for_gym(request.gym).filter(staff=request.assignment).first()
+
+
 @gym_required(*CHECK_IN_ROLES)
 def my_day(request):
     """
-    What a masseuse sees: her next massage, the rest of today, and her hours.
+    What a masseuse sees: everything she is doing today, the requests waiting
+    for her answer, her empty time, and who is due a massage.
+
     Her notes are on this page and nowhere else.
 
-    This is where a trainer lands after signing in, so it does the routing
-    for them and never refuses: a trainer who only takes classes goes on to
-    the timetable, and a trainer at a gym that does not run classes at all is
+    This is where a trainer lands after signing in, so it does the routing for
+    them and never refuses: a trainer who only takes classes goes on to their
+    own screens, and a trainer at a gym that does not run classes at all is
     told there is no work for them here rather than shown a locked door.
     """
     if not module_services.is_enabled(request.gym, TRAINING_CLASSES):
         return render(request, "gyms/no_role.html", status=403)
-    profile = TrainerProfile.objects.for_gym(request.gym).filter(staff=request.assignment).first()
-    # Somebody with no trainer page yet, and somebody who only takes classes,
-    # both belong on the timetable: it is the trainer's page that needs no
-    # setting up.
+    profile = _her_profile(request)
     if profile is None or not profile.gives_massages:
-        return redirect("classes:timetable")
+        return redirect("classes:my_day")
     day = _day(request)
-    bookings = list(services.day_for(profile, day))
+    today = timezone.localdate()
+    entries = _her_day(profile, day)
     now = timezone.localtime()
     nexts = [
-        booking
-        for booking in bookings
-        if day > now.date() or datetime.combine(day, booking.starts_at) >= now.replace(tzinfo=None)
+        entry
+        for entry in entries
+        if day > now.date() or datetime.combine(day, entry.at) >= now.replace(tzinfo=None)
     ]
-    since = timezone.localdate().replace(day=1)
+    # The last thirty days, not the calendar month: on the second of a month
+    # a calendar figure reads zero and tells her nothing.
+    since = today - timedelta(days=30)
+    due = services.due_now(profile)
     return render(
         request,
         "massage/my_day.html",
         {
             "profile": profile,
             "day": day,
-            "today": timezone.localdate(),
-            "bookings": bookings,
+            "today": today,
+            "tomorrow": today + timedelta(days=1),
+            "entries": entries,
             "next_one": nexts[0] if nexts else None,
             "hours": profile.hours.select_related("branch").order_by("weekday", "starts_at"),
-            "done_this_month": services.count_for(request.gym, profile, since=since),
+            "figures": services.my_numbers(profile, since, today),
             "note_form": NoteForm(),
-            "lapsed": [
+            "requests": list(services.requests_for(profile)),
+            "gaps_today": services.gaps_for(profile, today) if day == today else [],
+            "gaps_tomorrow": services.gaps_for(profile, today + timedelta(days=1)),
+            "due": [
                 (
                     client,
                     messaging.whatsapp_url(
-                        client.phone, services.come_back_message(request.gym, client)
+                        client.phone, services.come_back_text(request.gym, client)
                     ),
                 )
-                for client in services.lapsed_clients(profile)
+                for client in due
             ],
-            "lapsed_weeks": services.LAPSED_WEEKS,
         },
     )
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(TRAINING_CLASSES)
+def my_people(request):
+    """
+    Everybody she has massaged, in the order she should think about them:
+    due now, then her regulars, then people who have come only once.
+
+    Her own clients and nobody else's. She sees their telephone number because
+    she is the one who should be messaging them.
+    """
+    profile = _her_profile(request)
+    if profile is None or not profile.gives_massages:
+        return redirect("classes:my_people")
+    gym = request.gym
+    clients = services.my_clients(profile)
+    with_links = [
+        (client, messaging.whatsapp_url(client.phone, services.come_back_text(gym, client)))
+        for client in clients
+    ]
+    return render(
+        request,
+        "massage/my_people.html",
+        {
+            "profile": profile,
+            "clients": with_links,
+            "due": [pair for pair in with_links if pair[0].is_due],
+            "regulars": [pair for pair in with_links if pair[0].came_back and not pair[0].is_due],
+            "once": [pair for pair in with_links if not pair[0].came_back and not pair[0].is_due],
+        },
+    )
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(TRAINING_CLASSES)
+def my_numbers(request):
+    """Her own figures for a month: work done, people who came back, earnings."""
+    profile = _her_profile(request)
+    if profile is None or not profile.gives_massages:
+        return redirect("classes:my_numbers")
+    today = timezone.localdate()
+    start = _day(request, "from").replace(day=1)
+    end = min(_month_end(start), today)
+    last_start = (start - timedelta(days=1)).replace(day=1)
+    return render(
+        request,
+        "massage/my_numbers.html",
+        {
+            "profile": profile,
+            "start": start,
+            "end": end,
+            "figures": services.my_numbers(profile, start, end),
+            "previous": services.my_numbers(profile, last_start, start - timedelta(days=1)),
+            "months": _recent_months(today),
+        },
+    )
+
+
+def _month_end(start: date) -> date:
+    """The last day of the month that `start` falls in."""
+    if start.month == 12:
+        return start.replace(day=31)
+    return start.replace(month=start.month + 1, day=1) - timedelta(days=1)
+
+
+def _recent_months(today: date, count: int = 4) -> list[date]:
+    """The first day of this month and the ones before it, newest first."""
+    months = [today.replace(day=1)]
+    while len(months) < count:
+        months.append((months[-1] - timedelta(days=1)).replace(day=1))
+    return months
 
 
 @massage_page(*CHECK_IN_ROLES)
@@ -480,6 +605,7 @@ def type_edit(request, public_id):
             "name": massage_type.name,
             "minutes": massage_type.minutes,
             "price_rwf": massage_type.price_rwf,
+            "commission_rwf": massage_type.commission_rwf or "",
             "what_to_expect": massage_type.what_to_expect,
         },
     )
@@ -520,6 +646,7 @@ def rules(request):
             "cut_off_minutes": current.cut_off_minutes,
             "gap_minutes": current.gap_minutes,
             "reminder_minutes": current.reminder_minutes,
+            "due_weeks": current.due_weeks,
         },
     )
     if request.method == "POST" and form.is_valid():
