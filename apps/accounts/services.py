@@ -196,9 +196,18 @@ def create_platform_admin(*, full_name: str, phone: str, password: str) -> User:
 # --- Demo names (developer's computer only) -----------------------------------
 
 
+def demo_names_on() -> bool:
+    """
+    Whether demo names work. Both switches, checked again here and not only
+    in settings, so nothing that changes DEMO_LOGINS later can turn them on
+    while DEBUG is off: a server holding real data never accepts them.
+    """
+    return bool(settings.DEMO_LOGINS and settings.DEBUG)
+
+
 def demo_login(name: str, password: str) -> DemoLogin | None:
-    """The demo shortcut for this name and password, or None. Off unless DEMO_LOGINS."""
-    if not settings.DEMO_LOGINS:
+    """The demo shortcut for this name and password, or None. Off unless demo names are on."""
+    if not demo_names_on():
         return None
     found = DemoLogin.objects.select_related("user").filter(name=(name or "").strip().lower())
     demo = found.first()
@@ -210,8 +219,8 @@ def demo_login(name: str, password: str) -> DemoLogin | None:
 
 
 def set_demo_login(*, name: str, password: str, user=None, url: str = "", label: str = ""):
-    """Create or replace a demo shortcut. Refuses unless DEMO_LOGINS is on."""
-    if not settings.DEMO_LOGINS:
+    """Create or replace a demo shortcut. Refuses unless demo names are on."""
+    if not demo_names_on():
         raise RuntimeError("Demo names are off. They need DEBUG=True and DEMO_LOGINS=True.")
     DemoLogin.objects.update_or_create(
         name=name.strip().lower(),

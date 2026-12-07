@@ -122,6 +122,12 @@ You need Python 3.12 or newer, Git, and either Docker or PostgreSQL 16.
    python manage.py create_gym --name "Kigali Fit Club" --owner-phone 0788123456
    ```
 
+## Running it on a server
+
+`python manage.py runserver` is for your own computer only. On a server the
+app runs with `python serve.py` (waitress) and `DEBUG=False`. The Windows test
+server is set up step by step in `docs/WINDOWS_SERVER_SETUP.md`.
+
 ## Everyday commands
 
 | Command | What it does |

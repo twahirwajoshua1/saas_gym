@@ -1,5 +1,8 @@
 # Running the platform: backups and restores
 
+On the Windows test server, use `docs/WINDOWS_SERVER_SETUP.md` and the
+PowerShell scripts in `scripts/windows/` instead of the bash scripts below.
+
 ## What to back up
 
 Everything is in the PostgreSQL database. Uploaded spreadsheets are not kept

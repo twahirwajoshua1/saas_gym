@@ -32,7 +32,8 @@ jobs:
 
     # Test-only values. Nothing here is used by a real installation.
     env:
-      SECRET_KEY: used-only-for-automatic-tests
+      # Long enough for the rule that refuses weak keys when DEBUG is off.
+      SECRET_KEY: used-only-for-automatic-tests-never-for-a-real-installation-0123456789
       DEBUG: "False"
       DATABASE_URL: postgres://gymos:gymos_ci_password@localhost:5432/gymos
 

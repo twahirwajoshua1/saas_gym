@@ -17,7 +17,7 @@ def owner_user(make_gym):
     return make_gym("Demo Gym", "0788000001").user
 
 
-@override_settings(DEMO_LOGINS=True)
+@override_settings(DEMO_LOGINS=True, DEBUG=True)
 def test_a_demo_name_signs_in_as_its_account(client, owner_user):
     user = owner_user
     accounts.set_demo_login(name="GymOwner", password="gymower", user=user)
@@ -26,7 +26,7 @@ def test_a_demo_name_signs_in_as_its_account(client, owner_user):
     assert int(client.session["_auth_user_id"]) == user.pk
 
 
-@override_settings(DEMO_LOGINS=True)
+@override_settings(DEMO_LOGINS=True, DEBUG=True)
 def test_the_password_must_match_exactly(client, owner_user):
     accounts.set_demo_login(name="company", password="Company", user=owner_user)
     response = client.post(reverse("accounts:login"), {"phone": "company", "password": "company"})
@@ -34,7 +34,7 @@ def test_the_password_must_match_exactly(client, owner_user):
     assert "_auth_user_id" not in client.session
 
 
-@override_settings(DEMO_LOGINS=True)
+@override_settings(DEMO_LOGINS=True, DEBUG=True)
 def test_a_member_demo_name_opens_the_card_without_a_login(client):
     accounts.set_demo_login(name="member", password="member", url="/card/abc/")
     response = client.post(reverse("accounts:login"), {"phone": "member", "password": "member"})
@@ -58,3 +58,20 @@ def test_they_cannot_be_created_when_switched_off():
         accounts.set_demo_login(name="x", password="y", url="/")
     with pytest.raises(CommandError):
         call_command("create_demo_logins")
+
+
+@override_settings(DEMO_LOGINS=True, DEBUG=False)
+def test_demo_names_never_work_with_debug_off_even_if_switched_on(client, owner_user):
+    """A server with real data never accepts them, whatever DEMO_LOGINS says."""
+    DemoLogin.objects.create(
+        name="gymowner",
+        password=make_password("gymower"),
+        user=owner_user,
+    )
+
+    response = client.post(reverse("accounts:login"), {"phone": "gymowner", "password": "gymower"})
+
+    assert response.status_code == 200
+    assert "_auth_user_id" not in client.session
+    with pytest.raises(RuntimeError):
+        accounts.set_demo_login(name="x", password="y", url="/")

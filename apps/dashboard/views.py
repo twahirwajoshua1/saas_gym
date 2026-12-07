@@ -8,6 +8,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from apps.core import heavy
 from apps.corporate import services as corporate
 from apps.dashboard import reportfiles, services
 from apps.dashboard.forms import ReportFilterForm
@@ -183,13 +184,16 @@ def report_download(request, suffix):
     """The report as a file, holding whatever the filters are showing."""
     if suffix not in ("pdf", "xlsx"):
         raise Http404
-    form, report, _chosen = _read_filters(request)
-    show = request.GET.get("show")
-    sections = reportfiles.sections(report, only=show if show in LISTS else "")
-    heading = reportfiles.heading(report, name=request.GET.get("name", ""))
+    # Reading the rows and writing the file both happen inside the slot:
+    # together they are what takes the memory.
+    with heavy.big_file():
+        form, report, _chosen = _read_filters(request)
+        show = request.GET.get("show")
+        sections = reportfiles.sections(report, only=show if show in LISTS else "")
+        heading = reportfiles.heading(report, name=request.GET.get("name", ""))
 
-    write = reportfiles.to_pdf if suffix == "pdf" else reportfiles.to_excel
-    content = write(gym_name=request.gym.name, heading=heading, sections=sections)
+        write = reportfiles.to_pdf if suffix == "pdf" else reportfiles.to_excel
+        content = write(gym_name=request.gym.name, heading=heading, sections=sections)
     kind = (
         "application/pdf"
         if suffix == "pdf"

@@ -18,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.attendance import services as attendance
+from apps.core import heavy
 from apps.core.amounts import parse_rwf
 from apps.corporate import reportfiles, services
 from apps.corporate.forms import ReportFilterForm
@@ -818,10 +819,11 @@ def reports(request):
 def report_download(request, suffix):
     if suffix not in ("pdf", "xlsx"):
         raise Http404
-    form, lines, heading, start, end = _report(request)
-    totals = services.report_totals(lines)
-    write = reportfiles.to_pdf if suffix == "pdf" else reportfiles.to_excel
-    content = write(gym_name=request.gym.name, heading=heading, lines=lines, totals=totals)
+    with heavy.big_file():
+        form, lines, heading, start, end = _report(request)
+        totals = services.report_totals(lines)
+        write = reportfiles.to_pdf if suffix == "pdf" else reportfiles.to_excel
+        content = write(gym_name=request.gym.name, heading=heading, lines=lines, totals=totals)
     company = form.cleaned_data.get("company") if form.is_bound and form.is_valid() else None
     name = reportfiles.file_name(
         gym_name=request.gym.name,

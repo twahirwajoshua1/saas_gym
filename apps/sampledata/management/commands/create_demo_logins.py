@@ -13,7 +13,6 @@ DEMO_LOGINS=True in .env, and create_sample_gyms must have run first.
 The names are not case-sensitive; the passwords are.
 """
 
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count
 from django.urls import reverse
@@ -33,7 +32,7 @@ class Command(BaseCommand):
     help = "Short demo names (gymowner, receptionist, member, company) for the sample data."
 
     def handle(self, *args, **options):
-        if not settings.DEMO_LOGINS:
+        if not accounts.demo_names_on():
             raise CommandError(
                 "Demo names are off. Add DEMO_LOGINS=True to .env (with DEBUG=True) first."
             )

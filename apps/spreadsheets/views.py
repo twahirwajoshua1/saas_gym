@@ -17,6 +17,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.core import heavy
 from apps.gyms.permissions import MANAGER_ROLES
 from apps.gyms.tenancy import gym_required
 from apps.modules import services as modules
@@ -195,7 +196,9 @@ def _download(content: bytes, name: str) -> HttpResponse:
 @gym_required(*MANAGER_ROLES)
 @require_POST
 def export_members(request):
-    return _download(exporting.export_members(by=request.assignment), "members")
+    with heavy.big_file():
+        content = exporting.export_members(by=request.assignment)
+    return _download(content, "members")
 
 
 def _export_range(request, what, function):
@@ -203,9 +206,10 @@ def _export_range(request, what, function):
     if not form.is_valid():
         context = _home_context(request, range_form=form, range_for=what)
         return render(request, "spreadsheets/home.html", context, status=400)
-    content = function(
-        by=request.assignment, start=form.cleaned_data["start"], end=form.cleaned_data["end"]
-    )
+    with heavy.big_file():
+        content = function(
+            by=request.assignment, start=form.cleaned_data["start"], end=form.cleaned_data["end"]
+        )
     return _download(content, what)
 
 

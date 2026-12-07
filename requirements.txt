@@ -10,6 +10,11 @@ segno>=1.6
 # Writes the PDF a gym sends to a company each month.
 reportlab>=4.2
 
+# The web server on a real server (python serve.py). Works on Windows.
+waitress>=3.0
+# Serves CSS, JavaScript and fonts when DEBUG is off.
+whitenoise>=6.7
+
 # Moves the clock back while creating sample data (create_sample_gyms).
 time-machine>=2.14
 

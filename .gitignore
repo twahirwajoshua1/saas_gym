@@ -6,3 +6,6 @@ __pycache__/
 .ruff_cache/
 staticfiles/
 *.sqlite3
+
+# Error logs, if LOG_DIR points inside the project.
+logs/
