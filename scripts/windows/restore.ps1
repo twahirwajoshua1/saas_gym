@@ -19,7 +19,7 @@ one-time setup (scripts\windows\create-database.sql) made it; this script
 only checks that the user in .env can use it.
 
 After checking the restored copy, point DATABASE_URL in .env at it and
-restart the service (docs\WINDOWS_SERVER_SETUP.md, "Restoring a backup").
+restart the service.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$BackupFile,

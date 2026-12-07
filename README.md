@@ -125,8 +125,8 @@ You need Python 3.12 or newer, Git, and either Docker or PostgreSQL 16.
 ## Running it on a server
 
 `python manage.py runserver` is for your own computer only. On a server the
-app runs with `python serve.py` (waitress) and `DEBUG=False`. The Windows test
-server is set up step by step in `docs/WINDOWS_SERVER_SETUP.md`.
+app runs with `python serve.py` (waitress) and `DEBUG=False`. The Windows
+scripts for that server are in `scripts/windows/`.
 
 ## Everyday commands
 

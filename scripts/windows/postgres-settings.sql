@@ -1,5 +1,5 @@
 -- Settings for PostgreSQL on the shared Windows test server. Run ONCE, as the
--- postgres superuser (docs/WINDOWS_SERVER_SETUP.md, step 4c), then restart the
+-- postgres superuser, then restart the
 -- PostgreSQL service.
 --
 --   & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -f C:\gymos\app\scripts\windows\postgres-settings.sql

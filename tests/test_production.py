@@ -208,7 +208,7 @@ def test_the_next_gym_on_the_same_connection_sees_nothing_of_the_last(make_gym, 
 
 @pytest.fixture
 def collected(tmp_path):
-    """Run collectstatic into an empty folder, as the setup guide does."""
+    """Run collectstatic into an empty folder, as a server does."""
     root = tmp_path / "staticfiles"
     with override_settings(STATIC_ROOT=root, DEBUG=False):
         call_command("collectstatic", interactive=False, verbosity=0)

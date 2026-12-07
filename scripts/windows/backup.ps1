@@ -6,7 +6,7 @@ Makes a backup of the database on the Windows test server.
 Writes one file per run, named with the date and time, checks the file can be
 read, and only then deletes backups older than -KeepDays (14 by default). If
 the backup fails, nothing old is deleted. Schedule it every night with Task
-Scheduler (docs\WINDOWS_SERVER_SETUP.md, step 9) and copy the folder to a
+Scheduler and copy the folder to a
 second place: a backup kept only on the same machine is lost with it.
 
 Uses DATABASE_URL from the project's .env file.

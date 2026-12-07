@@ -97,5 +97,5 @@ function Get-ProjectPython {
     $other = Join-Path (Join-Path (Join-Path $ProjectDir ".venv") "bin") "python"
     if (Test-Path $windows) { return $windows }
     if (Test-Path $other) { return $other }
-    throw "No virtual environment in $ProjectDir\.venv. See docs\WINDOWS_SERVER_SETUP.md."
+    throw "No virtual environment in $ProjectDir\.venv. Create it with the project's Python first."
 }

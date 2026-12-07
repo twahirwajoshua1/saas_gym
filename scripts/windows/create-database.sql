@@ -1,5 +1,5 @@
 -- One-time database setup for Gym Business OS. Run ONCE, as the postgres
--- superuser, from the setup guide (docs/WINDOWS_SERVER_SETUP.md, step 2d):
+-- superuser:
 --
 --   & "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1 -f C:\gymos\app\scripts\windows\create-database.sql
 --

@@ -104,7 +104,7 @@ since the owner may not create roles.
 `powershell.exe` by the scheduled tasks; nothing is installed. Microsoft's
 PSScriptAnalyzer, checked against its Windows PowerShell 5.1 profile, finds no
 syntax, command or .NET type that 5.1 lacks, in the scripts or in any command
-of the setup guide. They were run end to end on PowerShell 7.4; the first run
+of the setup steps. They were run end to end on PowerShell 7.4; the first run
 of each scheduled job on the server is their real 5.1 test, and a portable
 PowerShell 7.4 folder (no installation, no PATH change) is the documented
 fallback.
@@ -138,5 +138,5 @@ so the installer's own file is untouched.
 
 `serve.py`, `config/settings.py`, `apps/core/heavy.py`, `scripts/windows/`
 (including `create-database.sql`, `postgres-settings.sql` and
-`check-isolation.ps1`), `docs/WINDOWS_SERVER_SETUP.md`. Proved in
+`check-isolation.ps1`). Proved in
 `tests/test_production.py`.

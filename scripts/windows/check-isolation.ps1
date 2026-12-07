@@ -1,6 +1,6 @@
 <#
 Proves what the gym's service account can and cannot reach. Run it AS that
-account (the setup guide does this with a one-off scheduled task, step 7).
+account, for example with a one-off scheduled task.
 
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\gymos\app\scripts\windows\check-isolation.ps1
 

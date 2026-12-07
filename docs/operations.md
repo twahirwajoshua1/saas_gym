@@ -1,7 +1,7 @@
 # Running the platform: backups and restores
 
-On the Windows test server, use `docs/WINDOWS_SERVER_SETUP.md` and the
-PowerShell scripts in `scripts/windows/` instead of the bash scripts below.
+On the Windows test server, use the PowerShell scripts in `scripts/windows/`
+instead of the bash scripts below.
 
 ## What to back up
 
