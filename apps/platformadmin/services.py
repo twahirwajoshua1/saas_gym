@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 
 from apps.accounts import services as accounts
 from apps.accounts.models import User
@@ -127,3 +127,60 @@ def set_gym_active(*, user, gym: Gym, active: bool, reason: str = "") -> Gym:
         details={"reason": reason[:300]},
     )
     return gym
+
+
+# --- The sign-in log ------------------------------------------------------------
+
+SIGN_IN_ROWS_PER_PAGE = 50
+
+
+def sign_in_log(*, user, kind="", search="", gym=None, since=None, until=None):
+    """
+    The sign-in log, newest first, narrowed by what the administrator chose.
+
+    `search` matches a name or part of a phone number. `gym` narrows to people
+    who work at that gym. `since` and `until` are dates (inclusive).
+    """
+    from apps.accounts.models import SignInEvent
+
+    require_platform_staff(user)
+    events = SignInEvent.objects.all()
+    if kind:
+        events = events.filter(kind=kind)
+    search = (search or "").strip()
+    if search:
+        digits = "".join(ch for ch in search if ch.isdigit())
+        match = Q(name__icontains=search)
+        if digits:
+            match |= Q(phone__contains=digits[-9:] if len(digits) > 9 else digits)
+        events = events.filter(match)
+    if gym is not None:
+        events = events.filter(user__person__staff_assignments__gym=gym).distinct()
+    if since:
+        events = events.filter(created_at__date__gte=since)
+    if until:
+        events = events.filter(created_at__date__lte=until)
+    return events
+
+
+def locked_now(*, user) -> list[dict]:
+    """Phone numbers locked at this moment, with the account's name if there is one."""
+    from django.utils import timezone
+
+    from apps.accounts.models import LoginThrottle
+
+    require_platform_staff(user)
+    rows = []
+    for lock in LoginThrottle.objects.filter(locked_until__gt=timezone.now()).order_by(
+        "locked_until"
+    ):
+        account = User.objects.filter(phone=lock.phone).select_related("person").first()
+        rows.append(
+            {
+                "phone": lock.phone,
+                "name": account.person.full_name if account else "",
+                "until": lock.locked_until,
+                "minutes": max(1, round((lock.locked_until - timezone.now()).total_seconds() / 60)),
+            }
+        )
+    return rows

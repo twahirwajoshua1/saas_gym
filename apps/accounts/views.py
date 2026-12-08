@@ -32,10 +32,13 @@ def login_view(request):
                 password=form.cleaned_data["password"],
             )
         except services.TooManyAttempts as locked:
+            # Says the same for every number, so it cannot show who has an account.
             form.add_error(
                 None,
-                "Too many wrong attempts. Sign-in for this number is locked for about "
-                f"{locked.minutes_left} more minute(s).",
+                "Too many wrong passwords, so sign-in for this number is locked for about "
+                f"{locked.minutes_left} more minute(s). To sign in sooner: staff, ask your gym "
+                "owner or manager to reset your password; members, ask the gym's reception; "
+                "gym owners, contact the platform administrator.",
             )
         else:
             if user is not None:

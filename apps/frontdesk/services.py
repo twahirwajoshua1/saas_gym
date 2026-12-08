@@ -18,6 +18,7 @@ from django.core.paginator import Paginator
 from django.db import connection, transaction
 from django.utils import timezone
 
+from apps.accounts import throttle
 from apps.attendance import services as attendance
 from apps.attendance.models import CheckIn, CheckInMethod
 from apps.audit import services as audit
@@ -42,6 +43,11 @@ from apps.modules.catalog import PAYMENTS_FINANCE, TRAINING_CLASSES
 from apps.people.phones import InvalidPhoneNumber, normalize_phone
 
 PAIRING_MINUTES = 15
+# A tablet that has no name yet cannot be told apart from a stranger, so wrong
+# codes are counted for pairing as a whole, never per network. After this many
+# in a few minutes pairing pauses for 15 minutes (the same lock as sign-in).
+PAIRING_KEY = "tablet-pairing"
+PAIRING_WRONG_CODES = 5
 PROBLEM_HOURS = 3  # problems older than this drop off the desk
 STREAK_LOOKBACK = timedelta(weeks=60)
 
@@ -119,14 +125,22 @@ def _lookup(function: str, value: str) -> tuple[int, int] | None:
     return (row[0], row[1]) if row else None
 
 
+def pairing_paused() -> bool:
+    """True while too many wrong codes have paused connecting tablets."""
+    return throttle.locked_until(PAIRING_KEY) is not None
+
+
 @transaction.atomic
 def connect(code: str) -> tuple[EntranceTablet, str] | None:
     """The tablet types its code. Returns the tablet and the secret it must keep."""
     code = "".join(ch for ch in (code or "") if ch.isdigit())
+    if throttle.locked_until(PAIRING_KEY):
+        return None  # paused; even the right code waits
     if len(code) != 6:
         return None
     found = _lookup("frontdesk_tablet_for_code", code)
     if found is None:
+        throttle.record_failure(PAIRING_KEY, limit=PAIRING_WRONG_CODES)
         return None
     tenant_db.set_current_gym(found[1])
     tablet = EntranceTablet.objects.select_related("gym", "branch").get(pk=found[0])

@@ -1,19 +1,24 @@
 """Screens for platform staff: gyms, their owners and their applications."""
 
+from datetime import date
 from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from apps.accounts import services as accounts
+from apps.accounts.models import SignInEvent
 from apps.audit.models import AuditEntry
 from apps.corporate import services as corporate
 from apps.corporate.models import Company
 from apps.gyms.models import Branch, Gym
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
+from apps.people.phones import InvalidPhoneNumber
 from apps.platformadmin import services
 
 MESSAGES = {
@@ -133,3 +138,67 @@ def company_create(request):
         else:
             return render(request, "platformadmin/company_created.html", {"created": created})
     return render(request, "platformadmin/company_form.html", {"values": values, "error": error})
+
+
+def _date(text):
+    try:
+        return date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+
+
+@platform_staff_required
+def sign_in_log(request):
+    """Who signed in, who failed, who is locked. For platform administrators only."""
+    kind = request.GET.get("kind", "")
+    if kind not in SignInEvent.Kind.values:
+        kind = ""
+    gym = None
+    try:
+        if request.GET.get("gym"):
+            gym = Gym.objects.filter(public_id=request.GET["gym"]).first()
+    except ValidationError:
+        gym = None
+    events = services.sign_in_log(
+        user=request.user,
+        kind=kind,
+        search=request.GET.get("q", ""),
+        gym=gym,
+        since=_date(request.GET.get("since")),
+        until=_date(request.GET.get("until")),
+    )
+    page = Paginator(events, services.SIGN_IN_ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    query = request.GET.copy()
+    query.pop("page", None)
+    return render(
+        request,
+        "platformadmin/sign_in_log.html",
+        {
+            "page": page,
+            "locked": services.locked_now(user=request.user),
+            "kinds": SignInEvent.Kind.choices,
+            "gyms": Gym.objects.order_by("name"),
+            "chosen": {
+                "kind": kind,
+                "q": request.GET.get("q", ""),
+                "gym": request.GET.get("gym", ""),
+                "since": request.GET.get("since", ""),
+                "until": request.GET.get("until", ""),
+            },
+            "query": query.urlencode(),
+        },
+    )
+
+
+@platform_staff_required
+@require_POST
+def sign_in_unlock(request):
+    try:
+        removed = accounts.unlock_sign_in(
+            phone=request.POST.get("phone", ""), by=request.user.person.full_name
+        )
+    except InvalidPhoneNumber:
+        messages.error(request, "That is not a valid phone number.")
+    else:
+        messages.success(request, "Unlocked." if removed else "That number was not locked.")
+    return redirect("platformadmin:sign_in_log")

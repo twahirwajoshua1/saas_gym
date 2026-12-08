@@ -172,11 +172,11 @@ def kiosk(request):
 def kiosk_connect(request):
     result = services.connect(request.POST.get("code", ""))
     if result is None:
-        return render(
-            request,
-            "frontdesk/kiosk_connect.html",
-            {"error": _("That code is not right or has expired. Ask the gym owner for a new one.")},
-        )
+        if services.pairing_paused():
+            error = _("Too many wrong codes. Connecting tablets is paused for 15 minutes.")
+        else:
+            error = _("That code is not right or has expired. Ask the gym owner for a new one.")
+        return render(request, "frontdesk/kiosk_connect.html", {"error": error})
     tablet, secret = result
     response = redirect("frontdesk:kiosk")
     response.set_cookie(

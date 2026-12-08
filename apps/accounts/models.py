@@ -72,6 +72,57 @@ class LoginThrottle(models.Model):
         return self.phone
 
 
+class SignInEvent(models.Model):
+    """
+    One line in the sign-in log: who tried to sign in, when, and what happened.
+
+    Only platform administrators read this log. Entries are permanent for 12
+    months (the database refuses to change them, or to delete one younger than
+    that) and then `python manage.py prune_sign_in_log` removes them: the
+    internet address and device are personal data, so they are not kept longer.
+
+    Passwords are never recorded, not even wrong ones.
+    """
+
+    class Kind(models.TextChoices):
+        SIGNED_IN = "signed_in", "Signed in"
+        WRONG_PASSWORD = "wrong_password", "Wrong password"
+        LOCKED = "locked", "Locked after wrong passwords"
+        BLOCKED = "blocked", "Tried while locked"
+        UNLOCKED = "unlocked", "Lock removed"
+        SIGNED_OUT = "signed_out", "Signed out"
+        ACCOUNT_CREATED = "account_created", "Account created"
+        PASSWORD_RESET = "password_reset", "Password reset"
+        PASSWORD_CHANGED = "password_changed", "Password changed"
+
+    kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
+
+    # The phone number as the person typed it, in standard form. It may belong
+    # to no account (someone guessing), which is worth seeing.
+    phone = models.CharField(max_length=16, blank=True, db_index=True)
+
+    # The account, when there is one.
+    user = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    # The person's name when it happened, so the line still reads well later.
+    name = models.CharField(max_length=120, blank=True)
+
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    device = models.CharField(max_length=200, blank=True)
+
+    # For example who removed a lock.
+    note = models.CharField(max_length=200, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.kind} {self.phone}"
+
+
 class DemoLogin(models.Model):
     """
     A short demo name and password (for example "gymowner") that signs in as a

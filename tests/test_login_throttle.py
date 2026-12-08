@@ -34,15 +34,15 @@ def wrong_attempts(count, phone=PHONE):
             pass
 
 
-def test_four_wrong_attempts_do_not_lock_and_success_forgets_them(user):
-    wrong_attempts(4)
+def test_two_wrong_attempts_do_not_lock_and_success_forgets_them(user):
+    wrong_attempts(2)
 
     assert services.authenticate_by_phone(None, phone=PHONE, password=PASSWORD) == user
     assert not LoginThrottle.objects.exists()
 
 
-def test_the_fifth_wrong_attempt_locks_the_number(user):
-    wrong_attempts(4)
+def test_the_third_wrong_attempt_locks_the_number(user):
+    wrong_attempts(2)
 
     with pytest.raises(services.TooManyAttempts) as locked:
         services.authenticate_by_phone(None, phone=PHONE, password="wrong")
@@ -51,24 +51,24 @@ def test_the_fifth_wrong_attempt_locks_the_number(user):
 
 
 def test_while_locked_even_the_correct_password_is_refused(user):
-    wrong_attempts(5)
+    wrong_attempts(3)
 
     with pytest.raises(services.TooManyAttempts):
         services.authenticate_by_phone(None, phone=PHONE, password=PASSWORD)
 
 
 def test_the_lock_ends_by_itself(user):
-    wrong_attempts(5)
+    wrong_attempts(3)
     LoginThrottle.objects.update(locked_until=timezone.now() - timedelta(seconds=1))
 
     assert services.authenticate_by_phone(None, phone=PHONE, password=PASSWORD) == user
 
 
 def test_old_wrong_attempts_are_forgotten(user):
-    wrong_attempts(4)
+    wrong_attempts(2)
     LoginThrottle.objects.update(window_started_at=timezone.now() - timedelta(minutes=16))
 
-    wrong_attempts(1)  # would be the fifth, but the first four are too old to count
+    wrong_attempts(1)  # would be the third, but the first two are too old to count
 
     assert throttle.locked_until("+250788123456") is None
     assert LoginThrottle.objects.get().failures == 1
@@ -83,23 +83,23 @@ def test_the_same_number_written_differently_counts_together(user):
 
 
 def test_numbers_are_counted_separately(user):
-    wrong_attempts(5, phone="0788999999")
+    wrong_attempts(3, phone="0788999999")
 
     assert services.authenticate_by_phone(None, phone=PHONE, password=PASSWORD) == user
 
 
 def test_a_number_with_no_account_is_locked_the_same_way(db):
     """So the lock message cannot be used to find out who has an account."""
-    wrong_attempts(4, phone="0788999999")
+    wrong_attempts(2, phone="0788999999")
 
     with pytest.raises(services.TooManyAttempts):
         services.authenticate_by_phone(None, phone="0788999999", password="wrong")
 
 
 def test_the_sign_in_page_shows_the_lock_and_does_not_sign_in(client, user):
-    for _ in range(5):
+    for _ in range(3):
         response = client.post(reverse("accounts:login"), {"phone": PHONE, "password": "wrong"})
-    assert "Too many wrong attempts" in response.content.decode()
+    assert "Too many wrong passwords" in response.content.decode()
 
     response = client.post(reverse("accounts:login"), {"phone": PHONE, "password": PASSWORD})
 
@@ -113,7 +113,7 @@ def test_the_platform_admin_sign_in_is_limited_too(client):
         full_name="Platform Owner", phone="0788555555", password=PASSWORD
     )
     admin_login = reverse("admin:login")
-    for _ in range(5):
+    for _ in range(3):
         client.post(admin_login, {"username": "0788555555", "password": "wrong"})
 
     client.post(admin_login, {"username": "0788555555", "password": PASSWORD})
@@ -133,7 +133,7 @@ def test_the_platform_admin_sign_in_accepts_the_number_written_locally(client):
 
 
 def test_unlock_command_removes_the_lock_and_is_recorded(user):
-    wrong_attempts(5)
+    wrong_attempts(3)
     out = io.StringIO()
 
     call_command("unlock_sign_in", "--phone", PHONE, stdout=out)

@@ -10,8 +10,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 from django.utils import timezone
 
-from apps.accounts import throttle
-from apps.accounts.models import DemoLogin, User
+from apps.accounts import signins, throttle
+from apps.accounts.models import DemoLogin, SignInEvent, User
 from apps.audit import services as audit
 from apps.people import services as people_services
 from apps.people.models import Person
@@ -79,6 +79,11 @@ def create_user_account(
         target=user,
         details={"person": person.public_id},
     )
+    signins.record(
+        SignInEvent.Kind.ACCOUNT_CREATED,
+        user=user,
+        note=f"by {actor.full_name}" if actor else "",
+    )
     return user
 
 
@@ -94,7 +99,10 @@ def set_temporary_password(*, user: User, actor: Person, gym) -> str:
     user.set_password(password)
     user.must_change_password = True
     user.save(update_fields=["password", "must_change_password"])
-    throttle.clear(user.phone)
+    had_lock = throttle.clear(user.phone)
+    signins.record(SignInEvent.Kind.PASSWORD_RESET, user=user, note=f"by {actor.full_name}")
+    if had_lock:
+        signins.record(SignInEvent.Kind.UNLOCKED, user=user, note=f"by {actor.full_name}")
     audit.record(
         action="account.password_reset",
         summary=f"{actor.full_name} set a temporary password for {user.person.full_name}",
@@ -121,6 +129,7 @@ def change_own_password(*, user: User, current_password: str, new_password: str)
     user.set_password(new_password)
     user.must_change_password = False
     user.save(update_fields=["password", "must_change_password"])
+    signins.record(SignInEvent.Kind.PASSWORD_CHANGED, user=user)
 
 
 def authenticate_by_phone(request, *, phone: str, password: str) -> User | None:
@@ -145,15 +154,23 @@ def authenticate_by_phone(request, *, phone: str, password: str) -> User | None:
 
 
 @transaction.atomic
-def unlock_sign_in(*, phone: str) -> bool:
+def unlock_sign_in(*, phone: str, by: str = "") -> bool:
     """
     Remove a sign-in lock early (a platform action). Returns False if there was none.
+    `by` is who did it, for the sign-in log.
 
     Raises InvalidPhoneNumber.
     """
     standard_phone = normalize_phone(phone)
     if not throttle.clear(standard_phone):
         return False
+    found = User.objects.filter(phone=standard_phone).first()
+    signins.record(
+        SignInEvent.Kind.UNLOCKED,
+        phone=standard_phone,
+        user=found,
+        note=f"by {by}" if by else "from the server",
+    )
     audit.record(
         action="account.unlocked",
         summary=f"The sign-in lock on the number ending {standard_phone[-3:]} was removed",
@@ -190,6 +207,7 @@ def create_platform_admin(*, full_name: str, phone: str, password: str) -> User:
         target=user,
         details={"person": person.public_id},
     )
+    signins.record(SignInEvent.Kind.ACCOUNT_CREATED, user=user, note="platform administrator")
     return user
 
 
