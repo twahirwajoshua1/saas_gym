@@ -61,6 +61,8 @@ ERRORS = {
     ("employee", "no_contract"): _("The company has no running contract with this gym."),
     ("services", "required"): _("Choose at least one service."),
     ("services", "not_covered"): _("The contract does not cover that service at this branch."),
+    ("officer_email", "required"): _("Enter the officer's email. They sign in with it."),
+    ("officer_email", "invalid"): _("Enter a valid email that no other account uses."),
     ("pin", "wrong"): _("Wrong PIN."),
     ("reason", "required"): _("Give a reason."),
     ("note", "required"): _("Write a short note for the company."),
@@ -229,6 +231,7 @@ def contract_new(request):
         "new_tin": "",
         "new_officer_name": "",
         "new_officer_phone": "",
+        "new_officer_email": "",
     }
     found, error, new_login = None, "", None
     if posted is not None:
@@ -237,12 +240,14 @@ def contract_new(request):
         # platform itself, rather than waiting for a code it cannot get.
         if posted.get("action") == "register":
             try:
+                services.require_officer_email(values["new_officer_email"])
                 made = services.register_company_for_contract(
                     by=request.assignment,
                     name=values["new_name"],
                     tin=values["new_tin"],
                     officer_name=values["new_officer_name"],
                     officer_phone=values["new_officer_phone"],
+                    officer_email=values["new_officer_email"],
                 )
             except InvalidDetails as problem:
                 error = error_text(problem)

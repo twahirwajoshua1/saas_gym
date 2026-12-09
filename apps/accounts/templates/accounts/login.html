@@ -8,7 +8,7 @@
     {% for error in form.non_field_errors %}
       <p class="notice notice-error" role="alert">{{ error }}</p>
     {% endfor %}
-    {% include "components/field.html" with field=form.phone %}
+    {% include "components/field.html" with field=form.username %}
     {% include "components/field.html" with field=form.password %}
     <button type="submit" class="btn btn-primary btn-block">{% translate "Sign in" %}</button>
   </form>

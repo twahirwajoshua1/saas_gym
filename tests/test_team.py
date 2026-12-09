@@ -179,48 +179,20 @@ def test_staff_of_another_gym_cannot_be_touched(alpha, make_gym):
 
     with pytest.raises(PermissionDenied):
         services.remove_staff(by=alpha.assignment, assignment=theirs)
-    with pytest.raises(PermissionDenied):
-        services.reset_password(by=alpha.assignment, assignment=theirs)
 
 
 # --- Passwords --------------------------------------------------------------
 
 
-def test_resetting_a_password_gives_a_new_temporary_one_and_unlocks(alpha):
+def test_owners_have_no_way_to_reset_a_password(alpha, sign_in):
+    """Only the platform administrator resets passwords (see test_admin_accounts)."""
+    assert not hasattr(services, "reset_password")
+    assert not hasattr(services, "can_reset_password")
     added = add(alpha)
-    for _ in range(5):
-        try:
-            accounts.authenticate_by_phone(None, phone="0788200001", password="wrong")
-        except accounts.TooManyAttempts:
-            pass
+    page = sign_in(alpha).get(reverse("team:staff_list")).content.decode()
 
-    password = services.reset_password(by=alpha.assignment, assignment=added.assignment)
-
-    assert password != added.temporary_password
-    user = accounts.authenticate_by_phone(None, phone="0788200001", password=password)
-    assert user is not None and user.must_change_password
-    assert AuditEntry.objects.for_gym(alpha.gym).filter(action="account.password_reset").exists()
-
-
-def test_an_owner_cannot_reset_the_password_of_someone_who_works_elsewhere(alpha, make_gym):
-    bravo = make_gym("Bravo Fitness", "0788000002", "Bosco Kamanzi")
-    bosco_here = add(alpha, phone="0788000002", role=Role.TRAINER).assignment
-
-    assert not services.can_reset_password(alpha.assignment, bosco_here)
-    with pytest.raises(services.StaffProblem) as problem:
-        services.reset_password(by=alpha.assignment, assignment=bosco_here)
-    assert problem.value.reason == "cannot_reset"
-    assert User.objects.get(person=bravo.person).check_password(TEST_PASSWORD)
-
-
-def test_an_owner_cannot_reset_a_platform_administrators_password(alpha):
-    admin = accounts.create_platform_admin(
-        full_name="Platform", phone="0788999999", password=TEST_PASSWORD
-    )
-    here = add(alpha, phone="0788999999", role=Role.TRAINER).assignment
-
-    assert not services.can_reset_password(alpha.assignment, here)
-    assert admin.check_password(TEST_PASSWORD)
+    assert "Reset password" not in page
+    assert added.assignment.person.user_account.username in page
 
 
 def test_changing_your_own_password(alpha):
@@ -249,6 +221,7 @@ def test_the_owner_adds_staff_and_sees_the_password_once(alpha, sign_in):
     page = response.content.decode()
     assert "Claudine Mukamana is now Receptionist" in page
     assert "shown only once" in page
+    assert "claudine.mukamana" in page  # the username to give them
     staff_page = client.get(reverse("team:staff_list")).content.decode()
     assert "Claudine Mukamana" in staff_page and "has not signed in yet" in staff_page
 
@@ -257,7 +230,7 @@ def test_a_new_staff_member_must_choose_a_password_first(alpha, client):
     added = add(alpha)
     temporary = added.temporary_password
 
-    client.post(reverse("accounts:login"), {"phone": "0788200001", "password": temporary})
+    client.post(reverse("accounts:login"), {"username": "claudine.mukamana", "password": temporary})
     assert client.get(reverse("gyms:home")).url == reverse("accounts:password_change")
     assert client.get(reverse("frontdesk:people")).url == reverse("accounts:password_change")
 
@@ -285,18 +258,16 @@ def test_a_new_staff_member_must_choose_a_password_first(alpha, client):
     )  # still signed in, now free to work
 
 
-def test_staff_screens_change_reset_and_remove(alpha, sign_in):
+def test_staff_screens_change_and_remove(alpha, sign_in):
     added = add(alpha)
     client = sign_in(alpha)
     key = added.assignment.person.public_id
 
     client.post(reverse("team:staff_edit", args=[key]), {"role": "trainer"})
-    reset = client.post(reverse("team:staff_reset_password", args=[key]))
     removed = client.post(reverse("team:staff_remove", args=[key]), follow=True)
 
     added.assignment.refresh_from_db()
     assert added.assignment.role == Role.TRAINER
-    assert "New temporary password for Claudine Mukamana" in reset.content.decode()
     assert "no longer has access" in removed.content.decode()
     assert not added.assignment.is_active
 
@@ -327,7 +298,6 @@ def test_another_gyms_staff_cannot_be_reached_by_address(alpha, make_gym, sign_i
 
     assert client.get(reverse("team:staff_edit", args=[key])).status_code == 404
     assert client.post(reverse("team:staff_remove", args=[key])).status_code == 404
-    assert client.post(reverse("team:staff_reset_password", args=[key])).status_code == 404
     theirs.refresh_from_db()
     assert theirs.is_active
 

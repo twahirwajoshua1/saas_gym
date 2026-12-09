@@ -195,7 +195,7 @@ AUTH_USER_MODEL = "accounts.User"
 
 # Checks the phone number and password, and locks a number after too many
 # wrong attempts. Used by our sign-in page and by the platform admin.
-AUTHENTICATION_BACKENDS = ["apps.accounts.backends.ThrottledPhoneBackend"]
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.ThrottledSignInBackend"]
 
 # Short demo names (like "gymowner") on the sign-in page, for demonstrations on
 # a developer's own computer. Needs DEBUG=True *and* DEMO_LOGINS=True in .env;

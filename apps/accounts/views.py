@@ -19,34 +19,33 @@ def login_view(request):
 
     form = LoginForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        demo = services.demo_login(form.cleaned_data["phone"], form.cleaned_data["password"])
+        demo = services.demo_login(form.cleaned_data["username"], form.cleaned_data["password"])
         if demo is not None:
             if demo.user is None:
                 return redirect(demo.url)  # a member: their card page, no login
             login(request, demo.user, backend=settings.AUTHENTICATION_BACKENDS[0])
             return redirect(settings.LOGIN_REDIRECT_URL)
         try:
-            user = services.authenticate_by_phone(
+            user = services.authenticate_by_identifier(
                 request,
-                phone=form.cleaned_data["phone"],
+                identifier=form.cleaned_data["username"],
                 password=form.cleaned_data["password"],
             )
         except services.TooManyAttempts as locked:
-            # Says the same for every number, so it cannot show who has an account.
+            # Says the same for every name, so it cannot show who has an account.
             form.add_error(
                 None,
-                "Too many wrong passwords, so sign-in for this number is locked for about "
-                f"{locked.minutes_left} more minute(s). To sign in sooner: staff, ask your gym "
-                "owner or manager to reset your password; members, ask the gym's reception; "
-                "gym owners, contact the platform administrator.",
+                "Too many wrong passwords, so sign-in for this name is locked for about "
+                f"{locked.minutes_left} more minute(s). To sign in sooner, contact the "
+                "platform administrator.",
             )
         else:
             if user is not None:
                 login(request, user)
                 return redirect(settings.LOGIN_REDIRECT_URL)
             # One message for every failure, so nobody can use this page to
-            # find out which phone numbers have accounts.
-            form.add_error(None, "The phone number or password is not correct.")
+            # find out which usernames have accounts.
+            form.add_error(None, "The username or password is not correct.")
 
     return render(request, "accounts/login.html", {"form": form})
 

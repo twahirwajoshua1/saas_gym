@@ -13,7 +13,8 @@
       </div>
       <div class="form-row">
         <div class="field"><label for="officer_name">Logistics officer's full name</label><input id="officer_name" name="officer_name" value="{{ values.officer_name }}"></div>
-        <div class="field"><label for="officer_phone">Logistics officer's phone</label><input id="officer_phone" name="officer_phone" value="{{ values.officer_phone }}" inputmode="tel"><p class="help">They sign in with this number.</p></div>
+        <div class="field"><label for="officer_phone">Logistics officer's phone</label><input id="officer_phone" name="officer_phone" value="{{ values.officer_phone }}" inputmode="tel"></div>
+        <div class="field"><label for="officer_email">Logistics officer's email</label><input id="officer_email" name="officer_email" type="email" value="{{ values.officer_email }}"><p class="help">They sign in with this email.</p></div>
       </div>
       <div class="form-actions"><button type="submit" class="btn btn-primary">Register company</button><a class="btn" href="{% url 'platformadmin:company_list' %}">Cancel</a></div>
     </form>

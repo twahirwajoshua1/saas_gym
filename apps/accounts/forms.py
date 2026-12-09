@@ -24,10 +24,12 @@ class PasswordChangeForm(forms.Form):
 
 
 class LoginForm(forms.Form):
-    phone = forms.CharField(
-        label="Phone number",
-        max_length=20,
-        widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "username"}),
+    username = forms.CharField(
+        label="Username or email",
+        max_length=254,
+        widget=forms.TextInput(
+            attrs={"autocomplete": "username", "autocapitalize": "none", "spellcheck": "false"}
+        ),
     )
     password = forms.CharField(
         label="Password",

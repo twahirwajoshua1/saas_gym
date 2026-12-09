@@ -34,6 +34,7 @@
             <div class="form-row">
               <div class="field"><label for="new_officer_name">{% translate "Who signed for them" %}</label><input id="new_officer_name" name="new_officer_name" value="{{ values.new_officer_name }}" autocomplete="off"></div>
               <div class="field"><label for="new_officer_phone">{% translate "Their phone number" %}</label><input id="new_officer_phone" name="new_officer_phone" value="{{ values.new_officer_phone }}" inputmode="tel" autocomplete="off"></div>
+              <div class="field"><label for="new_officer_email">{% translate "Their email" %}</label><input id="new_officer_email" name="new_officer_email" type="email" value="{{ values.new_officer_email }}" autocomplete="off"><p class="help">{% translate "They sign in with this email." %}</p></div>
             </div>
             <div class="form-actions"><button type="submit" name="action" value="register" class="btn">{% translate "Add the company" %}</button></div>
           </details>
@@ -43,7 +44,7 @@
           <div class="notice notice-info">
             <p><strong>{% blocktranslate with name=new_login.company.name code=new_login.company.code %}{{ name }} added. Their code is {{ code }}.{% endblocktranslate %}</strong></p>
             {% if new_login.temporary_password %}
-              <p>{% blocktranslate with who=new_login.officer.person.full_name password=new_login.temporary_password %}Give {{ who }} this password once: <strong>{{ password }}</strong>. It is shown here and nowhere else.{% endblocktranslate %}</p>
+              <p>{% blocktranslate with who=new_login.officer.person.full_name password=new_login.temporary_password username=new_login.officer.person.user_account.username %}Give {{ who }} this once. Username: <strong>{{ username }}</strong>, password: <strong>{{ password }}</strong>. The password is shown here and nowhere else.{% endblocktranslate %}</p>
             {% endif %}
           </div>
         {% endif %}

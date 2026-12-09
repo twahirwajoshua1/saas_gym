@@ -214,10 +214,32 @@ def test_platform_staff_register_a_company(db):
     client.force_login(admin)
     response = client.post(
         reverse("platformadmin:company_create"),
-        {"name": "MTN Test", "tin": "", "officer_name": "Jean", "officer_phone": "0788900002"},
+        {
+            "name": "MTN Test",
+            "tin": "",
+            "officer_name": "Jean",
+            "officer_phone": "0788900002",
+            "officer_email": "Jean@MTN.rw",
+        },
     )
     page = response.content.decode()
     assert "CO-" in page and "MTN Test is registered" in page
+    assert "jean@mtn.rw" in page  # the officer signs in with this
+
+
+def test_a_company_cannot_be_registered_without_the_officers_email(db):
+    from apps.accounts import services as account_services
+
+    admin = account_services.create_platform_admin(
+        full_name="Platform", phone="0788100000", password=TEST_PASSWORD
+    )
+    client = Client()
+    client.force_login(admin)
+    response = client.post(
+        reverse("platformadmin:company_create"),
+        {"name": "MTN Test", "tin": "", "officer_name": "Jean", "officer_phone": "0788900002"},
+    )
+    assert "Enter a valid email for the logistics officer" in response.content.decode()
 
 
 def test_contract_prices_can_be_filled_with_a_reduction_on_member_prices(

@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.db import models
 
+from apps.accounts import usernames
 from apps.people.models import Person
 from apps.people.phones import normalize_phone
 
@@ -8,8 +9,17 @@ from apps.people.phones import normalize_phone
 class UserManager(BaseUserManager):
     """Creates user accounts. Django calls this when it needs to make a user."""
 
-    def create_user(self, phone, password=None, *, person, **extra_fields):
-        user = self.model(phone=normalize_phone(phone), person=person, **extra_fields)
+    def create_user(self, phone, password=None, *, person, username=None, **extra_fields):
+        if not username:
+            username = usernames.unique_username(
+                person.full_name, taken=lambda name: self.filter(username=name).exists()
+            )
+        user = self.model(
+            phone=normalize_phone(phone),
+            person=person,
+            username=usernames.clean(username),
+            **extra_fields,
+        )
         # set_password stores a scrambled (hashed) version, never the password itself.
         user.set_password(password)
         user.save(using=self._db)
@@ -20,14 +30,21 @@ class User(AbstractBaseUser, PermissionsMixin):
     """
     A login account. It belongs to exactly one Person.
 
-    Password handling, sessions and permissions come from Django. The only
-    change is that people sign in with a phone number instead of a username.
+    Password handling, sessions and permissions come from Django. People sign
+    in with a username (see usernames.py); company officers may use their email.
+    The phone number is kept for contact only, never for signing in.
     """
 
     person = models.OneToOneField(Person, on_delete=models.PROTECT, related_name="user_account")
 
-    # The phone number used to sign in. It is always the same as the person's
-    # phone number; the services in this module keep the two in step.
+    # What the person types to sign in. Lower case, unique on the whole platform.
+    username = models.CharField(max_length=usernames.MAX_LENGTH, unique=True)
+
+    # Company officers sign in with this. Empty for everyone else.
+    email = models.CharField(max_length=254, blank=True)
+
+    # The person's phone number, kept in step by the services in this module.
+    # For contact only: it is not used to sign in.
     phone = models.CharField(max_length=16, unique=True)
 
     is_active = models.BooleanField(default=True)
@@ -44,22 +61,29 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     objects = UserManager()
 
-    USERNAME_FIELD = "phone"
+    USERNAME_FIELD = "username"
     REQUIRED_FIELDS = []
 
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["email"], condition=~models.Q(email=""), name="one_account_per_email"
+            ),
+        ]
+
     def __str__(self):
-        return self.phone
+        return self.username
 
 
 class LoginThrottle(models.Model):
     """
-    Counts wrong sign-in attempts for one phone number (see throttle.py).
+    Counts wrong sign-in attempts for one username or email (see throttle.py).
 
-    A row exists for any number that had a wrong attempt, whether or not an
+    A row exists for any name that had a wrong attempt, whether or not an
     account exists for it, so this table never reveals who has an account.
     """
 
-    phone = models.CharField(max_length=16, unique=True)
+    key = models.CharField(max_length=254, unique=True)
     failures = models.PositiveSmallIntegerField(default=0)
 
     # Wrong attempts are counted within a window that starts here.
@@ -69,7 +93,7 @@ class LoginThrottle(models.Model):
     locked_until = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
-        return self.phone
+        return self.key
 
 
 class SignInEvent(models.Model):
@@ -94,12 +118,13 @@ class SignInEvent(models.Model):
         ACCOUNT_CREATED = "account_created", "Account created"
         PASSWORD_RESET = "password_reset", "Password reset"
         PASSWORD_CHANGED = "password_changed", "Password changed"
+        ACCOUNT_CHANGED = "account_changed", "Username or email changed"
 
     kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
 
-    # The phone number as the person typed it, in standard form. It may belong
+    # The username or email as the person typed it (lower case). It may belong
     # to no account (someone guessing), which is worth seeing.
-    phone = models.CharField(max_length=16, blank=True, db_index=True)
+    identifier = models.CharField(max_length=254, blank=True, db_index=True)
 
     # The account, when there is one.
     user = models.ForeignKey(
@@ -120,7 +145,7 @@ class SignInEvent(models.Model):
         ordering = ["-created_at", "-id"]
 
     def __str__(self):
-        return f"{self.created_at:%Y-%m-%d %H:%M} {self.kind} {self.phone}"
+        return f"{self.created_at:%Y-%m-%d %H:%M} {self.kind} {self.identifier}"
 
 
 class DemoLogin(models.Model):

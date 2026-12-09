@@ -9,9 +9,9 @@ Two protections matter here:
 
 - A gym always keeps at least one active owner, and owners cannot remove or
   demote themselves, so nobody can lock a gym out by mistake.
-- A login belongs to a person, not to a gym. An owner may only reset the
-  password of someone who works at no other gym and does not run the platform;
-  otherwise one gym's owner could take over an account used elsewhere.
+- A login belongs to a person, not to a gym, so only the platform
+  administrator resets passwords (see apps/platformadmin). An owner adds staff
+  and sees their usernames, but cannot take over an account used elsewhere.
 """
 
 from dataclasses import dataclass
@@ -42,6 +42,7 @@ class StaffRow:
     assignment: StaffAssignment
     has_login: bool
     last_login: object
+    username: str = ""
 
 
 @dataclass
@@ -74,6 +75,7 @@ def staff_of(gym: Gym, *, branch: Branch | None = None, role: str = "") -> list[
         StaffRow(
             assignment=a,
             has_login=a.person_id in users,
+            username=users[a.person_id].username if a.person_id in users else "",
             last_login=users[a.person_id].last_login if a.person_id in users else None,
         )
         for a in assignments
@@ -171,31 +173,6 @@ def remove_staff(*, by: StaffAssignment, assignment: StaffAssignment) -> None:
     if assignment.role == Role.OWNER and gyms.other_active_owners(assignment) == 0:
         raise StaffProblem("last_owner")
     gyms.remove_staff(assignment=assignment, actor=by.person)
-
-
-def can_reset_password(by: StaffAssignment, assignment: StaffAssignment) -> bool:
-    """See the module notes: only for people who work at this gym alone."""
-    if assignment.pk == by.pk or not assignment.is_active:
-        return False
-    user = User.objects.filter(person=assignment.person).first()
-    if user is None or user.is_staff:
-        return False
-    elsewhere = StaffAssignment.objects.filter(person=assignment.person, is_active=True).exclude(
-        gym=by.gym
-    )
-    return not elsewhere.exists()
-
-
-@transaction.atomic
-def reset_password(*, by: StaffAssignment, assignment: StaffAssignment) -> str:
-    """Give a staff member a temporary password. Owner only. Returns it, to be shown once."""
-    require_role(by, OWNER_ONLY)
-    if assignment.gym_id != by.gym_id:
-        raise PermissionDenied("That staff member belongs to a different gym.")
-    if not can_reset_password(by, assignment):
-        raise StaffProblem("cannot_reset")
-    user = User.objects.get(person=assignment.person)
-    return accounts.set_temporary_password(user=user, actor=by.person, gym=by.gym)
 
 
 def add_trainer(

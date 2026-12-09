@@ -1,11 +1,11 @@
 """
 Slows down password guessing.
 
-After MAX_FAILED_ATTEMPTS wrong passwords for the same phone number within
-ATTEMPT_WINDOW, sign-in for that number is locked for LOCK_DURATION. During a
+After MAX_FAILED_ATTEMPTS wrong passwords for the same username or email within
+ATTEMPT_WINDOW, sign-in for that name is locked for LOCK_DURATION. During a
 lock even the correct password is refused. A successful sign-in clears the count.
 
-The count is kept per phone number, never per device or internet connection:
+The count is kept per username or email, never per device or internet connection:
 many people share one connection (a gym's Wi-Fi, a mobile network), and one
 person's mistakes must not lock out the others.
 """
@@ -25,23 +25,23 @@ ATTEMPT_WINDOW = timedelta(minutes=15)
 LOCK_DURATION = timedelta(minutes=15)
 
 
-def locked_until(phone: str) -> datetime | None:
-    """When the lock on this number ends, or None if it is not locked."""
-    row = LoginThrottle.objects.filter(phone=phone).first()
+def locked_until(key: str) -> datetime | None:
+    """When the lock on this name ends, or None if it is not locked."""
+    row = LoginThrottle.objects.filter(key=key).first()
     if row and row.locked_until and row.locked_until > timezone.now():
         return row.locked_until
     return None
 
 
 @transaction.atomic
-def record_failure(phone: str, limit: int = MAX_FAILED_ATTEMPTS) -> bool:
+def record_failure(key: str, limit: int = MAX_FAILED_ATTEMPTS) -> bool:
     """
     Count one wrong attempt, and lock the number if that makes too many.
     Returns True when this attempt caused the lock.
     """
     now = timezone.now()
     row, _ = LoginThrottle.objects.select_for_update().get_or_create(
-        phone=phone, defaults={"window_started_at": now}
+        key=key, defaults={"window_started_at": now}
     )
     if now - row.window_started_at > ATTEMPT_WINDOW:
         # The earlier wrong attempts are old enough to forget.
@@ -53,12 +53,12 @@ def record_failure(phone: str, limit: int = MAX_FAILED_ATTEMPTS) -> bool:
     if locked:
         row.locked_until = now + LOCK_DURATION
         row.failures = 0
-        logger.warning("Sign-in locked for the number ending %s.", phone[-3:])
+        logger.warning("Sign-in locked for a name of %d characters.", len(key))
     row.save()
     return locked
 
 
-def clear(phone: str) -> bool:
+def clear(key: str) -> bool:
     """Forget the wrong attempts and any lock. Returns True if there was something to forget."""
-    deleted, _ = LoginThrottle.objects.filter(phone=phone).delete()
+    deleted, _ = LoginThrottle.objects.filter(key=key).delete()
     return deleted > 0

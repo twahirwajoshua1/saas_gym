@@ -19,7 +19,7 @@ data can be exported. See "What is not built yet" below.
 | `apps/` | Our own modules. Each of the nine applications gets its own folder here |
 | `apps/core/` | The shared foundation, including the database lock that isolates gyms |
 | `apps/people/` | One record per human being, identified by phone number |
-| `apps/accounts/` | Login accounts: sign in with phone number and password |
+| `apps/accounts/` | Login accounts: sign in with username (or email, for company officers) and password |
 | `apps/audit/` | The permanent audit log |
 | `apps/modules/` | Which of the nine applications each gym has switched on |
 | `apps/spreadsheets/` | Importing members from Excel or CSV, and exporting to Excel |
@@ -113,7 +113,7 @@ You need Python 3.12 or newer, Git, and either Docker or PostgreSQL 16.
    http://127.0.0.1:8000/accounts/login/ :
 
    ```
-   python manage.py create_platform_admin --name "Your Name" --phone 0788123456
+   python manage.py create_platform_admin --name "Your Name" --phone 0788123456 --username yourname
    ```
 
 7. Register a gym owned by a registered person, then sign in again to enter it:
@@ -140,7 +140,9 @@ scripts for that server are in `scripts/windows/`.
 | `pytest` | Run all automated tests |
 | `ruff check .` | Look for common mistakes in the code |
 | `lint-imports` | Check that modules only depend on each other in the allowed direction |
-| `python manage.py unlock_sign_in --phone 0788123456` | Remove a sign-in lock early |
+| `python manage.py unlock_sign_in --username aline.uwase` | Remove a sign-in lock early |
+| `python manage.py list_platform_admins` | Show the platform administrators' usernames |
+| `python manage.py prune_sign_in_log` | Delete sign-in log entries older than 12 months (monthly) |
 | `ruff format .` | Tidy the code layout |
 
 ## Sample data for demonstrations

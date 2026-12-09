@@ -9,15 +9,19 @@ DEMO_LOGINS=True in .env, and create_sample_gyms must have run first.
     receptionist / receptionist receptionist at Umucyo, Nyarutarama
     member / member             opens a sample member's card (members have no login)
     company / Company           WASAC's logistics officer
+    admin / admin123            a sample platform administrator (the platform pages)
 
 The names are not case-sensitive; the passwords are.
 """
+
+import secrets
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Count
 from django.urls import reverse
 
 from apps.accounts import services as accounts
+from apps.accounts.models import User
 from apps.core import tenant_db
 from apps.corporate.models import Company
 from apps.gyms.models import Gym, StaffAssignment
@@ -57,7 +61,18 @@ class Command(BaseCommand):
         )
         token = members.create_card_link(by=owner, member=member)
 
+        sample_admin = User.objects.filter(username="sample.admin").first()
+        if sample_admin is None:
+            # The real password is random and never used: the demo name is the way in.
+            sample_admin = accounts.create_platform_admin(
+                full_name="Sample Admin",
+                phone="0780000001",
+                password=secrets.token_urlsafe(24),
+                username="sample.admin",
+            )
+
         rows = [
+            ("admin", "admin123", sample_admin, "", "Platform administrator (sample)"),
             ("gymowner", "gymower", owner.person.user_account, "", f"Owner, {GYM}"),
             (
                 "receptionist",
@@ -75,7 +90,7 @@ class Command(BaseCommand):
             ),
             ("company", "Company", officer.person.user_account, "", f"Officer, {COMPANY}"),
         ]
-        self.stdout.write("Demo names (sign-in page, in the phone number box):\n")
+        self.stdout.write("Demo names (sign-in page, in the username box):\n")
         for name, password, user, url, label in rows:
             accounts.set_demo_login(name=name, password=password, user=user, url=url, label=label)
             self.stdout.write(f"  {name:<14} {password:<14} {label}")

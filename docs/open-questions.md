@@ -1,0 +1,28 @@
+# Open questions
+
+Things nobody has decided yet. Joshua takes these to his co-founders and brings
+back an answer. **Do not decide any of these in code.** If a task depends on one,
+stop and ask. When one is answered, move it to a decision record and delete it here.
+
+1. **Who resets a forgotten password or username?** For now only the platform
+   administrator (Accounts screen). Gym owner or branch manager doing it too is
+   undecided; an owner with that power starts to act as IT.
+2. **Streaks for coaches and massage therapists.** Agreed in principle, but not
+   how "good performance" is measured. Sessions alone reward cramming short
+   bookings; reviews alone invite pressure on clients.
+3. **Member streak rewards.** What a streak earns, and who pays for it.
+4. **Invite a friend.** What the reward is, and who gives it.
+5. **Packages.** Promotions and discounts are designed but not decided or built.
+6. **Mobile money.** MTN only, or MTN and Airtel merchant accounts. With MTN
+   only, Airtel members can pay but cannot be sent a payment prompt.
+7. **Data law status.** Whether the platform is a data controller or a processor
+   under law 058/2021. Needs the NCSA or a Rwandan data-protection lawyer; it
+   decides where the server may live.
+8. **A second sign-in step for the platform administrator** (an authenticator
+   code) before real gyms go live.
+9. **A second place for backups**, so one failed disk cannot take the data and
+   its backups together.
+10. **Members signing in.** Members have no login today; they open their card
+    from a link. Whether they ever get a username or email is undecided.
+11. **A "forgot password" that sends an email or SMS.** Needs real sending,
+    which does not exist yet. Until then every reset goes through a person.

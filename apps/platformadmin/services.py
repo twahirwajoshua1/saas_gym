@@ -138,7 +138,7 @@ def sign_in_log(*, user, kind="", search="", gym=None, since=None, until=None):
     """
     The sign-in log, newest first, narrowed by what the administrator chose.
 
-    `search` matches a name or part of a phone number. `gym` narrows to people
+    `search` matches a name or part of a username or email. `gym` narrows to people
     who work at that gym. `since` and `until` are dates (inclusive).
     """
     from apps.accounts.models import SignInEvent
@@ -149,11 +149,7 @@ def sign_in_log(*, user, kind="", search="", gym=None, since=None, until=None):
         events = events.filter(kind=kind)
     search = (search or "").strip()
     if search:
-        digits = "".join(ch for ch in search if ch.isdigit())
-        match = Q(name__icontains=search)
-        if digits:
-            match |= Q(phone__contains=digits[-9:] if len(digits) > 9 else digits)
-        events = events.filter(match)
+        events = events.filter(Q(name__icontains=search) | Q(identifier__icontains=search))
     if gym is not None:
         events = events.filter(user__person__staff_assignments__gym=gym).distinct()
     if since:
@@ -164,23 +160,83 @@ def sign_in_log(*, user, kind="", search="", gym=None, since=None, until=None):
 
 
 def locked_now(*, user) -> list[dict]:
-    """Phone numbers locked at this moment, with the account's name if there is one."""
+    """Names locked at this moment, with the account's person if there is one."""
     from django.utils import timezone
 
     from apps.accounts.models import LoginThrottle
+    from apps.frontdesk.services import PAIRING_KEY
 
     require_platform_staff(user)
     rows = []
     for lock in LoginThrottle.objects.filter(locked_until__gt=timezone.now()).order_by(
         "locked_until"
     ):
-        account = User.objects.filter(phone=lock.phone).select_related("person").first()
+        account = (
+            User.objects.filter(Q(username=lock.key) | Q(email=lock.key))
+            .select_related("person")
+            .first()
+        )
+        pairing = lock.key == PAIRING_KEY
         rows.append(
             {
-                "phone": lock.phone,
+                "key": lock.key,
+                "label": "Connecting entrance tablets" if pairing else lock.key,
                 "name": account.person.full_name if account else "",
+                "pairing": pairing,
                 "until": lock.locked_until,
                 "minutes": max(1, round((lock.locked_until - timezone.now()).total_seconds() / 60)),
             }
         )
     return rows
+
+
+# --- Everyone who signs in: usernames, emails and password resets -------------------
+
+ACCOUNTS_PER_PAGE = 50
+
+
+def list_accounts(*, user, search: str = ""):
+    """Every account (platform administrators, gym staff, company officers), by name."""
+    require_platform_staff(user)
+    accounts_ = User.objects.select_related("person").order_by("person__full_name", "id")
+    search = (search or "").strip()
+    if search:
+        accounts_ = accounts_.filter(
+            Q(person__full_name__icontains=search)
+            | Q(username__icontains=search)
+            | Q(email__icontains=search)
+        )
+    return accounts_
+
+
+def where_they_work(users) -> dict:
+    """For the accounts on one page: where each person works, as short readable lines."""
+    from apps.corporate.models import CompanyOfficer
+
+    people_ids = [u.person_id for u in users]
+    places = {u.id: [] for u in users}
+    by_person = {u.person_id: u.id for u in users}
+    for a in StaffAssignment.objects.filter(
+        person_id__in=people_ids, is_active=True
+    ).select_related("gym"):
+        places[by_person[a.person_id]].append(f"{a.get_role_display()}, {a.gym.name}")
+    for o in CompanyOfficer.objects.filter(person_id__in=people_ids, is_active=True).select_related(
+        "company"
+    ):
+        places[by_person[o.person_id]].append(f"Logistics officer, {o.company.name}")
+    for u in users:
+        if u.is_staff:
+            places[u.id].insert(0, "Platform administrator")
+    return places
+
+
+@transaction.atomic
+def reset_password(*, by, account) -> str:
+    """
+    The platform administrator gives someone a temporary password, shown once.
+    It also removes any sign-in lock. Not for your own account.
+    """
+    require_platform_staff(by)
+    if account.pk == by.pk:
+        raise PlatformProblem("reset_self")
+    return accounts.set_temporary_password(user=account, actor=by.person, gym=None)

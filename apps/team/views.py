@@ -24,10 +24,6 @@ def _message(reason: str) -> str:
         "yourself": _("You cannot change or remove your own access."),
         "not_active": _("This person no longer works here. Add them again instead."),
         "last_owner": _("The gym must keep at least one owner. Make someone else owner first."),
-        "cannot_reset": _(
-            "This password cannot be reset here, because the person also works at another "
-            "gym or runs the platform. Ask them to contact platform support."
-        ),
     }.get(reason, _("This cannot be done."))
 
 
@@ -53,8 +49,6 @@ def staff_list(request):
     role = request.GET.get("role", "")
     role = role if role in dict(Role.choices) else ""
     rows = services.staff_of(request.gym, branch=branch, role=role)
-    for row in rows:
-        row.can_reset = services.can_reset_password(request.assignment, row.assignment)
     return render(
         request,
         "team/staff_list.html",
@@ -128,17 +122,3 @@ def staff_remove(request, public_id):
             _("%(name)s no longer has access to this gym.") % {"name": assignment.person.full_name},
         )
     return redirect("team:staff_list")
-
-
-@gym_required(*OWNER_ONLY)
-@require_POST
-def staff_reset_password(request, public_id):
-    assignment = _get_assignment(request, public_id)
-    try:
-        password = services.reset_password(by=request.assignment, assignment=assignment)
-    except services.StaffProblem as problem:
-        messages.error(request, _message(problem.reason))
-        return redirect("team:staff_list")
-    return render(
-        request, "team/password_reset.html", {"assignment": assignment, "password": password}
-    )

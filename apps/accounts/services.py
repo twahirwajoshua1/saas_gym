@@ -7,15 +7,16 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
-from django.db import transaction
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.validators import validate_email
+from django.db import models, transaction
 from django.utils import timezone
 
-from apps.accounts import signins, throttle
+from apps.accounts import signins, throttle, usernames
 from apps.accounts.models import DemoLogin, SignInEvent, User
 from apps.audit import services as audit
 from apps.people import services as people_services
 from apps.people.models import Person
-from apps.people.phones import InvalidPhoneNumber, normalize_phone
 
 
 class AccountAlreadyExists(Exception):
@@ -23,7 +24,7 @@ class AccountAlreadyExists(Exception):
 
 
 class TooManyAttempts(Exception):
-    """Sign-in for this phone number is locked after too many wrong passwords."""
+    """Sign-in for this username is locked after too many wrong passwords."""
 
     def __init__(self, locked_until):
         self.locked_until = locked_until
@@ -46,6 +47,28 @@ def generate_temporary_password() -> str:
     return "-".join(groups)
 
 
+class UsernameProblem(Exception):
+    """A username or email cannot be used. `reason` says why, in a few words."""
+
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def clean_email(email: str) -> str:
+    """The email as stored (lower case), or "" for none. Raises ValidationError if it is not one."""
+    email = (email or "").strip().lower()
+    if not email:
+        return ""
+    try:
+        validate_email(email)
+    except ValidationError:
+        raise ValidationError("Enter a valid email address.") from None
+    if User.objects.filter(email=email).exists():
+        raise ValidationError("Another account already uses that email.")
+    return email
+
+
 @transaction.atomic
 def create_user_account(
     *,
@@ -54,9 +77,11 @@ def create_user_account(
     actor: Person | None = None,
     gym=None,
     temporary: bool = False,
+    email: str = "",
 ) -> User:
     """
-    Give a person a login account, using their phone number to sign in.
+    Give a person a login account. The username is made from their name (see
+    usernames.py). Company officers also get an email to sign in with.
 
     `gym` is the gym this happened in (for the audit log), if any. With
     `temporary=True` the person must choose a new password at their first sign-in.
@@ -68,8 +93,13 @@ def create_user_account(
         raise AccountAlreadyExists(f"{person} already has a login account.")
 
     validate_password(password)
+    email = clean_email(email)
     user = User.objects.create_user(
-        phone=person.phone, password=password, person=person, must_change_password=temporary
+        phone=person.phone,
+        password=password,
+        person=person,
+        must_change_password=temporary,
+        email=email,
     )
     audit.record(
         action="account.created",
@@ -99,7 +129,9 @@ def set_temporary_password(*, user: User, actor: Person, gym) -> str:
     user.set_password(password)
     user.must_change_password = True
     user.save(update_fields=["password", "must_change_password"])
-    had_lock = throttle.clear(user.phone)
+    had_lock = throttle.clear(user.username)
+    if user.email:
+        had_lock = throttle.clear(user.email) or had_lock
     signins.record(SignInEvent.Kind.PASSWORD_RESET, user=user, note=f"by {actor.full_name}")
     if had_lock:
         signins.record(SignInEvent.Kind.UNLOCKED, user=user, note=f"by {actor.full_name}")
@@ -132,55 +164,98 @@ def change_own_password(*, user: User, current_password: str, new_password: str)
     signins.record(SignInEvent.Kind.PASSWORD_CHANGED, user=user)
 
 
-def authenticate_by_phone(request, *, phone: str, password: str) -> User | None:
+def authenticate_by_identifier(request, *, identifier: str, password: str) -> User | None:
     """
-    Return the user if the phone number and password are correct, otherwise None.
+    Return the user if the username (or email) and password are correct, otherwise None.
 
-    Raises TooManyAttempts if the number is locked (see throttle.py). The
+    Raises TooManyAttempts if the name is locked (see throttle.py). The
     counting itself happens in backends.py, so that every way of signing in
     is covered.
     """
-    try:
-        standard_phone = normalize_phone(phone)
-    except InvalidPhoneNumber:
+    key = (identifier or "").strip().lower()
+    if not key:
         return None
 
-    user = authenticate(request, username=standard_phone, password=password)
+    user = authenticate(request, username=key, password=password)
     if user is None:
-        locked_until = throttle.locked_until(standard_phone)
+        locked_until = throttle.locked_until(key)
         if locked_until:
             raise TooManyAttempts(locked_until)
     return user
 
 
 @transaction.atomic
-def unlock_sign_in(*, phone: str, by: str = "") -> bool:
+def unlock_sign_in(*, identifier: str, by: str = "") -> bool:
     """
     Remove a sign-in lock early (a platform action). Returns False if there was none.
     `by` is who did it, for the sign-in log.
-
-    Raises InvalidPhoneNumber.
     """
-    standard_phone = normalize_phone(phone)
-    if not throttle.clear(standard_phone):
+    key = (identifier or "").strip().lower()
+    if not throttle.clear(key):
         return False
-    found = User.objects.filter(phone=standard_phone).first()
+    found = User.objects.filter(models.Q(username=key) | models.Q(email=key)).first()
     signins.record(
         SignInEvent.Kind.UNLOCKED,
-        phone=standard_phone,
+        identifier=key,
         user=found,
         note=f"by {by}" if by else "from the server",
     )
     audit.record(
         action="account.unlocked",
-        summary=f"The sign-in lock on the number ending {standard_phone[-3:]} was removed",
-        details={"phone": standard_phone},
+        summary="A sign-in lock was removed",
+        details={"name": key},
     )
     return True
 
 
 @transaction.atomic
-def create_platform_admin(*, full_name: str, phone: str, password: str) -> User:
+def change_account_details(*, account: User, username: str, email: str, by: User) -> None:
+    """
+    The platform administrator changes someone's username or email.
+    Raises UsernameProblem, or ValidationError for a bad email.
+    """
+    if not (by.is_staff and by.is_active):
+        raise PermissionDenied("Only platform administrators may change these.")
+    username = usernames.clean(username)
+    if not usernames.is_valid(username):
+        raise UsernameProblem("invalid")
+    if User.objects.filter(username=username).exclude(pk=account.pk).exists():
+        raise UsernameProblem("taken")
+    new_email = (email or "").strip().lower()
+    if new_email != account.email:
+        if new_email:
+            try:
+                validate_email(new_email)
+            except ValidationError:
+                raise ValidationError("Enter a valid email address.") from None
+            if User.objects.filter(email=new_email).exclude(pk=account.pk).exists():
+                raise ValidationError("Another account already uses that email.")
+    changes = []
+    if username != account.username:
+        changes.append(f"username {account.username} to {username}")
+    if new_email != account.email:
+        changes.append("email")
+    if not changes:
+        return
+    old_username = account.username
+    account.username, account.email = username, new_email
+    account.save(update_fields=["username", "email"])
+    signins.record(
+        SignInEvent.Kind.ACCOUNT_CHANGED,
+        identifier=old_username,
+        user=account,
+        note=f"{' and '.join(changes)} by {by.person.full_name}"[:200],
+    )
+    audit.record(
+        action="account.changed",
+        summary=f"{by.person.full_name} changed the sign-in details of {account.person.full_name}",
+        actor=by.person,
+        target=account,
+    )
+
+
+@transaction.atomic
+def create_platform_admin(*, full_name: str, phone: str, password: str, username: str = "") -> User:
     """
     Create an account for someone who runs the platform itself.
 
@@ -194,10 +269,16 @@ def create_platform_admin(*, full_name: str, phone: str, password: str) -> User:
         raise AccountAlreadyExists(f"{person} already has a login account.")
 
     validate_password(password)
+    username = usernames.clean(username)
+    if username and (
+        not usernames.is_valid(username) or User.objects.filter(username=username).exists()
+    ):
+        raise ValidationError("That username is not valid or is already taken.")
     user = User.objects.create_user(
         phone=person.phone,
         password=password,
         person=person,
+        username=username or None,
         is_staff=True,
         is_superuser=True,
     )

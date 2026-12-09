@@ -42,12 +42,12 @@ def client_address(request) -> str | None:
     return None
 
 
-def record(kind, *, phone="", user=None, request=None, note="") -> None:
+def record(kind, *, identifier="", user=None, request=None, note="") -> None:
     """Add one line to the sign-in log."""
     try:
         name = ""
         if user is not None:
-            phone = phone or user.phone
+            identifier = identifier or user.username
             name = user.person.full_name[:120]
         device = ""
         if request is not None:
@@ -56,7 +56,7 @@ def record(kind, *, phone="", user=None, request=None, note="") -> None:
         with transaction.atomic():
             SignInEvent.objects.create(
                 kind=kind,
-                phone=phone[:16],
+                identifier=identifier[:254],
                 user=user,
                 name=name,
                 ip_address=client_address(request),

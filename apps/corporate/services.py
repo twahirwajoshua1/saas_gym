@@ -24,7 +24,7 @@ from datetime import date, datetime, timedelta
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
@@ -135,9 +135,18 @@ class NewCompany:
 
 @transaction.atomic
 def create_company(
-    *, name: str, tin: str, officer_name: str, officer_phone: str, actor: Person | None
+    *,
+    name: str,
+    tin: str,
+    officer_name: str,
+    officer_phone: str,
+    actor: Person | None,
+    officer_email: str = "",
 ) -> NewCompany:
-    """Platform staff register a company and its logistics officer (with a login)."""
+    """
+    Platform staff register a company and its logistics officer (with a login).
+    The officer signs in with their email (or the username they are given).
+    """
     name = _clean(name)
     if not name:
         raise InvalidDetails("name", "required")
@@ -155,7 +164,12 @@ def create_company(
     password = None
     if not hasattr(person, "user_account"):
         password = account_services.generate_temporary_password()
-        account_services.create_user_account(person=person, password=password, temporary=True)
+        try:
+            account_services.create_user_account(
+                person=person, password=password, temporary=True, email=officer_email
+            )
+        except ValidationError as error:
+            raise InvalidDetails("officer_email", "invalid") from error
     log(
         company,
         actor,
@@ -163,6 +177,12 @@ def create_company(
         f"{company.name} was registered with {person.full_name} as logistics officer",
     )
     return NewCompany(company=company, officer=officer, temporary_password=password)
+
+
+def require_officer_email(email: str) -> None:
+    """The screens that register a company ask for the officer's email."""
+    if not (email or "").strip():
+        raise InvalidDetails("officer_email", "required")
 
 
 def officer_roles_for(person: Person):
@@ -553,7 +573,13 @@ def _save_prices(contract: Contract, prices: dict) -> None:
 
 @transaction.atomic
 def register_company_for_contract(
-    *, by: StaffAssignment, name: str, tin: str, officer_name: str, officer_phone: str
+    *,
+    by: StaffAssignment,
+    name: str,
+    tin: str,
+    officer_name: str,
+    officer_phone: str,
+    officer_email: str = "",
 ) -> NewCompany:
     """
     Put a company on the platform because a gym has signed a contract with it.
@@ -575,6 +601,7 @@ def register_company_for_contract(
         tin=tin,
         officer_name=officer_name,
         officer_phone=officer_phone,
+        officer_email=officer_email,
         actor=by.person,
     )
 

@@ -26,6 +26,17 @@ These are hard gates. Breaking them wastes his time and his trust.
 When he says "build now", or names a specific thing to build, that is approval
 for that piece of work only. It is not a standing licence for the next idea.
 
+## Open questions are not yours to decide
+
+`docs/open-questions.md` lists what he and his co-founders have not decided.
+Read it at the start of work. If a task depends on one of them, stop and ask;
+never settle it in code. Add a line there when a new undecided thing comes up.
+
+## No long documents
+
+Do not write long guide documents. Work through setup and server steps one at a
+time in chat, discussing the trade-offs. Keep decision records short.
+
 ## How he wants to be talked to
 
 - Plain language. He asked for "beginner-friendly explanations" and means it.

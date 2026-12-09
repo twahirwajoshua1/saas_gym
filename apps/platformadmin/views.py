@@ -8,17 +8,17 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from apps.accounts import services as accounts
-from apps.accounts.models import SignInEvent
+from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
 from apps.corporate import services as corporate
 from apps.corporate.models import Company
 from apps.gyms.models import Branch, Gym
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
-from apps.people.phones import InvalidPhoneNumber
 from apps.platformadmin import services
 
 MESSAGES = {
@@ -26,6 +26,7 @@ MESSAGES = {
     "owner_name_required": "Enter the owner's name.",
     "gym_name_required": "Enter the gym's name.",
     "reason_required": "Give a reason for suspending the gym.",
+    "reset_self": "Use Change password for your own account.",
 }
 
 
@@ -117,6 +118,7 @@ COMPANY_MESSAGES = {
     "name": "Enter the company's name.",
     "officer_name": "Enter the logistics officer's name.",
     "officer_phone": "Enter a valid phone number for the logistics officer.",
+    "officer_email": "Enter a valid email for the logistics officer. They sign in with it.",
 }
 
 
@@ -127,11 +129,18 @@ def company_list(request):
 
 @platform_staff_required
 def company_create(request):
-    values = {"name": "", "tin": "", "officer_name": "", "officer_phone": ""}
+    values = {
+        "name": "",
+        "tin": "",
+        "officer_name": "",
+        "officer_phone": "",
+        "officer_email": "",
+    }
     error = ""
     if request.method == "POST":
         values = {key: request.POST.get(key, "") for key in values}
         try:
+            corporate.require_officer_email(values["officer_email"])
             created = corporate.create_company(actor=request.user.person, **values)
         except InvalidDetails as problem:
             error = COMPANY_MESSAGES.get(problem.field, "Check what you entered.")
@@ -195,10 +204,67 @@ def sign_in_log(request):
 def sign_in_unlock(request):
     try:
         removed = accounts.unlock_sign_in(
-            phone=request.POST.get("phone", ""), by=request.user.person.full_name
+            identifier=request.POST.get("key", ""), by=request.user.person.full_name
         )
-    except InvalidPhoneNumber:
-        messages.error(request, "That is not a valid phone number.")
+    except ValueError:
+        messages.error(request, "That cannot be unlocked.")
     else:
-        messages.success(request, "Unlocked." if removed else "That number was not locked.")
+        messages.success(request, "Unlocked." if removed else "That name was not locked.")
     return redirect("platformadmin:sign_in_log")
+
+
+@platform_staff_required
+def account_list(request):
+    """Everyone who signs in, with the buttons only the administrator has."""
+    search = request.GET.get("q", "")
+    page = Paginator(
+        services.list_accounts(user=request.user, search=search), services.ACCOUNTS_PER_PAGE
+    ).get_page(request.GET.get("page"))
+    users = list(page.object_list)
+    places = services.where_they_work(users)
+    rows = [{"account": u, "places": places[u.id]} for u in users]
+    return render(
+        request,
+        "platformadmin/account_list.html",
+        {"page": page, "rows": rows, "q": search, "me": request.user},
+    )
+
+
+@platform_staff_required
+@require_POST
+def account_reset_password(request, user_id):
+    account = get_object_or_404(User, pk=user_id)
+    try:
+        password = services.reset_password(by=request.user, account=account)
+    except services.PlatformProblem as problem:
+        messages.error(request, MESSAGES.get(problem.reason, "This cannot be done."))
+        return redirect("platformadmin:account_list")
+    return render(
+        request,
+        "platformadmin/password_reset.html",
+        {"account": account, "password": password},
+    )
+
+
+@platform_staff_required
+@require_POST
+def account_update(request, user_id):
+    account = get_object_or_404(User, pk=user_id)
+    try:
+        accounts.change_account_details(
+            account=account,
+            username=request.POST.get("username", ""),
+            email=request.POST.get("email", ""),
+            by=request.user,
+        )
+    except accounts.UsernameProblem as problem:
+        text = {
+            "invalid": "A username uses letters, digits, dots and dashes, and is not only digits.",
+            "taken": "That username is already used by someone else.",
+        }
+        messages.error(request, text.get(problem.reason, "That username cannot be used."))
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+    else:
+        messages.success(request, "Saved.")
+    return redirect(f"{reverse('platformadmin:account_list')}?q={account.username}")

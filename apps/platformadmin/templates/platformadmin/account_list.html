@@ -1,0 +1,64 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Accounts · Platform{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>Accounts</h1>
+      <p class="muted">Everyone who signs in: usernames, emails and password resets. Only platform administrators can reset a password or change a username.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <form method="get" class="form" aria-label="Find an account">
+      <div class="form-row">
+        <div class="field"><label for="q">Name, username or email</label><input id="q" name="q" value="{{ q }}"></div>
+        <div class="field"><button class="btn btn-primary" type="submit">Find</button> <a class="btn" href="{% url 'platformadmin:account_list' %}">Clear</a></div>
+      </div>
+    </form>
+
+    {% if rows %}
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th scope="col">Name</th><th scope="col">Where</th><th scope="col">Sign-in details</th><th scope="col">Last signed in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
+          <tbody>
+            {% for row in rows %}
+              {% with a=row.account %}
+                <tr>
+                  <td>{{ a.person.full_name }}{% if a.pk == me.pk %} (you){% endif %}</td>
+                  <td>{{ row.places|join:"; "|default:"—" }}</td>
+                  <td>
+                    <form method="post" action="{% url 'platformadmin:account_update' a.pk %}" class="inline-form">
+                      {% csrf_token %}
+                      <label class="visually-hidden" for="u{{ a.pk }}">Username</label>
+                      <input id="u{{ a.pk }}" name="username" value="{{ a.username }}" maxlength="40" size="18" autocapitalize="none">
+                      <label class="visually-hidden" for="e{{ a.pk }}">Email</label>
+                      <input id="e{{ a.pk }}" name="email" value="{{ a.email }}" placeholder="email (officers)" size="22" autocapitalize="none">
+                      <button type="submit" class="btn btn-small">Save</button>
+                    </form>
+                  </td>
+                  <td>{% if a.last_login %}{{ a.last_login|date:"j M Y H:i" }}{% else %}Never{% endif %}</td>
+                  <td>
+                    {% if a.pk != me.pk %}
+                      <form method="post" action="{% url 'platformadmin:account_reset_password' a.pk %}" class="inline-form">
+                        {% csrf_token %}<button type="submit" class="btn btn-small">Reset password</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endwith %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if page.has_other_pages %}
+        <nav class="pager" aria-label="More accounts">
+          {% if page.has_previous %}<a class="btn btn-small" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}">Back</a>{% endif %}
+          <span class="small muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+          {% if page.has_next %}<a class="btn btn-small" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <p class="muted">Nobody matches.</p>
+    {% endif %}
+  </div>
+{% endblock %}

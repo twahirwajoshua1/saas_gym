@@ -11,20 +11,20 @@
   {% if locked %}
     <div class="card">
       <h2>Locked now</h2>
-      <p class="muted">Three wrong passwords lock a number for 15 minutes. The lock ends by itself, or you can remove it.</p>
+      <p class="muted">Three wrong passwords lock a username for 15 minutes. The lock ends by itself, or you can remove it.</p>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th scope="col">Number</th><th scope="col">Account</th><th scope="col">Locked for about</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
+          <thead><tr><th scope="col">Username or email</th><th scope="col">Person</th><th scope="col">Locked for about</th><th scope="col"><span class="visually-hidden">Action</span></th></tr></thead>
           <tbody>
             {% for row in locked %}
               <tr>
-                <td>{{ row.phone }}</td>
-                <td>{{ row.name|default:"No account with this number" }}</td>
+                <td>{{ row.label }}</td>
+                <td>{% if row.pairing %}—{% else %}{{ row.name|default:"No account with this name" }}{% endif %}</td>
                 <td>{{ row.minutes }} minute{{ row.minutes|pluralize }}</td>
                 <td>
                   <form method="post" action="{% url 'platformadmin:sign_in_unlock' %}">
                     {% csrf_token %}
-                    <input type="hidden" name="phone" value="{{ row.phone }}">
+                    <input type="hidden" name="key" value="{{ row.key }}">
                     <button class="btn btn-small" type="submit">Unlock</button>
                   </form>
                 </td>
@@ -39,7 +39,7 @@
   <div class="card">
     <form method="get" class="form" aria-label="Filter the log">
       <div class="form-row">
-        <div class="field"><label for="q">Name or phone</label><input id="q" name="q" value="{{ chosen.q }}"></div>
+        <div class="field"><label for="q">Name, username or email</label><input id="q" name="q" value="{{ chosen.q }}"></div>
         <div class="field">
           <label for="kind">What happened</label>
           <select id="kind" name="kind">
@@ -65,7 +65,7 @@
     {% if page.object_list %}
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th scope="col">When</th><th scope="col">What happened</th><th scope="col">Who</th><th scope="col">Phone</th><th scope="col">Internet address</th><th scope="col">Device</th><th scope="col">Note</th></tr></thead>
+          <thead><tr><th scope="col">When</th><th scope="col">What happened</th><th scope="col">Who</th><th scope="col">Username or email</th><th scope="col">Internet address</th><th scope="col">Device</th><th scope="col">Note</th></tr></thead>
           <tbody>
             {% for e in page.object_list %}
               <tr>
@@ -75,8 +75,8 @@
                   {% elif e.kind == "locked" %}<span class="badge badge-danger">{{ e.get_kind_display }}</span>
                   {% else %}{{ e.get_kind_display }}{% endif %}
                 </td>
-                <td>{{ e.name|default:"No account with this number" }}</td>
-                <td>{{ e.phone|default:"—" }}</td>
+                <td>{{ e.name|default:"No account with this name" }}</td>
+                <td>{{ e.identifier|default:"—" }}</td>
                 <td>{{ e.ip_address|default:"—" }}</td>
                 <td class="small">{{ e.device|truncatechars:60|default:"—" }}</td>
                 <td>{{ e.note|default:"" }}</td>

@@ -17,6 +17,7 @@ pytestmark = pytest.mark.django_db
 
 PASSWORD = "correct-horse-battery-41"
 PHONE = "0788123456"
+NAME = "aline.uwase"
 K = SignInEvent.Kind
 
 
@@ -45,7 +46,7 @@ def test_the_account_being_created_is_recorded(user):
 
 def test_signing_in_and_out_is_recorded_with_the_address_and_device(client, user):
     headers = {"HTTP_USER_AGENT": "Chrome on Android", "REMOTE_ADDR": "10.1.2.3"}
-    client.post(reverse("accounts:login"), {"phone": PHONE, "password": PASSWORD}, **headers)
+    client.post(reverse("accounts:login"), {"username": NAME, "password": PASSWORD}, **headers)
     client.post(reverse("accounts:logout"), **headers)
 
     signed_in = SignInEvent.objects.get(kind=K.SIGNED_IN)
@@ -56,7 +57,7 @@ def test_signing_in_and_out_is_recorded_with_the_address_and_device(client, user
 
 
 def test_a_wrong_password_is_recorded_and_the_password_is_not(client, user):
-    client.post(reverse("accounts:login"), {"phone": PHONE, "password": "SecretGuess-99"})
+    client.post(reverse("accounts:login"), {"username": NAME, "password": "SecretGuess-99"})
 
     event = SignInEvent.objects.get(kind=K.WRONG_PASSWORD)
     assert event.user == user
@@ -64,17 +65,19 @@ def test_a_wrong_password_is_recorded_and_the_password_is_not(client, user):
 
 
 def test_a_wrong_password_for_a_number_with_no_account_is_recorded(client, db):
-    client.post(reverse("accounts:login"), {"phone": "0788000099", "password": "nope-nope-1"})
+    client.post(
+        reverse("accounts:login"), {"username": "no.such.person", "password": "nope-nope-1"}
+    )
 
     event = SignInEvent.objects.get(kind=K.WRONG_PASSWORD)
     assert event.user is None
-    assert event.phone == "+250788000099"
+    assert event.identifier == "no.such.person"
 
 
 def test_three_wrong_passwords_lock_and_a_fourth_try_is_recorded_as_blocked(client, user):
     for _ in range(3):
-        client.post(reverse("accounts:login"), {"phone": PHONE, "password": "wrong-wrong-1"})
-    client.post(reverse("accounts:login"), {"phone": PHONE, "password": PASSWORD})
+        client.post(reverse("accounts:login"), {"username": NAME, "password": "wrong-wrong-1"})
+    client.post(reverse("accounts:login"), {"username": NAME, "password": PASSWORD})
 
     assert kinds()[1:] == [K.WRONG_PASSWORD] * 3 + [K.LOCKED, K.BLOCKED]
 
@@ -82,20 +85,19 @@ def test_three_wrong_passwords_lock_and_a_fourth_try_is_recorded_as_blocked(clie
 def test_the_lock_message_says_who_to_ask_and_does_not_reveal_accounts(client, user):
     for _ in range(3):
         response = client.post(
-            reverse("accounts:login"), {"phone": PHONE, "password": "wrong-wrong-1"}
+            reverse("accounts:login"), {"username": NAME, "password": "wrong-wrong-1"}
         )
     page = response.content.decode()
-    assert "ask your gym owner or manager" in page
-    assert "platform administrator" in page
+    assert "contact the platform administrator" in page
 
     stranger = client.post(
-        reverse("accounts:login"), {"phone": "0788000098", "password": "x-y-z-1"}
+        reverse("accounts:login"), {"username": "stranger", "password": "x-y-z-1"}
     )
     for _ in range(2):
         stranger = client.post(
-            reverse("accounts:login"), {"phone": "0788000098", "password": "x-y-z-1"}
+            reverse("accounts:login"), {"username": "stranger", "password": "x-y-z-1"}
         )
-    assert "ask your gym owner or manager" in stranger.content.decode()
+    assert "contact the platform administrator" in stranger.content.decode()
 
 
 def test_someone_else_on_the_same_connection_is_not_affected(client, user):
@@ -104,11 +106,11 @@ def test_someone_else_on_the_same_connection_is_not_affected(client, user):
     same_wifi = {"REMOTE_ADDR": "10.9.9.9"}
     for _ in range(3):
         client.post(
-            reverse("accounts:login"), {"phone": PHONE, "password": "wrong-wrong-1"}, **same_wifi
+            reverse("accounts:login"), {"username": NAME, "password": "wrong-wrong-1"}, **same_wifi
         )
 
     client.post(
-        reverse("accounts:login"), {"phone": "0788222222", "password": PASSWORD}, **same_wifi
+        reverse("accounts:login"), {"username": "eric.habimana", "password": PASSWORD}, **same_wifi
     )
 
     assert "_auth_user_id" in client.session
@@ -120,13 +122,13 @@ def test_a_password_reset_removes_the_lock_and_is_recorded(user):
     gym = gym_services.create_gym(name="Alpha Fitness", owner=boss.person)
     for _ in range(3):
         try:
-            services.authenticate_by_phone(None, phone=PHONE, password="wrong-wrong-1")
+            services.authenticate_by_identifier(None, identifier=NAME, password="wrong-wrong-1")
         except services.TooManyAttempts:
             pass
 
     services.set_temporary_password(user=user, actor=boss.person, gym=gym)
 
-    assert throttle.locked_until("+250788123456") is None
+    assert throttle.locked_until(NAME) is None
     assert {K.PASSWORD_RESET, K.UNLOCKED} <= set(kinds())
 
 
@@ -141,11 +143,11 @@ def test_a_gym_owner_cannot_read_or_unlock(client, user):
     client.force_login(user)
 
     assert client.get(reverse("platformadmin:sign_in_log")).status_code == 403
-    assert client.post(reverse("platformadmin:sign_in_unlock"), {"phone": PHONE}).status_code == 403
+    assert client.post(reverse("platformadmin:sign_in_unlock"), {"key": NAME}).status_code == 403
 
 
 def test_the_administrator_sees_events_and_can_filter(client, user, admin):
-    client.post(reverse("accounts:login"), {"phone": PHONE, "password": "wrong-wrong-1"})
+    client.post(reverse("accounts:login"), {"username": NAME, "password": "wrong-wrong-1"})
 
     page = client.get(reverse("platformadmin:sign_in_log")).content.decode()
     assert "Aline Uwase" in page
@@ -180,14 +182,14 @@ def test_a_nonsense_filter_does_not_break_the_page(client, admin):
 def test_locked_numbers_are_listed_and_the_administrator_can_unlock(client, user, admin):
     for _ in range(3):
         try:
-            services.authenticate_by_phone(None, phone=PHONE, password="wrong-wrong-1")
+            services.authenticate_by_identifier(None, identifier=NAME, password="wrong-wrong-1")
         except services.TooManyAttempts:
             pass
     assert "Locked now" in client.get(reverse("platformadmin:sign_in_log")).content.decode()
 
-    client.post(reverse("platformadmin:sign_in_unlock"), {"phone": "+250788123456"})
+    client.post(reverse("platformadmin:sign_in_unlock"), {"key": NAME})
 
-    assert throttle.locked_until("+250788123456") is None
+    assert throttle.locked_until(NAME) is None
     unlocked = SignInEvent.objects.get(kind=K.UNLOCKED)
     assert unlocked.note == "by Platform Owner"
 
@@ -205,8 +207,8 @@ def test_old_entries_are_pruned_and_young_ones_stay(user):
     with connection.cursor() as cursor:  # a row from 14 months ago, added directly
         cursor.execute(
             "INSERT INTO accounts_signinevent"
-            " (kind, phone, name, device, note, created_at)"
-            " VALUES ('signed_in', '+250788000001', '', '', '', %s)",
+            " (kind, identifier, name, device, note, created_at)"
+            " VALUES ('signed_in', 'old.entry', '', '', '', %s)",
             [timezone.now() - timedelta(days=430)],
         )
     assert SignInEvent.objects.count() == 2
@@ -235,7 +237,7 @@ def test_the_address_header_is_believed_only_behind_the_tunnel(rf, settings):
 def test_a_log_that_cannot_be_written_never_blocks_sign_in(client, user, monkeypatch):
     monkeypatch.setattr(SignInEvent.objects, "create", lambda **k: 1 / 0)
 
-    client.post(reverse("accounts:login"), {"phone": PHONE, "password": PASSWORD})
+    client.post(reverse("accounts:login"), {"username": NAME, "password": PASSWORD})
 
     assert "_auth_user_id" in client.session
 
@@ -247,4 +249,4 @@ def test_tablet_pairing_pauses_after_five_wrong_codes(db):
         assert frontdesk.connect("123456") is None
 
     assert frontdesk.pairing_paused()
-    assert LoginThrottle.objects.get(phone=frontdesk.PAIRING_KEY).locked_until
+    assert LoginThrottle.objects.get(key=frontdesk.PAIRING_KEY).locked_until

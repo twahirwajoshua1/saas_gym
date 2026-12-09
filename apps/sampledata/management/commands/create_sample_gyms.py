@@ -13,8 +13,9 @@ Every staff login uses the password printed at the end.
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
-from apps.core.templatetags.phones import phone
+from apps.accounts.models import User
 from apps.gyms.models import Gym
+from apps.people.phones import normalize_phone
 from apps.sampledata import rwanda
 from apps.sampledata.generator import DEMO_PASSWORD, Generator
 
@@ -60,5 +61,8 @@ class Command(BaseCommand):
         for key, value in counts.items():
             self.stdout.write(f"  {key.replace('_', ' ')}: {value:,}")
         self.stdout.write(f"\nEvery login below uses the password: {DEMO_PASSWORD}\n")
+        self.stdout.write("Sign in with the username in the last column.\n")
+        usernames = dict(User.objects.values_list("phone", "username"))
         for gym, role, name, number in generator.logins:
-            self.stdout.write(f"  {gym:<26} {role:<32} {name:<28} {phone(number)}")
+            username = usernames.get(normalize_phone(number), "")
+            self.stdout.write(f"  {gym:<26} {role:<32} {name:<28} {username}")
