@@ -1,0 +1,13 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Notices" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Notices" %}</h1>
+  <div class="p-card">
+    {% if items %}<ul class="p-list">{% for n in items %}
+      <li><span>{% if n.new %}<strong>{{ n.text }}</strong>{% else %}{{ n.text }}{% endif %}</span><span class="muted small">{{ n.when|date:"j M" }}</span></li>
+    {% endfor %}</ul>{% else %}<p class="muted">{% translate "Nothing new." %}</p>{% endif %}
+    <p class="small muted">{% translate "You see these when you open the app. Text messages and phone alerts are not switched on yet." %}</p>
+  </div>
+  <a class="p-btn" href="{% url 'memberapp:profile' token %}">{% translate "Back" %}</a>
+{% endblock %}

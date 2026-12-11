@@ -21,6 +21,7 @@ from apps.billing.forms import (
 from apps.billing.models import Invoice, Payment
 from apps.gyms.permissions import FRONT_DESK_ROLES, OWNER_ONLY
 from apps.gyms.tenancy import gym_required
+from apps.members import portal as member_portal
 from apps.members import services as member_services
 from apps.members.models import Member, Membership
 from apps.modules.catalog import PAYMENTS_FINANCE
@@ -100,7 +101,12 @@ def sell_package(request, public_id):
     return render(
         request,
         "billing/sell_form.html",
-        {"form": form, "member": member, "has_packages": form.fields["package"].queryset.exists()},
+        {
+            "form": form,
+            "member": member,
+            "has_packages": form.fields["package"].queryset.exists(),
+            "reward": member_portal.best_unused_reward(member),
+        },
     )
 
 

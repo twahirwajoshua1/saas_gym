@@ -22,6 +22,7 @@ from apps.gyms.models import Branch, Gym
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY
 from apps.gyms.session import desk_branch
 from apps.gyms.tenancy import gym_required
+from apps.members import portal as member_portal
 from apps.members import services
 from apps.members.forms import (
     ExtendForm,
@@ -519,10 +520,12 @@ def join(request, public_id):
     branches = Branch.objects.for_gym(gym).filter(is_active=True)
     form = JoinForm(request.POST or None, packages=packages, branches=branches)
     already = None
+    invite = member_portal.member_for_code(gym, request.POST.get("ref") or request.GET.get("ref"))
 
     if request.method == "POST" and form.is_valid():
         data = dict(form.cleaned_data)
         data.pop("agrees")
+        data["invited_by"] = member_portal.member_for_code(gym, request.POST.get("ref", ""))
         try:
             signup = services.create_signup(gym, **data)
         except services.AlreadyMember as problem:
@@ -539,7 +542,7 @@ def join(request, public_id):
     return render(
         request,
         "members/join.html",
-        {"gym": gym, "form": form, "packages": packages, "already": already},
+        {"gym": gym, "form": form, "packages": packages, "already": already, "invite": invite},
     )
 
 

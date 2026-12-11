@@ -21,6 +21,7 @@
       {% else %}
         <form method="post" class="form" novalidate>
           {% csrf_token %}
+          {% if invite %}<input type="hidden" name="ref" value="{{ invite.referral_code }}"><p class="notice notice-info">{% blocktranslate with n=invite.full_name.split.0 %}{{ n }} invited you.{% endblocktranslate %}</p>{% endif %}
           {% for error in form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
           {% include "components/field.html" with field=form.full_name %}
           {% include "components/field.html" with field=form.phone %}

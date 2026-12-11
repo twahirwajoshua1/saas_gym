@@ -12,6 +12,8 @@ class CheckInMethod(models.TextChoices):
     MANUAL = "manual", "Search at the desk"
     QR = "qr", "QR code"
     TABLET = "tablet", "Scanned themselves at the entrance tablet"
+    PRINTED = "printed", "Scanned the gym's printed card with their own phone"
+    DOOR = "door", "Scanned the changing code on the door tablet with their own phone"
 
 
 class CheckIn(GymOwnedModel):

@@ -1,0 +1,44 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Invite a friend" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Invite a friend" %}</h1>
+  {% if percent %}
+    <section class="p-hero">
+      <p class="p-name" style="font-size:2rem;letter-spacing:.02em">{% blocktranslate with p=percent %}GET {{ p }}% DISCOUNT{% endblocktranslate %}</p>
+      <div style="width:100%;display:flex;flex-direction:column;gap:10px">
+        <button type="button" class="p-btn p-btn-main" id="share-btn" data-text="{{ text }}" data-link="{{ link }}" data-title="{{ card.gym_name }}">{% translate "Invite a friend" %}</button>
+        <a class="p-btn" href="{{ whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>
+      </div>
+      <p class="small muted">{% translate "Your code" %}: <strong style="letter-spacing:.12em">{{ code }}</strong></p>
+    </section>
+    <p class="small muted center" id="share-note"></p>
+
+    <section class="p-card"><h2>{% translate "Friends you invited" %}</h2>
+      {% if friends %}
+        <ul class="p-list">{% for f in friends %}
+          <li><span>{{ f.full_name }}</span>
+            <span class="muted">{% if f.reward and f.reward.is_used %}{% translate "Discount used" %}{% elif f.reward %}{% translate "Discount earned" %}{% else %}{% translate "Joined" %}{% endif %}</span></li>
+        {% endfor %}</ul>
+      {% else %}<p class="muted">{% translate "Nobody yet. Share your link and they will show up here." %}</p>{% endif %}
+    </section>
+  {% else %}
+    <div class="p-card"><p class="muted">{% translate "This gym is not running invites right now." %}</p></div>
+  {% endif %}
+  {% if waiting %}
+    <section class="p-card"><h2>{% translate "Waiting for you" %}</h2>
+      <ul class="p-list">{% for r in waiting %}<li><span>{% blocktranslate with p=r.percent %}{{ p }}% off one month{% endblocktranslate %}</span><span class="muted">{{ r.get_kind_display }}</span></li>{% endfor %}</ul>
+      <p class="small muted">{% translate "Taken off automatically the next time you renew a monthly membership." %}</p>
+    </section>
+  {% endif %}
+  <script>
+    (function () {
+      var b = document.getElementById("share-btn"); if (!b) return;
+      b.addEventListener("click", function () {
+        var text = b.getAttribute("data-text"), link = b.getAttribute("data-link");
+        if (navigator.share) { navigator.share({ title: b.getAttribute("data-title"), text: text, url: link }).catch(function () {}); return; }
+        if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { document.getElementById("share-note").textContent = "{% translate 'Link copied. Paste it in any app.' %}"; }); }
+      });
+    })();
+  </script>
+{% endblock %}

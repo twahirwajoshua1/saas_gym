@@ -200,6 +200,11 @@ class Member(GymOwnedModel):
     # The secret part of the member's card link (/card/<token>/). Anyone with
     # the link can see the card, so it is long and random, and can be renewed.
     card_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    # The short code this member gives friends ("invite a friend"). Made the
+    # first time they open the invite page.
+    referral_code = models.CharField(max_length=8, null=True, blank=True)  # noqa: DJ001
+    # When the member last opened their notices; newer ones are "new".
+    notices_seen_at = models.DateTimeField(null=True, blank=True)
 
     joined_on = models.DateField(default=timezone.localdate)
     # Where this member came from. Blank on everyone who joined before the
@@ -222,6 +227,11 @@ class Member(GymOwnedModel):
         ordering = ["full_name", "id"]
         constraints = [
             models.UniqueConstraint(fields=["gym", "person"], name="one_member_record_per_gym"),
+            models.UniqueConstraint(
+                fields=["gym", "referral_code"],
+                condition=models.Q(referral_code__isnull=False),
+                name="unique_referral_code_per_gym",
+            ),
         ]
 
     def __str__(self):
@@ -535,6 +545,11 @@ class SignUp(GymOwnedModel):
     # messages and promotions only go to people who said yes.
     wants_messages = models.BooleanField(default=False)
 
+    # The member whose invite code was on the link this person opened.
+    invited_by = models.ForeignKey(
+        Member, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
     status = models.CharField(
         max_length=7, choices=SignUpStatus.choices, default=SignUpStatus.WAITING
     )
@@ -553,3 +568,227 @@ class SignUp(GymOwnedModel):
 
     def __str__(self):
         return f"{self.full_name} ({self.code})"
+
+
+# --- The member's web app: what each gym decides ----------------------------
+
+
+class SelfCheckIn(models.TextChoices):
+    OFF = "off", "Desk only: reception scans the member"
+    CARD = "card", "Members scan a printed card on the wall"
+    TABLET = "tablet", "Members scan the code on the door tablet"
+
+
+def new_card_code() -> str:
+    return uuid.uuid4().hex
+
+
+class PortalSettings(GymOwnedModel):
+    """
+    One row per gym: how members check in, and the numbers behind the streak
+    and the invite reward. Every number here is the gym's to change; the
+    starting values are only starting values.
+    """
+
+    self_check_in = models.CharField(
+        max_length=8, choices=SelfCheckIn.choices, default=SelfCheckIn.CARD
+    )
+    # Whether a member must be near the gym to check in by themselves.
+    location_check = models.BooleanField(default=True)
+    gym_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    gym_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    radius_metres = models.PositiveSmallIntegerField(default=200)
+    # Part of the printed card's code. A new value makes every old print useless.
+    card_code = models.CharField(max_length=32, default=new_card_code)
+
+    photos_on = models.BooleanField(default=False)
+
+    # How many different days in a week make that week count for the streak.
+    streak_visits_per_week = models.PositiveSmallIntegerField(default=1)
+    # A reward for a streak: this percentage off one month after this many weeks
+    # in a row. Zero percent means the gym gives none.
+    streak_reward_percent = models.PositiveSmallIntegerField(default=0)
+    streak_reward_weeks = models.PositiveSmallIntegerField(default=4)
+
+    # The discount a member earns when someone they invited pays a full month.
+    # Zero means the gym does not run the invite offer.
+    referral_percent = models.PositiveSmallIntegerField(default=10)
+
+    # How members reach and pay the gym from their app. The gym's own phone and
+    # mobile money; nothing is connected to a provider.
+    contact_phone = models.CharField(max_length=16, blank=True)
+    opening_hours = models.CharField(max_length=200, blank=True)
+    # What members are told to pay to, in the gym's own words ("MTN MoMo code 123456").
+    momo_code = models.CharField(max_length=60, blank=True)
+    # The phone dial string that opens the payment, with {amount} where the amount goes.
+    # The gym copies it from its own mobile money provider; we do not guess one.
+    momo_dial = models.CharField(max_length=60, blank=True)
+
+    updated_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["gym"], name="one_portal_settings_per_gym"),
+            models.CheckConstraint(
+                condition=models.Q(referral_percent__lte=100)
+                & models.Q(streak_reward_percent__lte=100),
+                name="portal_percentages_at_most_100",
+            ),
+        ]
+
+
+class MemberPhoto(GymOwnedModel):
+    """
+    The one photo of a member that staff took at registration, with the
+    member's agreement. Kept in the database (not on disk) so it is covered by
+    the same gym isolation and backups as everything else.
+    """
+
+    member = models.OneToOneField(Member, on_delete=models.PROTECT, related_name="photo")
+    content = models.BinaryField()
+    taken_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    taken_at = models.DateTimeField(auto_now=True)
+
+
+class RewardKind(models.TextChoices):
+    INVITE = "invite", "A friend they invited joined and paid"
+    STREAK = "streak", "Weeks in a row"
+
+
+class Reward(GymOwnedModel):
+    """
+    A discount a member has earned: a percentage off one month of membership.
+
+    It is written once, when it is earned, with the percentage the gym was
+    giving that day, so changing the gym's setting later never changes what a
+    member already earned. Using it is recorded on the invoice it was taken
+    off; nothing here is ever deleted.
+    """
+
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="rewards")
+    kind = models.CharField(max_length=8, choices=RewardKind.choices)
+    percent = models.PositiveSmallIntegerField()
+    earned_on = models.DateField(default=timezone.localdate)
+
+    # For an invite reward: the friend whose first paid month earned it. One
+    # reward per friend, ever.
+    invited = models.ForeignKey(
+        Member, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    # For a streak reward: how many weeks in a row, and which streak (the Monday
+    # it began), so one streak earns each milestone once.
+    streak_weeks = models.PositiveSmallIntegerField(null=True, blank=True)
+    streak_began = models.DateField(null=True, blank=True)
+
+    used_on = models.DateField(null=True, blank=True)
+    used_invoice_id = models.PositiveIntegerField(null=True, blank=True)
+    discount_rwf = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["earned_on", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["gym", "invited"],
+                condition=models.Q(kind="invite"),
+                name="one_invite_reward_per_friend",
+            ),
+            models.UniqueConstraint(
+                fields=["gym", "member", "streak_weeks", "streak_began"],
+                condition=models.Q(kind="streak"),
+                name="one_streak_reward_per_milestone",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(percent__lte=100), name="reward_percent_at_most_100"
+            ),
+        ]
+
+    @property
+    def is_used(self) -> bool:
+        return self.used_on is not None
+
+
+class MemberGoal(GymOwnedModel):
+    """A goal a member set for themselves. Never deleted: finished or removed goals stay."""
+
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="goals")
+    text = models.CharField(max_length=200)
+    target_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["completed_at", "target_date", "id"]
+
+
+class Announcement(GymOwnedModel):
+    """A note from the gym that every member sees in their notices."""
+
+    text = models.CharField(max_length=300)
+    created_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    removed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class SupportKind(models.TextChoices):
+    HELP = "help", "I need help with my membership"
+    QUESTION = "question", "A question"
+    PROBLEM = "problem", "Report a problem"
+    COMPLAINT = "complaint", "A complaint"
+    SUGGESTION = "suggestion", "A suggestion"
+
+
+class SupportMessage(GymOwnedModel):
+    """A message from a member to the gym. It waits on the desk until someone answers it."""
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="support_messages")
+    kind = models.CharField(max_length=10, choices=SupportKind.choices)
+    text = models.CharField(max_length=1000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class PaymentNotice(GymOwnedModel):
+    """
+    "I have paid": a member says they sent money to the gym's mobile money.
+    Nothing is checked with the provider. The desk looks at the gym's own
+    phone and, if the money is there, records the payment, which makes the
+    receipt.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="payment_notices")
+    amount_rwf = models.PositiveIntegerField()
+    method = models.CharField(max_length=6)  # "mtn" or "airtel"
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class PhoneChangeRequest(GymOwnedModel):
+    """A new phone number a member asked for. Reception confirms it: the phone identifies them."""
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="phone_requests")
+    new_phone = models.CharField(max_length=16)
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    done = models.BooleanField(default=False)  # False and handled: refused
+
+    class Meta:
+        ordering = ["-created_at"]

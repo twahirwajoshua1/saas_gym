@@ -468,7 +468,7 @@ def test_a_member_reviews_the_trainer_from_their_card_and_the_gym_sees_it(
     services.book(member=member, session=session)
     _held_yesterday(session)
 
-    card = client.get(reverse("memberapp:card", args=[token])).content.decode()
+    card = client.get(reverse("memberapp:sessions", args=[token])).content.decode()
     assert "How was it?" in card
 
     client.post(
@@ -490,7 +490,7 @@ def test_the_card_shows_no_classes_when_the_gym_has_not_bought_the_module(
 ):
     member = make_member()
     token = _card(member, alpha)
-    card = client.get(reverse("memberapp:card", args=[token])).content.decode()
+    card = client.get(reverse("memberapp:sessions", args=[token])).content.decode()
     assert "See the timetable" not in card
     assert client.get(reverse("memberapp:card_classes", args=[token])).status_code == 404
 

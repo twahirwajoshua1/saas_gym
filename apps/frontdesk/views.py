@@ -6,14 +6,17 @@ tablet itself (which has no sign-in: it is identified by a secret cookie).
 import uuid
 from datetime import timedelta
 
+import segno
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.billing.forms import PayNow, SignUpPaymentForm
 from apps.billing.models import PaymentMethod, ShiftClose
@@ -28,6 +31,7 @@ from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, MANAGER_ROLE
 from apps.gyms.tenancy import gym_required
 from apps.massage import services as massage
 from apps.massage.models import MassageType
+from apps.members import portal as member_portal
 from apps.members import services as member_services
 from apps.members.models import Member, SignUp, SignUpStatus
 from apps.modules import services as module_services
@@ -69,6 +73,7 @@ def desk(request):
         "branches": Branch.objects.for_gym(request.gym).filter(is_active=True),
         "counts": services.counts_today(request.gym, today, branch),
         "problems": services.open_problems(request.gym, branch),
+        "member_requests": member_portal.open_requests(request.gym),
         "arrivals": services.arrivals(request.gym, today, branch),
         "shift": shift,
         "tablets": services.tablets_for(request.gym).filter(
@@ -164,6 +169,31 @@ def kiosk(request):
     if tablet is None:
         return render(request, "frontdesk/kiosk_connect.html", {"error": ""})
     response = render(request, "frontdesk/kiosk.html", _kiosk_context(tablet))
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+def kiosk_code(request):
+    """
+    The changing code members scan with their own phone. Shown on a tablet that
+    is already connected to the gym. Refreshes itself every few seconds.
+    """
+    tablet = _tablet(request)
+    if tablet is None:
+        return _gone()
+    rules = member_portal.settings_for(tablet.gym)
+    on = rules.self_check_in == "tablet"
+    link = ""
+    if on:
+        code = attendance.door_code(tablet.branch)
+        link = request.build_absolute_uri(
+            reverse("memberapp:scan", args=[tablet.branch.public_id, code])
+        )
+    response = render(
+        request,
+        "frontdesk/kiosk_code.html",
+        {"tablet": tablet, "on": on, "qr": segno_svg(link) if link else ""},
+    )
     response["Cache-Control"] = "no-store"
     return response
 
@@ -592,4 +622,22 @@ def my_shift(request):
             .filter(person=request.user.person)
             .order_by("-closed_at")[:10],
         },
+    )
+
+
+@gym_required(*CHECK_IN_ROLES)
+def member_photo(request, public_id):
+    """A member's photo, for staff of their gym only."""
+    member = get_object_or_404(Member.objects.for_gym(request.gym), public_id=public_id)
+    data = member_portal.photo_of(member)
+    if data is None:
+        raise Http404("No photo.")
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+def segno_svg(text: str) -> str:
+    return segno.make(text, error="m").svg_inline(
+        scale=8, dark="#000000", light="#ffffff", omitsize=True
     )

@@ -1,27 +1,26 @@
-{% extends "base.html" %}
+{% extends "memberapp/portal_base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Classes" %} · {{ card.gym_name }}{% endblock %}
-{% block body %}
-  <main class="plain" style="align-items:flex-start">
-    <div class="plain-card stack">
-      <a class="back-link" href="{% url 'memberapp:card' token %}">← {% translate "My card" %}</a>
+{% block page_title %}{% translate "Classes" %} · {{ card.gym_name }}{% endblock %}
+{% block content %}
+  <div class="stack">
+      <a class="back-link" href="{% url 'memberapp:card' token %}">← {% translate "Back" %}</a>
       <div><h1>{% translate "Classes" %}</h1><p class="small muted">{{ card.gym_name }}</p></div>
       {% include "components/messages.html" %}
 
       {% if branches|length > 1 %}
         <form method="get" class="row">
           <label class="visually-hidden" for="branch">{% translate "Branch" %}</label>
-          <select id="branch" name="branch" class="select-inline" onchange="this.form.submit()">
+          <select id="branch" name="branch" class="p-input" onchange="this.form.submit()">
             {% for b in branches %}<option value="{{ b.public_id }}" {% if b == branch %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
           </select>
-          <noscript><button type="submit" class="btn btn-small">{% translate "Show" %}</button></noscript>
+          <noscript><button type="submit" class="p-btn">{% translate "Show" %}</button></noscript>
         </form>
       {% endif %}
 
       {% for row in days %}
-        <section class="card stack">
+        <section class="p-card">
           <h2>{{ row.day|date:"l j F" }}</h2>
-          <ul class="item-list">
+          <ul class="p-list">
             {% for item in row.rows %}
               <li>
                 <div class="item-main">
@@ -39,7 +38,7 @@
                     {% if not item.past %}
                       <form method="post" action="{% url 'memberapp:card_book' token item.session.public_id %}" class="inline-form">
                         {% csrf_token %}<input type="hidden" name="give_up" value="yes">
-                        <button type="submit" class="btn btn-small">{% translate "Give up" %}</button>
+                        <button type="submit" class="p-btn">{% translate "Give up" %}</button>
                       </form>
                     {% endif %}
                   {% elif item.past %}
@@ -58,10 +57,9 @@
           </ul>
         </section>
       {% empty %}
-        <section class="card"><p class="muted">{% translate "No classes here in the next week." %}</p></section>
+        <section class="p-card"><p class="muted">{% translate "No classes here in the next week." %}</p></section>
       {% endfor %}
 
-      <a class="btn btn-block" href="{% url 'memberapp:card_trainers' token %}">{% translate "Trainers and one-to-one sessions" %}</a>
+      <a class="p-btn" href="{% url 'memberapp:card_trainers' token %}">{% translate "Trainers and one-to-one sessions" %}</a>
     </div>
-  </main>
 {% endblock %}

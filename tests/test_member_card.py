@@ -116,13 +116,27 @@ def test_the_card_page_shows_status_qr_balance_and_receipts(client, member, toke
     page = response.content.decode()
     assert response.status_code == 200
     assert "Alpha Fitness" in page and "Eric Mugisha" in page and "Valid until" in page
+    assert "Active" in page
     assert "<svg" in page  # the QR code
-    assert "Still to pay: RWF 20,000." in page
-    assert "RCT-000001" in page
     assert "0788 ••• 222" in page and "0788111222" not in page
+    # Money is on its own Payments page now, not on the membership screen.
+    assert "Still to pay" not in page and "RCT-000001" not in page
     assert response["Cache-Control"] == "no-store"
     assert response["Referrer-Policy"] == "no-referrer"
     assert "noindex" in response["X-Robots-Tag"]
+
+
+def test_the_payments_page_shows_what_is_owed_and_the_receipts(client, member, token):
+    page = client.get(reverse("memberapp:payments", args=[token])).content.decode()
+    assert "RWF 20,000" in page and "RCT-000001" in page
+    receipt = client.get(
+        reverse("memberapp:receipt", args=[token, _first_payment(member).public_id])
+    ).content.decode()
+    assert "RCT-000001" in receipt and "Eric Mugisha" in receipt
+
+
+def _first_payment(member):
+    return billing.payments_for(member).first()
 
 
 def test_an_unknown_or_old_card_link_is_not_found(client, alpha, member, token):
@@ -139,7 +153,7 @@ def test_the_card_shows_why_a_member_cannot_come_in(client, alpha, member, token
 
     page = client.get(reverse("memberapp:card", args=[token])).content.decode()
 
-    assert "Not valid" in page and "frozen until" in page
+    assert "Frozen" in page and "Active" not in page
 
 
 def test_opening_a_card_reveals_nothing_from_other_members_or_gyms(client, alpha, token, make_gym):

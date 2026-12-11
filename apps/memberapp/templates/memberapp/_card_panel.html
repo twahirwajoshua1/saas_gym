@@ -30,4 +30,16 @@
       {% csrf_token %}<button type="submit" class="btn btn-primary btn-small">{% translate "Create card link" %}</button>
     </form>
   {% endif %}
+  <div class="stack-sm" id="member-photo">
+    <h3>{% translate "Photo" %}</h3>
+    <div class="row">
+      {% if has_photo %}<img src="{% url 'frontdesk:member_photo' member.public_id %}" alt="" width="72" height="72" style="border-radius:50%;object-fit:cover">{% endif %}
+      <form method="post" action="{% url 'memberapp:photo_upload' member.public_id %}" enctype="multipart/form-data" class="row">
+        {% csrf_token %}
+        <input type="file" name="photo" accept="image/*" capture="user" required>
+        <button type="submit" class="btn btn-small">{% if has_photo %}{% translate "Replace photo" %}{% else %}{% translate "Save photo" %}{% endif %}</button>
+      </form>
+    </div>
+    <p class="small muted">{% translate "Take it once, with the member's agreement. It is shown to reception when they check in by themselves, if your gym turns that on." %}</p>
+  </div>
 </div>

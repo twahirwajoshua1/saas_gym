@@ -11,6 +11,7 @@ from datetime import date
 
 import segno
 from django.http import Http404
+from django.utils import timezone
 
 from apps.attendance import services as attendance
 from apps.billing import services as billing
@@ -138,3 +139,85 @@ def qr_svg(text: str, scale: int = 6) -> str:
     return segno.make(text, error="m").svg_inline(
         scale=scale, dark="#10201a", light="#ffffff", omitsize=True
     )
+
+
+# --- Notices ----------------------------------------------------------------
+#
+# There is nothing stored for most notices: they are worked out from what the
+# gym already knows each time the member looks. Text messages and phone
+# pop-ups are not connected, so nothing is sent; the member sees these when
+# they open their app.
+
+
+def notices_for(member: Member) -> list[dict]:
+    """What the member should know, newest first. Each is {"text", "when", "kind"}."""
+    from datetime import datetime, time, timedelta
+
+    from django.utils import timezone
+
+    from apps.classes import services as classes
+    from apps.members import portal
+
+    now = timezone.now()
+    today = timezone.localdate()
+    items: list[dict] = []
+
+    def add(kind, text, when):
+        if not isinstance(when, datetime):
+            when = timezone.make_aware(datetime.combine(when, time(8, 0)))
+        items.append({"kind": kind, "text": text, "when": when})
+
+    for note in portal.announcements(member.gym):
+        add("announcement", note.text, note.created_at)
+
+    status = attendance.assess(member)
+    if status.membership is not None:
+        end = status.membership.end_date
+        if status.allowed and status.expiring_soon:
+            add("expiry", f"Your membership ends on {end:%d %b}. Renew to keep coming.", now)
+        elif status.reason == "expired":
+            add("expiry", f"Your membership ended on {end:%d %b}.", datetime.combine(end, time(8)))
+    if status.owes_rwf > 0:
+        add("payment", f"You still owe RWF {status.owes_rwf:,}.", now - timedelta(minutes=1))
+
+    for payment in billing.payments_for(member).filter(received_on__gte=today - timedelta(days=30)):
+        add(
+            "payment",
+            f"Payment of RWF {payment.amount_rwf:,} received ({payment.display_number}).",
+            payment.created_at,
+        )
+    for reward in portal.unused_rewards(member):
+        what = "a friend you invited paid" if reward.kind == "invite" else "your streak"
+        add("reward", f"You earned {reward.percent}% off one month: {what}.", reward.earned_on)
+
+    streak = attendance.streak_of(member, today)
+    if streak.weeks and streak.weeks % 4 == 0 and streak.this_week >= streak.goal:
+        add("streak", f"{streak.weeks} weeks in a row. Keep it going!", now - timedelta(minutes=2))
+
+    visit = attendance.visits_for(member).filter(checked_in_on=today).first()
+    if visit:
+        add("visit", f"You checked in today at {visit.checked_in_at:%H:%M}.", visit.checked_in_at)
+
+    soon = today + timedelta(days=2)
+    for booking in classes.bookings_for(member)[:10]:
+        s = booking.session
+        if today <= s.held_on <= soon:
+            when = f"{s.held_on:%a %d %b} at {s.starts_at:%H:%M}"
+            add("booking", f"Reminder: {s.class_type.name}, {when}.", booking.created_at)
+    for booked in classes.personal_sessions_for(member)[:10]:
+        if today <= booked.held_on <= soon:
+            when = f"{booked.held_on:%a %d %b} at {booked.starts_at:%H:%M}"
+            add(
+                "booking",
+                f"Reminder: your session with {booked.trainer.full_name}, {when}.",
+                booked.created_at,
+            )
+
+    items.sort(key=lambda item: item["when"], reverse=True)
+    return items
+
+
+def mark_notices_seen(member) -> None:
+    """Remember that the member has just looked at their notices."""
+    member.notices_seen_at = timezone.now()
+    member.save(update_fields=["notices_seen_at"])

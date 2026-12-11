@@ -1,0 +1,28 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n %}
+{% block content %}
+  <div class="p-card center">
+    <h1>{% blocktranslate with n=member.full_name.split.0 %}Checking in, {{ n }}{% endblocktranslate %}</h1>
+    <p class="muted" id="go-status">{% if need_location %}{% translate "Allow location when your phone asks. It is only used to see that you are at the gym." %}{% else %}{% translate "One moment…" %}{% endif %}</p>
+    <form method="post" id="go-form">
+      {% csrf_token %}
+      <input type="hidden" name="latitude" id="go-lat"><input type="hidden" name="longitude" id="go-lon">
+      <button type="submit" class="p-btn p-btn-main" id="go-button">{% translate "Check in" %}</button>
+    </form>
+  </div>
+  <script>
+    (function () {
+      var form = document.getElementById("go-form"), status = document.getElementById("go-status");
+      var needs = {{ need_location|yesno:"true,false" }};
+      if (!needs) { form.submit(); return; }
+      if (!navigator.geolocation) { status.textContent = "{% translate 'This phone cannot share its location. Please check in at reception.' %}"; return; }
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        document.getElementById("go-lat").value = pos.coords.latitude;
+        document.getElementById("go-lon").value = pos.coords.longitude;
+        form.submit();
+      }, function () {
+        status.textContent = "{% translate 'We could not see where you are. Allow location for this page, then press Check in.' %}";
+      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 20000 });
+    })();
+  </script>
+{% endblock %}

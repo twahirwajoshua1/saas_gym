@@ -35,6 +35,7 @@ from apps.gyms.permissions import (
     require_role,
 )
 from apps.massage import services as massage
+from apps.members import portal as member_portal
 from apps.members import services as member_services
 from apps.members.models import Member, Membership, Service
 from apps.members.services import InvalidDetails
@@ -499,9 +500,15 @@ class Arrival:
     # Set for a company visit, so the desk can open it and fix a wrong service
     # on the same day. Member check-ins are not corrected this way.
     visit_id: object = None
+    # Set for a member, so the live list can show their photo.
+    member_id: object = None
+    member_pk: int | None = None
+    photo: bool = False
 
 
 VIA = {
+    CheckInMethod.PRINTED: "Own phone",
+    CheckInMethod.DOOR: "Own phone",
     CheckInMethod.TABLET: "Tablet",
     CheckInMethod.QR: "Desk",
     CheckInMethod.MANUAL: "Desk",
@@ -543,6 +550,8 @@ def arrivals(gym: Gym, day: date, branch: Branch | None = None, limit: int = 12)
                 if part
             ),
             via=VIA.get(c.method, "Desk"),
+            member_id=c.member.public_id,
+            member_pk=c.member_id,
         )
         for c in members.order_by("-checked_in_at")[:limit]
     ]
@@ -558,7 +567,12 @@ def arrivals(gym: Gym, day: date, branch: Branch | None = None, limit: int = 12)
         for v in company.order_by("-checked_in_at")[:limit]
     ]
     rows.sort(key=lambda r: r.at, reverse=True)
-    return rows[:limit]
+    rows = rows[:limit]
+    pks = [r.member_pk for r in rows if r.member_pk]
+    with_photos = member_portal.members_with_photos(gym, pks)
+    for row in rows:
+        row.photo = row.member_pk in with_photos
+    return rows
 
 
 def counts_today(gym: Gym, day: date, branch: Branch | None = None) -> dict:
@@ -568,7 +582,9 @@ def counts_today(gym: Gym, day: date, branch: Branch | None = None) -> dict:
         members, company = members.filter(branch=branch), company.filter(branch=branch)
     total = members.count() + company.count()
     by_tablet = (
-        members.filter(method=CheckInMethod.TABLET).count()
+        members.filter(
+            method__in=(CheckInMethod.TABLET, CheckInMethod.PRINTED, CheckInMethod.DOOR)
+        ).count()
         + company.filter(method=VisitMethod.TABLET).count()
     )
     return {"total": total, "tablet": by_tablet}
@@ -1072,4 +1088,13 @@ def close_shift(*, by: StaffAssignment, branch: Branch | None = None):
             massages=len(open_now.massage_requests),
             part_paid=len(open_now.part_paid),
         ),
+    )
+
+
+def record_self_scan_problem(
+    *, gym, branch, kind: str, member=None, detail: str = ""
+) -> ScanProblem:
+    """A member who scanned the gym's code with their own phone was turned away."""
+    return ScanProblem.objects.create(
+        gym=gym, branch=branch, kind=kind, member=member, detail=detail[:200]
     )

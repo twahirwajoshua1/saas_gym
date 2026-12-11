@@ -1,0 +1,52 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "My journey" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "My journey" %}</h1>
+
+  <section class="p-card">
+    <h2>{% translate "My goals" %}</h2>
+    {% for g in open_goals %}
+      <form method="post" class="stack-sm" style="border-top:1px solid var(--p-line);padding-top:10px">
+        {% csrf_token %}<input type="hidden" name="goal" value="{{ g.pk }}">
+        <input class="p-input" name="text" value="{{ g.text }}" maxlength="200" aria-label="{% translate 'Goal' %}">
+        <input class="p-input" type="date" name="by" value="{{ g.target_date|date:'Y-m-d' }}" aria-label="{% translate 'By when (optional)' %}">
+        <div style="display:flex;gap:8px">
+          <button class="p-btn" name="action" value="edit">{% translate "Update" %}</button>
+          <button class="p-btn p-btn-main" name="action" value="done">{% translate "Done" %}</button>
+          <button class="p-btn" name="action" value="remove">{% translate "Remove" %}</button>
+        </div>
+      </form>
+    {% empty %}<p class="muted">{% translate "No goals yet. What do you want to achieve?" %}</p>{% endfor %}
+    <form method="post" class="stack-sm" style="border-top:1px solid var(--p-line);padding-top:10px">
+      {% csrf_token %}<input type="hidden" name="action" value="add">
+      <input class="p-input" name="text" maxlength="200" placeholder="{% translate 'A new goal, for example: run 5 km' %}" required>
+      <input class="p-input" type="date" name="by" aria-label="{% translate 'By when (optional)' %}">
+      <button class="p-btn p-btn-main">{% translate "Add goal" %}</button>
+    </form>
+    {% if done_goals %}
+      <h3 style="margin-top:6px">{% translate "Completed" %}</h3>
+      <ul class="p-list">{% for g in done_goals %}<li><span>{{ g.text }}</span><span class="muted">{{ g.completed_at|date:"j M Y" }}</span></li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+
+  <section class="p-card">
+    <h2>{% translate "Workout history" %}</h2>
+    {% if history %}
+      <ul class="p-list">{% for v in history %}
+        <li><span>{{ v.checked_in_on|date:"l j M Y" }}{% if v.what %}<br><span class="small muted">{{ v.what|join:" + " }}</span>{% endif %}</span><span class="muted">{{ v.checked_in_at|time:"H:i" }}</span></li>
+      {% endfor %}</ul>
+    {% else %}<p class="muted">{% translate "Your visits will show here." %}</p>{% endif %}
+    {% if classes_done %}<h3>{% translate "Classes" %}</h3>
+      <ul class="p-list">{% for b in classes_done %}<li><span>{{ b.session.class_type.name }}</span><span class="muted">{{ b.session.held_on|date:"j M" }}</span></li>{% endfor %}</ul>{% endif %}
+    {% if trainer_done %}<h3>{% translate "With a trainer" %}</h3>
+      <ul class="p-list">{% for s in trainer_done %}<li><span>{{ s.trainer.full_name }}</span><span class="muted">{{ s.held_on|date:"j M" }}</span></li>{% endfor %}</ul>{% endif %}
+  </section>
+
+  <section class="p-card">
+    <h2>{% translate "Achievements" %}</h2>
+    <ul class="p-list">{% for a in achievements %}
+      <li><span {% if not a.earned %}class="muted"{% endif %}>{{ a.title }}</span><span class="p-badge {% if not a.earned %}p-bad{% endif %}" style="{% if not a.earned %}border-color:var(--p-line);color:var(--p-dim){% endif %}">{% if a.earned %}{% translate "Earned" %}{% else %}{% translate "To come" %}{% endif %}</span></li>
+    {% endfor %}</ul>
+  </section>
+{% endblock %}

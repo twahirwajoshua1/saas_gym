@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "memberapp/portal_base.html" %}
 {% load i18n money %}
 {% comment %}
   The package the member picked, and what paying for it would mean.
@@ -7,16 +7,15 @@
   a button that charges nothing. When the payment work lands, the notice at
   the bottom becomes the "Pay" button and nothing above it changes.
 {% endcomment %}
-{% block title %}{{ offer.package.name }} · {{ gym_name }}{% endblock %}
-{% block body %}
-  <main class="plain" style="align-items:flex-start">
-    <div class="plain-card stack">
+{% block page_title %}{{ offer.package.name }} · {{ gym_name }}{% endblock %}
+{% block content %}
+  <div class="stack">
       <div>
         <p class="small muted">{{ gym_name }}</p>
         <h1>{{ offer.package.name }}</h1>
       </div>
 
-      <div class="card stack">
+      <div class="p-card">
         <div class="spread">
           <span>{% translate "To pay" %}</span>
           <strong class="amount" style="font-size:1.5rem">{{ offer.price_rwf|rwf }}</strong>
@@ -37,13 +36,12 @@
         </div>
       </div>
 
-      <div class="card stack">
-        <p class="notice notice-warn">{% translate "This gym has not connected mobile money yet, so you cannot pay from this page." %}</p>
+      <div class="p-card">
+        <p class="p-note">{% translate "This gym has not connected mobile money yet, so you cannot pay from this page." %}</p>
         <p class="small">{% translate "Show this screen at reception and pay there. They will start your renewal on the dates above." %}</p>
       </div>
 
       <p><a href="{% url 'memberapp:card_renew' member.card_token %}">{% translate "Choose something else" %}</a></p>
       <p><a href="{% url 'memberapp:card' member.card_token %}">{% translate "Back to your card" %}</a></p>
     </div>
-  </main>
 {% endblock %}

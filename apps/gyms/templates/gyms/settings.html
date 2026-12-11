@@ -14,6 +14,7 @@
       <a class="card card-link" href="{% url 'team:staff_list' %}">{% icon "users" 22 %}<strong>{% translate "Staff" %}</strong><span class="small muted">{% translate "Who works here, their role, and resetting passwords." %}</span></a>
     {% endif %}
     {% if 'attendance_access' in modules_on %}
+      <a class="card card-link" href="{% url 'memberapp:settings' %}">{% icon "tablet" 22 %}<strong>{% translate "Members' app" %}</strong><span class="small muted">{% translate "How members check in, photos, streak and invite rewards." %}</span></a>
       <a class="card card-link" href="{% url 'frontdesk:tablets' %}">{% icon "tablet" 22 %}<strong>{% translate "Entrance tablets" %}</strong><span class="small muted">{% translate "Connect a tablet so people scan themselves in." %}</span></a>
     {% endif %}
     <a class="card card-link" href="{% url 'modules:list' %}">{% icon "settings" 22 %}<strong>{% translate "Applications" %}</strong><span class="small muted">{% translate "Switch parts of the system on or off." %}</span></a>

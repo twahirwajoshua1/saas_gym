@@ -5,9 +5,14 @@ The central question is `assess(member)`: may this member come in today, and if
 not, why not? The screen shows the answer; `check_in` enforces it.
 """
 
+import hashlib
+import hmac
+import math
+import time
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Exists, Max, OuterRef, Subquery
@@ -16,10 +21,12 @@ from django.utils import timezone
 from apps.attendance.models import CheckIn, CheckInActivity, CheckInMethod, GuestRule, GuestVisit
 from apps.audit import services as audit
 from apps.billing import services as billing_services
+from apps.core import streaks
 from apps.gyms.models import Branch, Gym, StaffAssignment
 from apps.gyms.permissions import CHECK_IN_ROLES, MANAGER_ROLES, require_role
+from apps.members import portal as member_portal
 from apps.members import services as member_services
-from apps.members.models import Member, Membership
+from apps.members.models import Member, Membership, SelfCheckIn
 from apps.modules import services as module_services
 from apps.modules.catalog import ATTENDANCE_ACCESS
 from apps.people.phones import InvalidPhoneNumber, normalize_phone
@@ -206,7 +213,7 @@ def check_in(
 
     # get_or_create relies on the "one per member per day" rule in the database,
     # so two taps at the same moment still give one check-in.
-    return CheckIn.objects.get_or_create(
+    visit, is_new = CheckIn.objects.get_or_create(
         gym=by.gym,
         member=member,
         checked_in_on=timezone.localdate(),
@@ -217,6 +224,9 @@ def check_in(
             "admitted_by": by.person,
         },
     )
+    if is_new:
+        _after_new_visit(member)
+    return visit, is_new
 
 
 def self_check_in(*, gym: Gym, branch: Branch, member: Member) -> tuple[CheckIn, bool]:
@@ -232,7 +242,7 @@ def self_check_in(*, gym: Gym, branch: Branch, member: Member) -> tuple[CheckIn,
     assessment = assess(member)
     if not assessment.allowed:
         raise NotAllowedIn(assessment)
-    return CheckIn.objects.get_or_create(
+    visit, is_new = CheckIn.objects.get_or_create(
         gym=gym,
         member=member,
         checked_in_on=timezone.localdate(),
@@ -243,6 +253,141 @@ def self_check_in(*, gym: Gym, branch: Branch, member: Member) -> tuple[CheckIn,
             "admitted_by": None,
         },
     )
+    if is_new:
+        _after_new_visit(member)
+    return visit, is_new
+
+
+# --- Members who scan the gym themselves ------------------------------------
+#
+# The gym shows a QR code (printed on the wall, or changing every 30 seconds on
+# the door tablet). The member scans it with their own phone. The code proves
+# the member is looking at the gym's code, not at a photo sent to them; the
+# optional location check proves they are near the gym.
+
+DOOR_CODE_SECONDS = 30
+EARTH_RADIUS_METRES = 6_371_000
+
+
+class SelfCheckInOff(Exception):
+    """This gym has not turned on checking in by yourself."""
+
+
+class WrongCode(Exception):
+    """The code is not the gym's current one (an old print, or a photo of a door code)."""
+
+
+class LocationNeeded(Exception):
+    """The gym wants to know the member is nearby and the phone did not say where it is."""
+
+
+class TooFar(Exception):
+    """The phone is further from the gym than the gym allows."""
+
+    def __init__(self, metres: int):
+        super().__init__(metres)
+        self.metres = metres
+
+
+def _mac(*parts) -> str:
+    key = settings.SECRET_KEY.encode()
+    return hmac.new(key, ":".join(str(p) for p in parts).encode(), hashlib.sha256).hexdigest()[:20]
+
+
+def printed_code(branch: Branch) -> str:
+    """The code on this branch's printed card. It changes only when the owner asks."""
+    card = member_portal.settings_for(branch.gym).card_code
+    return _mac("print", branch.gym_id, branch.id, card)
+
+
+def door_code(branch: Branch, at: float | None = None) -> str:
+    """The code the door tablet shows right now. It changes every 30 seconds."""
+    card = member_portal.settings_for(branch.gym).card_code
+    window = int((time.time() if at is None else at) // DOOR_CODE_SECONDS)
+    return _mac("door", branch.gym_id, branch.id, card, window)
+
+
+def _code_is_right(branch: Branch, way: str, code: str) -> bool:
+    code = (code or "").strip()
+    if way == SelfCheckIn.CARD:
+        return hmac.compare_digest(code, printed_code(branch))
+    if way == SelfCheckIn.TABLET:
+        # The one a moment ago still works, so a scan that straddles a change is not lost.
+        now = time.time()
+        return any(
+            hmac.compare_digest(code, door_code(branch, at))
+            for at in (now, now - DOOR_CODE_SECONDS)
+        )
+    return False
+
+
+def metres_between(lat1, lon1, lat2, lon2) -> float:
+    p1, p2 = math.radians(float(lat1)), math.radians(float(lat2))
+    dp, dl = p2 - p1, math.radians(float(lon2) - float(lon1))
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * EARTH_RADIUS_METRES * math.asin(math.sqrt(a))
+
+
+@transaction.atomic
+def check_in_by_scan(
+    *, member: Member, branch: Branch, code: str, latitude=None, longitude=None
+) -> tuple[CheckIn, bool]:
+    """
+    The member scanned the gym's code with their own phone.
+
+    Raises SelfCheckInOff, WrongCode, LocationNeeded, TooFar or NotAllowedIn.
+    Returns the visit and whether it is new (a second scan the same day finds
+    the first visit, as at the desk).
+    """
+    gym = member.gym
+    _require_attendance(gym)
+    if branch.gym_id != gym.id:
+        raise PermissionDenied("That branch belongs to a different gym.")
+    rules = member_portal.settings_for(gym)
+    if rules.self_check_in == SelfCheckIn.OFF:
+        raise SelfCheckInOff()
+    if not _code_is_right(branch, rules.self_check_in, code):
+        raise WrongCode()
+
+    if rules.location_check and rules.gym_latitude is not None:
+        if latitude is None or longitude is None:
+            raise LocationNeeded()
+        away = metres_between(latitude, longitude, rules.gym_latitude, rules.gym_longitude)
+        if away > rules.radius_metres:
+            raise TooFar(int(away))
+
+    assessment = assess(member)
+    if not assessment.allowed:
+        raise NotAllowedIn(assessment)
+    method = (
+        CheckInMethod.PRINTED if rules.self_check_in == SelfCheckIn.CARD else CheckInMethod.DOOR
+    )
+    visit, is_new = CheckIn.objects.get_or_create(
+        gym=gym,
+        member=member,
+        checked_in_on=timezone.localdate(),
+        defaults={
+            "branch": branch,
+            "membership": assessment.membership,
+            "method": method,
+            "admitted_by": None,
+        },
+    )
+    if is_new:
+        _after_new_visit(member)
+    return visit, is_new
+
+
+def streak_of(member: Member, today: date | None = None):
+    """The member's streak, with the number of visits a week that this gym counts."""
+    today = today or timezone.localdate()
+    goal = member_portal.settings_for(member.gym).streak_visits_per_week
+    return streaks.compute(visit_days(member, today - timedelta(weeks=60)), today, goal)
+
+
+def _after_new_visit(member: Member) -> None:
+    """A visit was just written: the streak may have reached the gym's reward."""
+    member_portal.earn_streak_reward(member=member, streak=streak_of(member))
 
 
 def visit_days(member: Member, since: date) -> list[date]:

@@ -1,0 +1,26 @@
+{% load static i18n %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  {# The code changes every 30 seconds, so the page asks for a fresh one every 5. #}
+  <meta http-equiv="refresh" content="5">
+  <title>{% translate "Check in" %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <style>body{background:#0e1013;color:#eceef1;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
+  .qrbig{background:#fff;padding:16px;border-radius:18px;line-height:0;display:inline-block}.qrbig svg{width:min(70vw,60vh,420px);height:min(70vw,60vh,420px)}h1{color:#eceef1}</style>
+</head>
+<body>
+  <div class="stack" style="align-items:center">
+    {% if on %}
+      <h1>{% translate "Scan to check in" %}</h1>
+      <div class="qrbig">{{ qr|safe }}</div>
+      <p style="color:#9aa1ac">{% translate "Open your member app, tap Check in, and point your camera here." %}</p>
+    {% else %}
+      <h1>{% translate "Check in at reception" %}</h1>
+      <p style="color:#9aa1ac">{% translate "This gym has not turned on checking in with the door tablet." %}</p>
+    {% endif %}
+  </div>
+</body>
+</html>

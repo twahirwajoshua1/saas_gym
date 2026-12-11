@@ -1,0 +1,54 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "My profile" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "My profile" %}</h1>
+
+  <section class="p-card">
+    <div class="p-more">
+      <a href="{% url 'memberapp:notices' token %}">{% translate "Notices" %}<span>›</span></a>
+      <a href="{% url 'memberapp:payments' token %}">{% translate "Payments" %}<span>›</span></a>
+      <a href="{% url 'memberapp:sessions' token %}">{% translate "Book a session" %}<span>›</span></a>
+    </div>
+  </section>
+
+  <section class="p-card">
+    <h2>{{ card.member.full_name }}</h2>
+    <p class="muted">{{ member_phone }}</p>
+    <form method="post" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="details">
+      <label class="p-label" for="g">{% translate "Gender" %}</label>
+      <select id="g" class="p-input" name="gender"><option value="">–</option>{% for v, l in genders %}<option value="{{ v }}" {% if card.member.gender == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <label class="p-label" for="dob">{% translate "Birthday" %}</label>
+      <input id="dob" class="p-input" type="date" name="date_of_birth" value="{{ card.member.date_of_birth|date:'Y-m-d' }}">
+      <label class="p-label" for="en">{% translate "Emergency contact" %}</label>
+      <input id="en" class="p-input" name="emergency_name" value="{{ card.member.emergency_contact_name }}" placeholder="{% translate 'Name' %}">
+      <input class="p-input" name="emergency_phone" value="{{ card.member.emergency_contact_phone }}" placeholder="{% translate 'Phone' %}" inputmode="tel">
+      <button class="p-btn p-btn-main">{% translate "Save" %}</button>
+    </form>
+  </section>
+
+  <section class="p-card">
+    <h2>{% translate "Change my phone number" %}</h2>
+    {% if pending_phone %}<p class="p-note">{% blocktranslate with n=pending_phone.new_phone %}Waiting for reception to confirm {{ n }}.{% endblocktranslate %}</p>{% endif %}
+    <form method="post" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="phone">
+      <input class="p-input" name="phone" inputmode="tel" placeholder="07…" required>
+      <button class="p-btn">{% translate "Ask reception to change it" %}</button>
+    </form>
+    <p class="small muted">{% translate "Reception confirms it, because your phone number is how the gym knows you." %}</p>
+  </section>
+
+  <section class="p-card">
+    <h2>{% translate "Contact the gym" %}</h2>
+    {% if rules.opening_hours %}<p class="muted">{% translate "Open" %}: {{ rules.opening_hours }}</p>{% endif %}
+    {% if rules.contact_phone %}<p><a href="tel:{{ rules.contact_phone }}">{{ rules.contact_phone }}</a></p>{% endif %}
+    {% if whatsapp %}<a class="p-btn" href="{{ whatsapp }}" target="_blank" rel="noopener">{% translate "WhatsApp reception" %}</a>{% endif %}
+    <form method="post" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="message">
+      <select class="p-input" name="kind" aria-label="{% translate 'What is it about?' %}">{% for v, l in kinds %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      <textarea class="p-input" name="text" rows="3" maxlength="1000" required placeholder="{% translate 'Write your message' %}"></textarea>
+      <button class="p-btn p-btn-main">{% translate "Send to the gym" %}</button>
+    </form>
+  </section>
+
+  <form method="post" action="{% url 'memberapp:forget_phone' token %}">{% csrf_token %}
+    <button class="p-btn">{% translate "Sign out on this phone" %}</button></form>
+{% endblock %}

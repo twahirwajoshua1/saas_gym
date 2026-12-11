@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% load static i18n %}
+{% comment %}A dark member page with no tabs: for a phone that has not opened its member link yet.{% endcomment %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/portal.css' %}"><meta name="theme-color" content="#0e1013">{% endblock %}
+{% block body_class %}portal{% endblock %}
+{% block body %}<main class="p-wrap">{% block content %}{% endblock %}</main>{% endblock %}

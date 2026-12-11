@@ -49,6 +49,8 @@ class Streak:
     # The last few weeks, oldest first and the week in progress last.
     # Each is "done", "rest", "missed" or "now".
     recent: list[str] = field(default_factory=list)
+    # The Monday of the first week of this streak (None when there is none).
+    began: date | None = None
 
     @property
     def level(self) -> str:
@@ -74,6 +76,7 @@ def compute(visit_days, today: date, goal: int = DEFAULT_GOAL, max_weeks: int = 
     this_week = len(per_week.get(current, ()))
     weeks = 1 if this_week >= goal else 0
     recent = ["done" if this_week >= goal else "now"]
+    began = current if this_week >= goal else None
 
     rest_used: set[tuple[int, int]] = set()
     week = current - timedelta(days=7)
@@ -82,6 +85,7 @@ def compute(visit_days, today: date, goal: int = DEFAULT_GOAL, max_weeks: int = 
         month = (week.year, week.month)
         if count >= goal:
             weeks += 1
+            began = week
             status = "done"
         elif month not in rest_used:
             rest_used.add(month)
@@ -105,4 +109,5 @@ def compute(visit_days, today: date, goal: int = DEFAULT_GOAL, max_weeks: int = 
         this_week=this_week,
         rest_left_this_month=month_now not in rest_used,
         recent=list(reversed(recent)),
+        began=began,
     )

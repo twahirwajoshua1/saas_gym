@@ -56,6 +56,8 @@ class ProblemKind(models.TextChoices):
     NOT_ON_LIST = "removed", "No longer on the company's list"
     NO_CONTRACT = "no_contract", "Company has no running contract"
     PIN_LOCKED = "pin_locked", "Too many wrong PINs"
+    TOO_FAR = "too_far", "Not near the gym"
+    BAD_CODE = "bad_code", "Old or wrong check-in code"
 
 
 class ScanProblem(GymOwnedModel):

@@ -1,131 +1,32 @@
-{% extends "base.html" %}
-{% load i18n money %}
-{% block title %}{{ card.gym_name }} · {{ card.member.full_name }}{% endblock %}
-{% block body %}
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{{ card.gym_name }} · {{ card.member.full_name }}{% endblock %}
+{% block content %}
   {% with s=card.status %}
-  <main class="plain" style="align-items:flex-start">
-    <div class="plain-card stack">
-      <div><p class="small muted">{{ card.gym_name }}</p><h1>{% translate "Muraho" %}, {{ card.member.full_name.split.0 }}</h1></div>
-      <div class="member-card {% if s.allowed %}member-card-ok{% else %}member-card-no{% endif %}">
-        <div class="card-head">
-          <div>
-            <strong>{{ card.gym_name }}</strong>
-            <p class="small card-dim">{% translate "Membership card" %}</p>
-          </div>
-          {% if s.allowed %}<span class="badge badge-on">{% translate "Valid" %}</span>{% else %}<span class="badge badge-danger">{% translate "Not valid" %}</span>{% endif %}
-        </div>
-        <div>
-          <p class="member-card-name">{{ card.member.full_name }}</p>
-          <p class="small card-dim">{{ card.phone_masked }}</p>
-        </div>
-        <div class="qr-box" role="img" aria-label="{% translate 'QR code to show at reception' %}">{{ qr|safe }}</div>
-        <p class="small card-dim">{% translate "Show this code at reception to check in." %}</p>
-      </div>
-
-      <div class="card stack">
-        {% if s.allowed %}
-          <p><strong>{{ s.membership.package_name }}</strong></p>
-          <p>{% blocktranslate with day=s.membership.end_date|date:"j F Y" %}Valid until {{ day }}{% endblocktranslate %} ·
-             {% blocktranslate count days=s.days_left %}{{ days }} day left{% plural %}{{ days }} days left{% endblocktranslate %}</p>
-          {% if s.expiring_soon %}<p class="notice notice-warn">{% translate "Your membership ends soon." %}</p>{% endif %}
-        {% elif s.reason == "frozen" %}
-          <p>{% blocktranslate with day=s.frozen_until|date:"j F Y" %}Your membership is frozen until {{ day }}.{% endblocktranslate %}</p>
-        {% elif s.reason == "expired" %}
-          <p>{% blocktranslate with day=s.membership.end_date|date:"j F Y" %}Your membership ended on {{ day }}.{% endblocktranslate %}</p>
-        {% elif s.reason == "not_started" %}
-          <p>{% blocktranslate with day=s.membership.start_date|date:"j F Y" %}Your membership starts on {{ day }}.{% endblocktranslate %}</p>
-        {% else %}
-          <p>{% translate "You do not have a membership yet." %}</p>
-        {% endif %}
-        {% if s.owes_rwf > 0 %}<p class="notice notice-warn">{% blocktranslate with amount=s.owes_rwf|rwf %}Still to pay: {{ amount }}.{% endblocktranslate %}</p>{% endif %}
-        {% if renew_on %}
-          <a class="btn btn-primary" href="{% url 'memberapp:card_renew' card.member.card_token %}">
-            {% if s.allowed %}{% translate "Renew" %}{% else %}{% translate "Renew your membership" %}{% endif %}
-          </a>
-        {% endif %}
-      </div>
-
-      {% if s.allowed or streak.weeks %}
-        <section class="card stack">
-          <div class="spread"><div><div class="small muted strong" style="text-transform:uppercase;letter-spacing:.05em">{% translate "Your streak" %}</div>
-            <div class="stat-value" style="font-size:2rem">{% blocktranslate count n=streak.weeks %}{{ n }} week{% plural %}{{ n }} weeks{% endblocktranslate %}</div></div>
-            {% if streak.level %}<span class="badge badge-info">{{ streak.level }}</span>{% endif %}</div>
-          <div class="streak-weeks" aria-hidden="true">{% for w in streak.recent %}<span class="{{ w }}">{% if w == "rest" %}REST{% elif w == "now" %}{{ streak.this_week }}/{{ streak.goal }}{% elif w == "done" %}✓{% endif %}</span>{% endfor %}</div>
-          <p class="small">{% if streak.visits_needed_this_week %}<strong>{% blocktranslate count n=streak.visits_needed_this_week %}{{ n }} more visit this week{% plural %}{{ n }} more visits this week{% endblocktranslate %}</strong> {% translate "keeps your streak going." %}{% else %}<strong>{% translate "This week is done." %}</strong>{% endif %}
-            {% if streak.next_level %}{% blocktranslate with name=streak.next_level.0 count n=streak.next_level.1 %}{{ n }} week to {{ name }}.{% plural %}{{ n }} weeks to {{ name }}.{% endblocktranslate %}{% endif %}</p>
-          <p class="small muted">{% blocktranslate with g=streak.goal %}A week counts when you come {{ g }} times. One missed week a month is forgiven.{% endblocktranslate %}</p>
-        </section>
-      {% endif %}
-
-      {% if classes_on %}
-        <section class="card stack">
-          <div class="spread"><h2>{% translate "Classes" %}</h2>
-            <a class="small strong" href="{% url 'memberapp:card_classes' card.member.card_token %}">{% translate "See the timetable" %}</a></div>
-          {% if my_classes %}
-            <ul class="item-list">
-              {% for b in my_classes %}
-                <li><div class="item-main"><strong>{{ b.session.class_type.name }}</strong>
-                  <span class="small muted">{{ b.session.held_on|date:"D j M" }} · {{ b.session.starts_at|time:"H:i" }}{% if b.session.trainer %} · {{ b.session.trainer.full_name }}{% endif %}</span></div></li>
-              {% endfor %}
-            </ul>
-          {% else %}
-            <p class="small muted">{% translate "You have no classes booked." %}</p>
-          {% endif %}
-          {% if my_trainer_sessions %}
-            <h2>{% translate "With your trainer" %}</h2>
-            <ul class="item-list">
-              {% for s in my_trainer_sessions %}
-                <li><div class="item-main"><strong>{{ s.trainer.full_name }}</strong>
-                  <span class="small muted">{{ s.held_on|date:"D j M" }} · {{ s.starts_at|time:"H:i" }} · {{ s.branch.name }}</span></div></li>
-              {% endfor %}
-            </ul>
-          {% endif %}
-          <a class="btn btn-block" href="{% url 'memberapp:card_trainers' card.member.card_token %}">{% translate "Pick a trainer" %}</a>
-        </section>
-
-        {% for session in to_review %}
-          <section class="card stack">
-            <div><h2>{% translate "How was it?" %}</h2>
-              <p class="small muted">{% blocktranslate with c=session.class_type.name t=session.trainer.full_name d=session.held_on|date:"D j M" %}{{ c }} with {{ t }}, {{ d }}. Everyone at the gym reads your review.{% endblocktranslate %}</p></div>
-            <form method="post" action="{% url 'memberapp:card_review' card.member.card_token session.public_id %}" class="stack">
-              {% csrf_token %}
-              <label class="visually-hidden" for="stars{{ forloop.counter }}">{% translate "Your rating" %}</label>
-              <select id="stars{{ forloop.counter }}" name="stars" class="select-inline">
-                <option value="5">★★★★★</option><option value="4">★★★★☆</option><option value="3">★★★☆☆</option>
-                <option value="2">★★☆☆☆</option><option value="1">★☆☆☆☆</option>
-              </select>
-              <label class="visually-hidden" for="words{{ forloop.counter }}">{% translate "Anything to add?" %}</label>
-              <input id="words{{ forloop.counter }}" name="words" type="text" placeholder="{% translate 'Anything to add? (optional)' %}">
-              <button type="submit" class="btn btn-primary btn-block">{% translate "Send review" %}</button>
-            </form>
-          </section>
-        {% endfor %}
-      {% endif %}
-
-      {% if recent %}
-        <section class="card stack"><div class="spread"><h2>{% translate "Your visits" %}</h2><span class="small muted">{% blocktranslate count n=month_visits %}{{ n }} this month{% plural %}{{ n }} this month{% endblocktranslate %}</span></div>
-          <ul class="item-list">{% for v in recent %}<li><div class="item-main"><strong>{{ v.checked_in_on|date:"l j M" }}</strong><span class="small muted">{{ v.checked_in_at|time:"H:i" }} · {{ v.branch.name }}</span></div></li>{% endfor %}</ul>
-        </section>
-      {% endif %}
-
-      {% if card.receipts %}
-        <div class="card stack">
-          <h2>{% translate "Receipts" %}</h2>
-          <ul class="item-list">
-            {% for p in card.receipts %}
-              <li>
-                <div class="item-main">
-                  <strong>{{ p.display_number }}</strong>
-                  <span class="muted small">{{ p.received_on|date:"j M Y" }} · {{ p.get_method_display }}{% if p.is_reversed %} · {% translate "reversed" %}{% endif %}</span>
-                </div>
-                <span class="amount">{{ p.amount_rwf|rwf }}</span>
-              </li>
-            {% endfor %}
-          </ul>
-        </div>
-      {% endif %}
-      <p class="muted small center">{% translate "This page is private to you. Do not share the link." %}</p>
+  <div class="p-hero {% if not s.allowed %}p-no{% endif %}">
+    {% if photo_on %}
+      {% if has_photo %}<img class="p-photo" src="{% url 'memberapp:photo' token %}" alt="">{% else %}<div class="p-photo p-photo-empty" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></div>{% endif %}
+    {% endif %}
+    <div class="stack-sm center">
+      <p class="p-name">{{ card.member.full_name }}</p>
+      <div>{% if s.allowed %}<span class="p-badge">{% translate "Active" %}</span>
+        {% elif s.reason == "frozen" %}<span class="p-badge p-bad">{% translate "Frozen" %}</span>
+        {% elif s.reason == "expired" %}<span class="p-badge p-bad">{% translate "Expired" %}</span>
+        {% elif s.reason == "not_started" %}<span class="p-badge p-bad">{% translate "Starts later" %}</span>
+        {% else %}<span class="p-badge p-bad">{% translate "No membership" %}</span>{% endif %}</div>
     </div>
-  </main>
+    <div class="qr-box" role="img" aria-label="{% translate 'Your QR code' %}">{{ qr|safe }}</div>
+    <div class="p-facts">
+      <span>{{ card.phone_masked }}</span>
+      {% if s.membership %}<span>{% if s.allowed %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Valid until {{ day }}{% endblocktranslate %}{% else %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Ended {{ day }}{% endblocktranslate %}{% endif %}</span>{% endif %}
+    </div>
+  </div>
+
+  {% if self_scan %}
+    <a class="p-btn p-btn-main" href="{% url 'memberapp:check_in' token %}">{% translate "Check in" %}</a>
+  {% endif %}
+  {% if today_visit %}<p class="p-note center">{% blocktranslate with t=today_visit.checked_in_at|time:"H:i" %}You checked in today at {{ t }}.{% endblocktranslate %}</p>{% endif %}
+  {% if not s.allowed and renew_on %}<a class="p-btn" href="{% url 'memberapp:payments' token %}">{% translate "Renew your membership" %}</a>{% endif %}
+  <p class="muted small center">{% translate "This page is private to you. Do not share the link." %}</p>
   {% endwith %}
 {% endblock %}

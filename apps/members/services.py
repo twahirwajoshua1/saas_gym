@@ -1500,6 +1500,7 @@ def create_signup(
     emergency_contact_phone: str = "",
     branch=None,
     wants_messages: bool = False,
+    invited_by: Member | None = None,
 ) -> SignUp:
     """
     Somebody fills in the gym's own sign-up page. Nobody is signed in.
@@ -1565,6 +1566,7 @@ def create_signup(
         package_name=package.name,
         price_rwf=package.price_rwf,
         wants_messages=wants_messages,
+        invited_by=invited_by if invited_by is not None and invited_by.gym_id == gym.id else None,
         **values,
     )
     audit.record(
@@ -1600,6 +1602,7 @@ def register_from_signup(*, by: StaffAssignment, signup: SignUp) -> Member:
             emergency_contact_name=signup.emergency_contact_name,
             emergency_contact_phone=signup.emergency_contact_phone,
             branch=signup.branch,
+            invited_by=signup.invited_by,
         ),
     )
     signup.status = SignUpStatus.JOINED

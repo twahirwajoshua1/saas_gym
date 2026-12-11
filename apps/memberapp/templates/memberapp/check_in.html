@@ -1,0 +1,19 @@
+{% extends "memberapp/portal_base.html" %}
+{% load static i18n %}
+{% block page_title %}{% translate "Check in" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Check in" %}</h1>
+  {% if way == "off" %}
+    <div class="p-card"><p>{% translate "This gym checks members in at reception. Show your QR code to the desk." %}</p>
+      <a class="p-btn" href="{% url 'memberapp:card' token %}">{% translate "Back to my QR code" %}</a></div>
+  {% else %}
+    <div class="p-card">
+      <p>{% if way == "tablet" %}{% translate "Point your camera at the code on the door tablet." %}{% else %}{% translate "Point your camera at the gym's check-in card on the wall." %}{% endif %}</p>
+      <video id="scan-video" playsinline muted style="width:100%;border-radius:14px;background:#000" hidden></video>
+      <button type="button" class="p-btn p-btn-main" id="scan-start" data-jsqr="{% static 'vendor/jsQR.js' %}">{% translate "Open camera" %}</button>
+      <p class="small muted" id="scan-msg"></p>
+      <p class="small muted">{% translate "You can also scan the code with your phone's normal camera app." %}</p>
+    </div>
+  {% endif %}
+  <script src="{% static 'js/portal-scan.js' %}"></script>
+{% endblock %}

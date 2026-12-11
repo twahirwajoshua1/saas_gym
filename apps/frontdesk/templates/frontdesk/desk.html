@@ -45,7 +45,7 @@
   {% endif %}
 
   <div class="side-by-side">
-    <div class="main-col" id="desk-live" hx-get="{% url 'frontdesk:desk' %}" hx-trigger="every 15s" hx-swap="innerHTML">
+    <div class="main-col" id="desk-live" hx-get="{% url 'frontdesk:desk' %}" hx-trigger="every 4s" hx-swap="innerHTML">
       {% include "frontdesk/_desk_live.html" %}
     </div>
     <aside class="side-col">

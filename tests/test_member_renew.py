@@ -140,12 +140,12 @@ def test_an_archived_package_is_not_offered(gym, monthly, quarterly):
 # --- The screens ------------------------------------------------------------
 
 
-def test_the_card_shows_a_renew_button(client, gym, monthly):
+def test_the_payments_page_shows_a_renew_button(client, gym, monthly):
     who = a_member(gym)
     sell(gym, who, monthly)
     token = card_of(gym, who)
 
-    page = client.get(reverse("memberapp:card", args=[token])).content.decode()
+    page = client.get(reverse("memberapp:payments", args=[token])).content.decode()
 
     assert reverse("memberapp:card_renew", args=[token]) in page
     assert "Renew" in page

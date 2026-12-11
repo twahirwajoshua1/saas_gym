@@ -17,6 +17,8 @@ urlpatterns = [
     path("gym/tablets/<uuid:public_id>/", views.tablet_action, name="tablet_action"),
     # The entrance tablet (no sign-in)
     path("tablet/", views.kiosk, name="kiosk"),
+    path("tablet/code/", views.kiosk_code, name="kiosk_code"),
+    path("gym/members/<uuid:public_id>/photo/", views.member_photo, name="member_photo"),
     path("tablet/connect/", views.kiosk_connect, name="kiosk_connect"),
     path("tablet/scan/", views.kiosk_scan, name="kiosk_scan"),
     path("tablet/pin/", views.kiosk_pin, name="kiosk_pin"),

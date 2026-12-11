@@ -1,13 +1,12 @@
-{% extends "base.html" %}
+{% extends "memberapp/portal_base.html" %}
 {% load i18n money %}
 {% comment %}
   What the member could renew into. Nothing is bought on this page: it is a
   price list with the member's own package at the top.
 {% endcomment %}
-{% block title %}{% translate "Renew" %} · {{ gym_name }}{% endblock %}
-{% block body %}
-  <main class="plain" style="align-items:flex-start">
-    <div class="plain-card stack">
+{% block page_title %}{% translate "Renew" %} · {{ gym_name }}{% endblock %}
+{% block content %}
+  <div class="stack">
       <div>
         <p class="small muted">{{ gym_name }}</p>
         <h1>{% translate "Renew your membership" %}</h1>
@@ -20,7 +19,7 @@
       {% endif %}
 
       {% if offers %}
-        <ul class="item-list">
+        <ul class="p-list">
           {% for offer in offers %}
             <li>
               <div class="item-main">
@@ -35,7 +34,7 @@
               </div>
               <div class="item-actions">
                 <strong class="amount">{{ offer.price_rwf|rwf }}</strong>
-                <a class="btn btn-small" href="{% url 'memberapp:card_renew_confirm' member.card_token offer.package.public_id %}">{% translate "Choose" %}</a>
+                <a class="p-btn" href="{% url 'memberapp:card_renew_confirm' member.card_token offer.package.public_id %}">{% translate "Choose" %}</a>
               </div>
             </li>
           {% endfor %}
@@ -46,5 +45,4 @@
 
       <p><a href="{% url 'memberapp:card' member.card_token %}">{% translate "Back to your card" %}</a></p>
     </div>
-  </main>
 {% endblock %}

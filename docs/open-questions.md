@@ -26,3 +26,12 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     from a link. Whether they ever get a username or email is undecided.
 11. **A "forgot password" that sends an email or SMS.** Needs real sending,
     which does not exist yet. Until then every reset goes through a person.
+12. **Values for the members' app.** Starting values are 1 visit a week for a
+    streak, no streak reward, invite discount 10%. Each gym changes them; what
+    to recommend to gyms is for the co-founders and gym owners to decide.
+13. **Reward after a reversed payment.** Today the invite reward stays. Take it
+    back, or not?
+14. **Members changing their own profile picture.** Today only staff take the
+    photo. Allow members to upload one, with the data-protection questions that
+    brings?
+

@@ -1,0 +1,16 @@
+{% load i18n %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>{% translate "Check-in card" %} · {{ branch.name }}</title>
+<style>
+  body { font-family: system-ui, sans-serif; text-align: center; margin: 0; padding: 40px; color: #111; }
+  h1 { font-size: 2.4rem; margin: 0 0 6px; } p { font-size: 1.3rem; color: #444; }
+  .qr svg { width: 420px; height: 420px; } .small { font-size: 1rem; color: #777; }
+  @media print { .noprint { display: none; } }
+</style></head>
+<body>
+  <p class="noprint small"><a href="{% url 'memberapp:settings' %}">{% translate "Back" %}</a> · <a href="#" onclick="window.print();return false">{% translate "Print" %}</a></p>
+  <h1>{{ request.gym.name }}</h1><p>{{ branch.name }}</p>
+  <div class="qr">{{ qr|safe }}</div>
+  <h1>{% translate "Scan to check in" %}</h1>
+  <p>{% translate "Open your member app, tap Check in, and point your camera here." %}</p>
+  <p class="small">{% translate "Or scan with your phone's camera app." %}</p>
+</body></html>

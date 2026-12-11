@@ -1,7 +1,7 @@
 {% load i18n icons money phones %}
-<div class="stack">
+<div class="stack" id="live-state" data-problems="{{ problems|length }}">
   <div class="kpis">
-    <div class="card stat"><span class="stat-label">{% translate "In today" %}</span><span class="stat-value">{{ counts.total }}</span><span class="stat-foot">{% blocktranslate with n=counts.tablet %}{{ n }} scanned themselves at the tablet{% endblocktranslate %}</span></div>
+    <div class="card stat"><span class="stat-label">{% translate "In today" %}</span><span class="stat-value">{{ counts.total }}</span><span class="stat-foot">{% blocktranslate with n=counts.tablet %}{{ n }} checked in by themselves{% endblocktranslate %}</span></div>
     <div class="card stat {% if problems %}stat-warn{% endif %}"><span class="stat-label">{% translate "Need you now" %}</span><span class="stat-value">{{ problems|length }}</span><span class="stat-foot">{% if problems %}{% translate "See below" %}{% else %}{% translate "Everyone else went straight in" %}{% endif %}</span></div>
     {% if shift %}
       <a class="card stat card-link" href="{% url 'frontdesk:my_shift' %}"><span class="stat-label">{% translate "My shift · cash to hand over" %}</span><span class="stat-value"><span class="cur">RWF</span>{{ shift.cash_rwf|thousands }}</span><span class="stat-foot">{% blocktranslate with t=shift.started_at|time:"H:i" n=shift.payments %}{{ n }} payments since {{ t }}{% endblocktranslate %}</span></a>
@@ -9,9 +9,9 @@
   </div>
 
   <div class="stack">
-      {% if problems or signups or massage_requests %}
+      {% if problems or signups or massage_requests or member_requests.messages or member_requests.payments or member_requests.phones %}
         <section class="card card-attention stack">
-          <div class="card-head"><div><h2>{% translate "Needs you" %}</h2><p class="sub">{% translate "People waiting to pay, and anything the tablet could not let through." %}</p></div></div>
+          <div class="card-head"><div><h2>{% translate "Needs you" %}</h2><p class="sub">{% translate "People waiting to pay, and anyone turned away at the door." %}</p></div></div>
           {% for s in signups %}
             <div class="problem">
               <span class="avatar">{{ s.full_name|initials }}</span>
@@ -43,13 +43,46 @@
               </div>
             </div>
           {% endfor %}
+          {% for m in member_requests.payments %}
+            <div class="problem">
+              <span class="avatar">{{ m.member.full_name|initials }}</span>
+              <div class="grow"><div class="row"><span class="strong">{{ m.member.full_name }}</span><span class="badge badge-warn">{% translate "Says they paid" %}</span></div>
+                <div class="small muted">{{ m.amount_rwf|rwf }} · {% if m.method == "mtn" %}MTN MoMo{% else %}Airtel Money{% endif %} · {{ m.created_at|time:"H:i" }}</div></div>
+              <div class="row">
+                <a class="btn btn-small btn-primary" href="{% url 'billing:member_account' m.member.public_id %}">{% translate "Open account" %}</a>
+                <form method="post" action="{% url 'memberapp:request_done' 'payment' m.public_id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-small">{% icon "check" 16 %}{% translate "Done" %}</button></form>
+              </div>
+            </div>
+          {% endfor %}
+          {% for m in member_requests.phones %}
+            <div class="problem">
+              <span class="avatar">{{ m.member.full_name|initials }}</span>
+              <div class="grow"><div class="row"><span class="strong">{{ m.member.full_name }}</span><span class="badge badge-warn">{% translate "New phone number" %}</span></div>
+                <div class="small muted">{% blocktranslate with new=m.new_phone|phone old=m.member.person.phone|phone %}Asked to change {{ old }} to {{ new }}. Check it is really them.{% endblocktranslate %}</div></div>
+              <div class="row">
+                <form method="post" action="{% url 'memberapp:request_done' 'phone' m.public_id %}" class="inline-form">{% csrf_token %}<input type="hidden" name="answer" value="accept"><button type="submit" class="btn btn-small btn-primary">{% translate "Change it" %}</button></form>
+                <form method="post" action="{% url 'memberapp:request_done' 'phone' m.public_id %}" class="inline-form">{% csrf_token %}<input type="hidden" name="answer" value="refuse"><button type="submit" class="btn btn-small">{% translate "Not them" %}</button></form>
+              </div>
+            </div>
+          {% endfor %}
+          {% for m in member_requests.messages %}
+            <div class="problem">
+              <span class="avatar">{{ m.member.full_name|initials }}</span>
+              <div class="grow"><div class="row"><span class="strong">{{ m.member.full_name }}</span><span class="badge badge-warn">{{ m.get_kind_display }}</span></div>
+                <div class="small">{{ m.text }}</div><div class="small muted">{{ m.member.person.phone|phone }} · {{ m.created_at|time:"H:i" }}</div></div>
+              <div class="row">
+                <a class="btn btn-small btn-primary" href="https://wa.me/{{ m.member.person.phone|cut:'+' }}" target="_blank" rel="noopener">WhatsApp</a>
+                <form method="post" action="{% url 'memberapp:request_done' 'message' m.public_id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-small">{% icon "check" 16 %}{% translate "Answered" %}</button></form>
+              </div>
+            </div>
+          {% endfor %}
           {% for p in problems %}
             <div class="problem">
               <span class="avatar">{% if p.member %}{{ p.member.full_name|initials }}{% elif p.employee %}{{ p.employee.full_name|initials }}{% else %}?{% endif %}</span>
               <div class="grow">
                 <div class="row"><span class="strong">{% if p.member %}{{ p.member.full_name }}{% elif p.employee %}{{ p.employee.full_name }} · {{ p.employee.company.name }}{% else %}{% translate "Card not recognised" %}{% endif %}</span>
                   <span class="badge {% if p.kind == 'unknown' or p.kind == 'pin_locked' %}badge-warn{% else %}badge-danger{% endif %}">{{ p.get_kind_display }}</span></div>
-                <div class="small muted">{% blocktranslate with t=p.created_at|time:"H:i" %}At the tablet, {{ t }}{% endblocktranslate %}{% if p.detail %} · {{ p.detail }}{% endif %}</div>
+                <div class="small muted">{% blocktranslate with t=p.created_at|time:"H:i" %}At the door, {{ t }}{% endblocktranslate %}{% if p.detail %} · {{ p.detail }}{% endif %}</div>
               </div>
               <div class="row">
                 {% if p.member and role_is_front_desk %}<a class="btn btn-small btn-primary" href="{% url 'billing:sell' p.member.public_id %}">{% translate "Renew" %}</a>{% endif %}
@@ -90,7 +123,7 @@
         {% if arrivals %}
           <ul class="feed">
             {% for a in arrivals %}
-              <li><span class="time">{{ a.at|time:"H:i" }}</span><span class="tick">{% icon "check" 14 %}</span><div class="grow"><span class="strong">{{ a.name }}</span> <span class="small muted">· {{ a.detail }}</span>{% if a.visit_id and role_is_front_desk %} <a class="small strong" href="{% url 'corporate:visit_change' a.visit_id %}">{% translate "Change" %}</a>{% endif %}</div><span class="tag">{{ a.via }}</span></li>
+              <li><span class="time">{{ a.at|time:"H:i" }}</span>{% if a.photo %}<img src="{% url 'frontdesk:member_photo' a.member_id %}" alt="" width="36" height="36" style="border-radius:50%;object-fit:cover">{% else %}<span class="tick">{% icon "check" 14 %}</span>{% endif %}<div class="grow"><span class="strong">{{ a.name }}</span> <span class="small muted">· {{ a.detail }}</span>{% if a.visit_id and role_is_front_desk %} <a class="small strong" href="{% url 'corporate:visit_change' a.visit_id %}">{% translate "Change" %}</a>{% endif %}</div><span class="tag">{{ a.via }}</span></li>
             {% endfor %}
           </ul>
         {% else %}

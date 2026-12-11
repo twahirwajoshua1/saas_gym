@@ -12,6 +12,7 @@
       <a class="btn" href="{% url 'members:package_list' %}">{% translate "Go to Packages" %}</a>
     </div>
   {% else %}
+    {% if reward %}<p class="notice notice-info">{% blocktranslate with n=member.full_name p=reward.percent %}{{ n }} has earned {{ p }}% off one month. It is taken off automatically if you sell a monthly or longer membership.{% endblocktranslate %}</p>{% endif %}
     <div class="card">
       <form method="post" class="form" novalidate>
         {% csrf_token %}

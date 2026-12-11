@@ -32,8 +32,16 @@ from apps.billing.models import (
 from apps.core import messaging
 from apps.gyms.models import Gym, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, OWNER_ONLY, require_role
+from apps.members import portal as member_portal
 from apps.members import services as member_services
-from apps.members.models import Member, Membership, Package, Service, Ticketbook
+from apps.members.models import (
+    DurationUnit,
+    Member,
+    Membership,
+    Package,
+    Service,
+    Ticketbook,
+)
 from apps.members.services import InvalidDetails
 from apps.modules import services as module_services
 from apps.modules.catalog import PAYMENTS_FINANCE
@@ -231,7 +239,54 @@ def _create_payment(
         target=saved,
         details={"invoice": invoice.display_number, "amount_rwf": amount, "method": saved.method},
     )
+    _earn_invite_reward_if_a_full_month_is_paid(invoice)
     return saved
+
+
+def _months_of(membership) -> int:
+    """How many whole months a membership covers (0 if it is not counted in months)."""
+    if membership.duration_unit == DurationUnit.MONTH:
+        return membership.duration_count
+    if membership.duration_unit == DurationUnit.YEAR:
+        return membership.duration_count * 12
+    return 0
+
+
+def _reward_on_sale(member: Member, membership):
+    """The reward this sale will use, and what it takes off. (None, 0) when there is none."""
+    months = _months_of(membership)
+    reward = member_portal.best_unused_reward(member) if months else None
+    discount = member_portal.discount_for(reward, price_rwf=membership.price_rwf, months=months)
+    if discount <= 0:
+        return None, 0
+    return reward, discount
+
+
+def _spend_reward(*, by, reward, invoice, discount: int) -> None:
+    reward.used_on = timezone.localdate()
+    reward.used_invoice_id = invoice.pk
+    reward.discount_rwf = discount
+    reward.save(update_fields=["used_on", "used_invoice_id", "discount_rwf"])
+    audit.record(
+        action="reward.used",
+        summary=(
+            f"{reward.get_kind_display()}: {reward.percent}% off one month "
+            f"(RWF {discount:,}) used by {invoice.member.full_name} on {invoice.display_number}"
+        ),
+        gym=by.gym,
+        actor=by.person,
+        target=reward,
+    )
+
+
+def _earn_invite_reward_if_a_full_month_is_paid(invoice: Invoice) -> None:
+    """A friend paid in full for a month or more: the member who invited them earns the reward."""
+    if outstanding_on(invoice) > 0:
+        return
+    for line in invoice.lines.select_related("membership"):
+        if line.membership_id and _months_of(line.membership) >= 1:
+            member_portal.earn_invite_reward(invited=invoice.member)
+            return
 
 
 @transaction.atomic
@@ -268,11 +323,13 @@ def sell_membership(
     membership = member_services.create_membership(
         by=by, member=member, package=package, start_date=start_date
     )
+    reward, discount = _reward_on_sale(member, membership)
+    charged = membership.price_rwf - discount
     invoice = Invoice.objects.create(
         gym=by.gym,
         number=_lock_and_next_number(by.gym, "invoice"),
         member=member,
-        total_rwf=membership.price_rwf,
+        total_rwf=charged,
         idempotency_key=idempotency_key,
         created_by=by.person,
     )
@@ -282,10 +339,13 @@ def sell_membership(
         description=(
             f"{membership.package_name}, {membership.start_date:%d %b %Y} "
             f"to {membership.end_date:%d %b %Y}"
+            + (f" ({reward.percent}% reward, RWF {discount:,} off)" if reward else "")
         ),
-        amount_rwf=membership.price_rwf,
+        amount_rwf=charged,
         membership=membership,
     )
+    if reward is not None:
+        _spend_reward(by=by, reward=reward, invoice=invoice, discount=discount)
     LedgerEntry.objects.create(
         gym=by.gym,
         member=member,

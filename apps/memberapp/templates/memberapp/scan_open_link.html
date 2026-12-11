@@ -1,0 +1,8 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n %}
+{% block content %}
+  <div class="p-card center">
+    <h1>{% translate "Open your member link first" %}</h1>
+    <p class="muted">{% translate "This phone does not know who you are yet. Open the link your gym sent you once, then scan the gym's code again." %}</p>
+  </div>
+{% endblock %}

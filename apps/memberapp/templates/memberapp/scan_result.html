@@ -1,0 +1,40 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n %}
+{% block head %}{{ block.super }}<style>
+  .ok-ring { width: 150px; height: 150px; border-radius: 50%; margin: 6px auto; display: flex; align-items: center; justify-content: center; border: 8px solid hsl({{ hue|default:0 }}, 55%, 62%); }
+  .ok-ring svg { width: 70px; height: 70px; stroke: hsl({{ hue|default:0 }}, 55%, 72%); fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .clock { font-size: 2.2rem; font-variant-numeric: tabular-nums; font-weight: 600; }
+</style>{% endblock %}
+{% block content %}
+  {% if visit %}
+    <div class="p-card center">
+      {% if photo %}<img class="p-photo" style="margin:auto;width:96px;height:96px" src="{% url 'memberapp:photo' token %}" alt="">{% endif %}
+      <div class="ok-ring"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h1>{% if is_new %}{% translate "Welcome" %}{% else %}{% translate "Already checked in" %}{% endif %}, {{ member.full_name.split.0 }}</h1>
+      <p class="muted">{{ visit.checked_in_on|date:"l j F Y" }} · {{ visit.branch.name }}</p>
+      <p class="clock" id="clock">{{ visit.checked_in_at|time:"H:i:s" }}</p>
+      <a class="p-btn" href="{% url 'memberapp:card' token %}">{% translate "Back to my card" %}</a>
+    </div>
+    <script>
+      var c = document.getElementById("clock");
+      function tick() { var d = new Date(); c.textContent = d.toLocaleTimeString("en-GB"); }
+      tick(); setInterval(tick, 1000);
+    </script>
+  {% else %}
+    <div class="p-card center">
+      <h1>{% translate "We could not check you in" %}</h1>
+      <p>
+        {% if problem == "code" %}{% translate "That code is old or not this gym's. Scan the code on the wall or at the door again." %}
+        {% elif problem == "far" %}{% translate "You do not seem to be at the gym. If you are, please check in at reception." %}
+        {% elif problem == "location" %}{% translate "We need to see that you are at the gym. Allow location for this page and scan again." %}
+        {% elif problem == "off" %}{% translate "This gym checks members in at reception." %}
+        {% elif why == "frozen" %}{% translate "Your membership is frozen. Please see reception." %}
+        {% elif why == "expired" %}{% translate "Your membership has ended. Please see reception to renew." %}
+        {% elif why == "not_started" %}{% translate "Your membership has not started yet. Please see reception." %}
+        {% else %}{% translate "You have no membership yet. Please see reception." %}{% endif %}
+      </p>
+      <p class="muted small">{% translate "The desk can see this and will help you." %}</p>
+      <a class="p-btn" href="{% url 'memberapp:card' token %}">{% translate "Back to my card" %}</a>
+    </div>
+  {% endif %}
+{% endblock %}
