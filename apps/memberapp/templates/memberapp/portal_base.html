@@ -2,7 +2,7 @@
 {% load static i18n %}
 {% comment %}
 The member's web app. Every member page extends this: dark theme, five tabs.
-`tab` is one of membership, progress, invite, journey, profile.
+`tab` is one of membership (Home), book, train, progress, offers.
 {% endcomment %}
 {% block title %}{% block page_title %}{{ card.gym_name }}{% endblock %}{% endblock %}
 {% block head %}
@@ -18,20 +18,25 @@ The member's web app. Every member page extends this: dark theme, five tabs.
 {% block body %}
   <main class="p-wrap">
     <div class="p-top"><span class="p-gym">{{ card.gym_name }}</span>
-      </div>
+      <span class="p-top-r">
+        <a class="p-icon" href="{% url 'memberapp:notices' token %}" aria-label="{% translate 'Notices' %}">
+          <svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4zM10 20a2 2 0 0 0 4 0"/></svg>{% if unseen %}<b>{{ unseen }}</b>{% endif %}</a>
+        <a class="p-icon" href="{% url 'memberapp:profile' token %}" aria-label="{% translate 'Your profile' %}">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></a>
+      </span></div>
     {% include "components/messages.html" %}
     {% block content %}{% endblock %}
   </main>
   <nav class="p-nav" aria-label="{% translate 'Main' %}"><div class="p-nav-in">
     <a href="{% url 'memberapp:card' token %}" {% if tab == "membership" %}aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.6-1.6 4.4-1.6 5 0M14 10h4M14 13h3"/></svg>{% translate "Membership" %}</a>
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>{% translate "Home" %}</a>
+    <a href="{% url 'memberapp:book' token %}" {% if tab == "book" %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M12 13v5M9.5 15.5h5"/></svg>{% translate "Book" %}</a>
+    <a href="{% url 'memberapp:train' token %}" {% if tab == "train" %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12"/></svg>{% translate "Train" %}</a>
     <a href="{% url 'memberapp:progress' token %}" {% if tab == "progress" %}aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M8.5 15l2.2 2.2L15.5 13"/></svg>{% translate "Progress" %}</a>
-    <a href="{% url 'memberapp:invite' token %}" {% if tab == "invite" %}aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3.2 3-5 5.5-5s5 1.8 5.5 5M17 8v6M14 11h6"/></svg>{% translate "Invite" %}</a>
-    <a href="{% url 'memberapp:journey' token %}" {% if tab == "journey" %}aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24"><path d="M5 21V4M5 5h11l-2 3.5 2 3.5H5"/></svg>{% translate "Journey" %}</a>
-    <a href="{% url 'memberapp:profile' token %}" {% if tab == "profile" %}aria-current="page"{% endif %}>
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>{% translate "Profile" %}</a>
+      <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>{% translate "Progress" %}</a>
+    <a href="{% url 'memberapp:offers' token %}" {% if tab == "offers" %}aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18v-3H3zM12 6v14M12 6c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.500-2-5 1z"/></svg>{% translate "Offers" %}</a>
   </div></nav>
 {% endblock %}

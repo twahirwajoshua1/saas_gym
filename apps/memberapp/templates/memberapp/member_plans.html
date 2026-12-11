@@ -1,0 +1,23 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons %}
+{% block title %}{% translate "Training plans" %} · {{ member.full_name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'members:member_detail' member.public_id %}">{% icon "back" 16 %}{{ member.full_name }}</a>
+  <div class="page-head"><div><h1>{% translate "Training plans" %}</h1><p class="sub">{% blocktranslate with n=member.full_name %}For {{ n }}. They see these under Train in their app, and can also write their own.{% endblocktranslate %}</p></div></div>
+  {% include "components/messages.html" %}
+  <section class="card">
+    <h2>{% translate "Their plans" %}</h2>
+    {% if plans %}<ul class="list">{% for p in plans %}<li><span>{{ p.name }} <span class="small muted">{% blocktranslate count n=p.exercises.all|length %}{{ n }} exercise{% plural %}{{ n }} exercises{% endblocktranslate %}</span></span><a class="btn btn-small" href="?plan={{ p.public_id }}">{% translate "Change" %}</a></li>{% endfor %}</ul>
+    {% else %}<p class="muted">{% translate "No plans yet." %}</p>{% endif %}
+  </section>
+  <section class="card stack">
+    <h2>{% if plan %}{% translate "Change plan" %}{% else %}{% translate "New plan" %}{% endif %}</h2>
+    <form method="post" class="stack">{% csrf_token %}
+      <div class="field"><label for="pn">{% translate "Name" %}</label><input id="pn" name="name" value="{{ plan.name }}" required placeholder="{% translate 'Push day' %}"></div>
+      <table class="table"><thead><tr><th>{% translate "Exercise" %}</th><th>{% translate "Sets" %}</th><th>{% translate "Reps" %}</th><th>kg</th></tr></thead><tbody>
+        {% for r in rows %}<tr><td><input name="name_row" value="{{ r.name }}"></td><td><input name="sets" value="{{ r.sets }}" size="3"></td><td><input name="reps" value="{{ r.reps }}" size="3"></td><td><input name="kg" value="{{ r.kg }}" size="4"></td></tr>{% endfor %}
+      </tbody></table>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% translate "Save plan" %}</button></div>
+    </form>
+  </section>
+{% endblock %}

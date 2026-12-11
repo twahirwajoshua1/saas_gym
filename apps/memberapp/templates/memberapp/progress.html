@@ -1,49 +1,98 @@
 {% extends "memberapp/portal_base.html" %}
 {% load i18n %}
-{% block page_title %}{% translate "My progress" %}{% endblock %}
+{% block page_title %}{% translate "Progress" %}{% endblock %}
 {% block content %}
-  <h1>{% translate "My progress" %}</h1>
+  <h1>{% translate "Your progress" %}</h1>
 
   <section class="p-card">
-    <div class="p-label">{% translate "My streak" %}</div>
-    <div style="display:flex;gap:12px;align-items:center">
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#c9ced6" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M8.5 15l2.2 2.2L15.5 13"/></svg>
-      <p>{% if streak.weeks %}{% blocktranslate count n=streak.weeks %}{{ n }} week in a row{% plural %}{{ n }} weeks in a row{% endblocktranslate %}
-         {% else %}{% translate "Come this week to start your streak." %}{% endif %}</p>
-    </div>
-    <div class="streak-weeks" aria-hidden="true">{% for w in streak.recent %}<span class="{{ w }}">{% if w == "now" %}{{ streak.this_week }}/{{ streak.goal }}{% elif w == "done" %}✓{% elif w == "rest" %}·{% endif %}</span>{% endfor %}</div>
-    <p class="p-note">{{ message }}</p>
-    {% if reward_goal.0 %}<p class="small muted">{% blocktranslate with p=reward_goal.0 w=reward_goal.1 %}Keep it up for {{ w }} weeks in a row and earn {{ p }}% off a month.{% endblocktranslate %}</p>{% endif %}
-
-    {% if today_visit %}
-      <p class="p-note">{% blocktranslate with t=today_visit.checked_in_at|time:"H:i" %}Checked in today at {{ t }}. Well done.{% endblocktranslate %}</p>
-    {% elif self_scan %}
-      <a class="p-btn p-btn-main" href="{% url 'memberapp:check_in' token %}">{% translate "Check in today" %}</a>
-    {% else %}
-      <p class="small muted">{% translate "Show your QR code at reception to check in." %}</p>
+    <div class="p-label">{% translate "Weight" %}</div>
+    {% if weight.latest %}
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="p-big">{{ weight.latest.kg }} kg</span>
+        {% if weight.change %}<span class="{% if weight.change < 0 %}p-good{% else %}p-gold{% endif %} small">{% if weight.change > 0 %}+{% endif %}{{ weight.change }} kg {% blocktranslate with d=weight.first.measured_on|date:"j M" %}since {{ d }}{% endblocktranslate %}</span>{% endif %}</div>
+    {% else %}<p class="muted">{% translate "Write your weight to start your line. Do it at the same time each day, for example in the morning." %}</p>{% endif %}
+    {% if chart %}
+      <svg class="p-chart" viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="{% translate 'Your weight over time' %}">
+        {% if chart.goal_y %}<line x1="0" x2="{{ chart.w }}" y1="{{ chart.goal_y }}" y2="{{ chart.goal_y }}" stroke="#4f9d77" stroke-dasharray="4 4"/>{% endif %}
+        <polyline points="{{ chart.raw }}" fill="none" stroke="#5f6772" stroke-width="1.5"/>
+        <polyline points="{{ chart.smooth }}" fill="none" stroke="#e5e8ec" stroke-width="2.5" stroke-linejoin="round"/>
+      </svg>
+      <p class="small muted">{% translate "The bright line smooths out one heavy morning, so you see the real direction." %}</p>
     {% endif %}
+    {% if weight.goal %}<p class="small">{% blocktranslate with g=weight.goal tg=weight.to_go %}Goal {{ g }} kg{% endblocktranslate %}{% if weight.to_go %} · {% blocktranslate with tg=weight.to_go %}{{ tg }} kg to go{% endblocktranslate %}{% endif %}</p>{% endif %}
+    <form method="post" class="stack" id="weigh">{% csrf_token %}
+      <input type="hidden" name="action" value="weight"><input type="hidden" name="from_photo" id="from-photo" value="0">
+      <div class="p-field"><label for="kg">{% translate "Today's weight (kg)" %}</label>
+        <input class="p-input" id="kg" name="kg" inputmode="decimal" value="{{ last_weight_text }}" placeholder="72.4" required></div>
+      <button class="p-btn p-btn-main">{% translate "Save weight" %}</button>
+    </form>
+    <label class="p-btn" style="cursor:pointer">{% translate "Read it from a photo of the scale" %}
+      <input type="file" accept="image/*" capture="environment" id="scale-photo" style="display:none"></label>
+    <p class="small muted" id="scale-note"></p>
   </section>
 
   <section class="p-card">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <a href="?month={{ before }}" aria-label="{% translate 'Earlier month' %}">‹</a>
-      <h2>{{ month_label|date:"F Y" }}</h2>
-      {% if after %}<a href="?month={{ after }}" aria-label="{% translate 'Later month' %}">›</a>{% else %}<span class="muted">›</span>{% endif %}
-    </div>
-    <table class="p-cal" role="grid" aria-label="{% translate 'Visits this month' %}">
-      <thead><tr>{% for d in "MTWTFSS" %}<th scope="col">{{ d }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for week in grid %}<tr>{% for c in week %}<td class="{% if not c.in_month %}off{% endif %}{% if c.visited %} on{% endif %}{% if c.today %} today{% endif %}">{% if c.in_month %}{{ c.day }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
-    </table>
-    <div class="p-sum">
-      <div><strong>{{ visits_in_month }}</strong><span>{% translate "this month" %}</span></div>
-      <div><strong>{{ visits_30 }}</strong><span>{% translate "last 30 days" %}</span></div>
-      <div><strong>{{ visits_total }}</strong><span>{% translate "all visits" %}</span></div>
-    </div>
+    <div class="p-label">{% translate "Goal weight" %}</div>
+    <form method="post" class="p-row">{% csrf_token %}<input type="hidden" name="action" value="goal">
+      <input class="p-input" name="target_kg" inputmode="decimal" value="{{ weight.goal|default:'' }}" placeholder="68" aria-label="{% translate 'Goal weight in kg' %}">
+      <button class="p-btn" style="width:auto">{% translate "Save" %}</button></form>
   </section>
 
-  {% if recent %}
-    <section class="p-card"><h2>{% translate "Recent visits" %}</h2>
-      <ul class="p-list">{% for v in recent %}<li><span>{{ v.checked_in_on|date:"l j M" }}</span><span class="muted">{{ v.checked_in_at|time:"H:i" }} · {{ v.branch.name }}</span></li>{% endfor %}</ul>
-    </section>
+  <section class="p-card">
+    <div class="p-row"><strong>{% translate "Streak" %}</strong><span class="muted small">{{ streak.level|default:"" }}</span></div>
+    <div class="streak-weeks">{% for w in streak.recent %}<span class="{{ w }}">{{ forloop.counter }}</span>{% endfor %}</div>
+    <p class="small">{% blocktranslate count n=streak.weeks %}{{ n }} week in a row{% plural %}{{ n }} weeks in a row{% endblocktranslate %}.
+      {% if streak.visits_needed_this_week %}{% blocktranslate with n=streak.visits_needed_this_week %}{{ n }} more visit this week keeps it going.{% endblocktranslate %}{% else %}{% translate "This week counts." %}{% endif %}</p>
+    <p class="small muted">{% if streak.rest_left_this_month %}{% translate "One missed week a month is forgiven. This month's is still free." %}{% else %}{% translate "This month's missed week was used." %}{% endif %}</p>
+    {% if reward_goal.0 %}<p class="small p-gold">{% blocktranslate with p=reward_goal.0 w=reward_goal.1 %}{{ p }}% off a month after {{ w }} weeks in a row.{% endblocktranslate %}</p>{% endif %}
+  </section>
+
+  <div class="p-split">
+    <div><strong>{{ visits_month }}</strong><span class="small muted">{% translate "visits this month" %}</span></div>
+    <div><strong>{{ visits_total }}</strong><span class="small muted">{% translate "visits in all" %}</span></div>
+  </div>
+
+  {% if together %}
+    <section class="p-card"><h2>{% translate "Trained together" %}</h2>
+      <ul class="p-list">{% for t in together %}<li><span>{{ t.friend.full_name }}</span><span class="muted">{% blocktranslate count n=t.days %}{{ n }} day together{% plural %}{{ n }} days together{% endblocktranslate %}</span></li>{% endfor %}</ul>
+      <p class="small muted">{% translate "Days in the last 60 days when you both came." %}</p></section>
   {% endif %}
+
+  {% if lifts %}
+    <section class="p-card"><h2>{% translate "Lifts" %}</h2>
+      <ul class="p-list">{% for l in lifts %}<li><a class="item-main" style="color:inherit;text-decoration:none;flex:1" href="{% url 'memberapp:lift' token l.name|urlencode:'' %}"><strong>{{ l.name }}</strong><span class="small muted">{{ l.first|floatformat:"-1" }} → {{ l.last|floatformat:"-1" }} kg · {% translate "best" %} {{ l.best|floatformat:"-1" }}</span></a></li>{% endfor %}</ul></section>
+  {% endif %}
+  {% if totals.count %}
+    <section class="p-card"><h2>{% translate "Last 30 days" %}</h2>
+      <div class="p-split"><div><strong>{{ totals.count }}</strong><span class="small muted">{% translate "activities" %}</span></div><div><strong>{{ totals.minutes }}</strong><span class="small muted">{% translate "minutes" %}</span></div>
+      {% if totals.swim_m %}<div><strong>{{ totals.swim_m }} m</strong><span class="small muted">{% translate "swum" %}</span></div>{% endif %}
+      {% if totals.run_m %}<div><strong>{{ totals.run_m }} m</strong><span class="small muted">{% translate "run" %}</span></div>{% endif %}</div></section>
+  {% endif %}
+
+  <a class="p-btn" href="{% url 'memberapp:journey' token %}">{% translate "Goals, history and achievements" %}</a>
+
+  <script>
+    (function () {
+      var input = document.getElementById("scale-photo"); if (!input) return;
+      var note = document.getElementById("scale-note");
+      input.addEventListener("change", function () {
+        var file = input.files && input.files[0]; if (!file) return;
+        note.textContent = "{% translate 'Reading the photo on your phone…' %}";
+        var s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        s.onload = function () {
+          Tesseract.recognize(file, "eng").then(function (r) {
+            var m = (r.data.text || "").replace(/,/g, ".").match(/\d{2,3}(?:\.\d)?/g) || [];
+            var pick = m.map(parseFloat).filter(function (n) { return n >= 20 && n <= 400; })[0];
+            if (pick) {
+              document.getElementById("kg").value = pick;
+              document.getElementById("from-photo").value = "1";
+              note.textContent = "{% translate 'We read this number. Check it is right, then save.' %}";
+            } else { note.textContent = "{% translate 'We could not read the number. Please type it.' %}"; }
+          }).catch(function () { note.textContent = "{% translate 'We could not read the photo. Please type the number.' %}"; });
+        };
+        s.onerror = function () { note.textContent = "{% translate 'Reading photos needs internet. Please type the number.' %}"; };
+        document.head.appendChild(s);
+      });
+    })();
+  </script>
 {% endblock %}

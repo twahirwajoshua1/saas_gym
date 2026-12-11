@@ -1,0 +1,12 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{{ name }}{% endblock %}
+{% block content %}
+  <p><a class="p-link small" href="{% url 'memberapp:progress' token %}">‹ {% translate "Progress" %}</a></p>
+  <h1>{{ name }}</h1>
+  <section class="p-card">
+    <div class="p-label">{% translate "Best" %}</div><span class="p-big">{{ best|floatformat:"-1" }} kg</span>
+    <svg class="p-chart" viewBox="0 0 300 90" role="img" aria-label="{% translate 'Heaviest set on each day' %}"><polyline points="{{ points }}" fill="none" stroke="#e5e8ec" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    <ul class="p-list">{% for day, kg in history reversed %}<li><span>{{ day|date:"D j M Y" }}</span><span>{{ kg|floatformat:"-1" }} kg</span></li>{% endfor %}</ul>
+  </section>
+{% endblock %}

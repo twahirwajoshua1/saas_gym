@@ -6,6 +6,16 @@
   <div class="page-head"><div><h1>{% translate "Members' app" %}</h1>
     <p class="sub">{% translate "How members check in, and the numbers behind streaks and invites. The starting values are only starting values: change them to what your gym wants to give." %}</p></div></div>
   {% include "components/messages.html" %}
+  <section class="card stack">
+    <h2>{% translate "Places and the invite picture" %}</h2>
+    <p class="small muted">{% translate "Write down your pool, sauna, courts and the rest, and which packages let members use them." %}</p>
+    <div class="form-actions"><a class="btn" href="{% url 'memberapp:places_admin' %}">{% translate "Your places" %}</a></div>
+    <form method="post" action="{% url 'memberapp:invite_photo_upload' %}" enctype="multipart/form-data" class="stack">
+      {% csrf_token %}
+      <div class="field"><label for="ip">{% translate "A photo for the members' Invite page (your own members or your gym)" %}</label><input id="ip" type="file" name="photo" accept="image/*"></div>
+      <div class="form-actions"><button class="btn" type="submit">{% translate "Save picture" %}</button></div>
+    </form>
+  </section>
   <form method="post" class="stack-lg">
     {% csrf_token %}
     <section class="card stack">
@@ -42,7 +52,9 @@
     <section class="card stack">
       <h2>{% translate "Invite a friend" %}</h2>
       <div class="field"><label for="rp">{% translate "Discount for the member who invites (% off one month)" %}</label><input id="rp" name="referral_percent" value="{{ rules.referral_percent }}" inputmode="numeric"></div>
-      <p class="small muted">{% translate "Given after the friend joins and pays for a full month. The friend pays the full price. 0% turns the offer off." %}</p>
+      <p class="small muted">{% translate "Given after the friend joins and pays for a full month. 0% turns the offer off." %}</p>
+      <div class="field"><label for="fp">{% translate "Discount for the friend who was invited (% off their first month)" %}</label><input id="fp" name="friend_percent" value="{{ rules.friend_percent }}" inputmode="numeric"></div>
+      <p class="small muted">{% translate "Taken off when the friend buys their first monthly membership. 0% gives them nothing extra." %}</p>
     </section>
     <section class="card stack">
       <h2>{% translate "Contact and paying" %}</h2>

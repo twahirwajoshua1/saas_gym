@@ -7,7 +7,7 @@ card lookup (see members.services.gym_id_for_card). Only then is the database
 told which gym this request acts for, exactly as signing in does for staff.
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 from urllib.parse import quote
 
 from django.contrib import messages
@@ -46,6 +46,7 @@ from apps.members.models import (
 )
 from apps.modules import services as module_services
 from apps.modules.catalog import TRAINING_CLASSES
+from apps.training import services as training
 
 PRIVATE_HEADERS = {
     "Cache-Control": "no-store",
@@ -105,11 +106,13 @@ def _waiting_for_a_review(member):
 
 def _portal(request, template, member, tab, **extra):
     """Render one page of the member's web app, with the parts every page shares."""
+    seen = member.notices_seen_at
     context = {
         "card": services.card_summary(member),
         "member": member,
         "token": member.card_token,
         "tab": tab,
+        "unseen": sum(1 for n in services.notices_for(member) if seen is None or n["when"] > seen),
         **extra,
     }
     response = _private(render(request, template, context))
@@ -123,20 +126,32 @@ def card(request, token):
     member = _member_for_token(token)
     url = request.build_absolute_uri(reverse("memberapp:card", args=[token]))
     summary = services.card_summary(member)
+    rules = member_portal.settings_for(member.gym)
+    today = timezone.localdate()
+    hour = timezone.localtime().hour
+    weeks_in = (today - member.joined_on).days // 7 + 1
     return _portal(
         request,
         "memberapp/card.html",
         member,
         "membership",
         qr=services.qr_svg(url),
-        photo_on=member_portal.settings_for(member.gym).photos_on,
+        photo_on=rules.photos_on,
         has_photo=member_portal.photo_of(member) is not None,
-        self_scan=member_portal.settings_for(member.gym).self_check_in != SelfCheckIn.OFF,
-        today_visit=attendance.visits_for(member)
-        .filter(checked_in_on=timezone.localdate())
-        .first(),
+        self_scan=rules.self_check_in != SelfCheckIn.OFF,
+        today_visit=attendance.visits_for(member).filter(checked_in_on=today).first(),
         # No point offering a renewal at a gym that sells no memberships.
         renew_on=bool(services.renewal_choices(member)) and not summary.status.allowed,
+        greeting=_("Good morning")
+        if hour < 12
+        else _("Good afternoon")
+        if hour < 18
+        else _("Good evening"),
+        first_name=member.full_name.split()[0],
+        streak=attendance.streak_of(member, today),
+        starter_week=weeks_in if weeks_in <= 12 else None,
+        invite_on=rules.referral_percent > 0 or rules.friend_percent > 0,
+        busy_now=training.busy_now(member.gym),
     )
 
 
@@ -444,88 +459,16 @@ def card_review(request, token, public_id):
     return redirect("memberapp:card", token=token)
 
 
-MOTIVATION = [
-    "Keep going! Consistency builds results.",
-    "You are stronger than yesterday.",
-    "Every workout brings you closer to your goals.",
-    "Progress takes time. Keep showing up.",
-    "Your efforts today will become your results tomorrow.",
-]
-
-
-def _month_grid(member, year, month):
-    """The month as weeks of days, each marked if the member came that day."""
-    import calendar
-
-    visited = set(
-        attendance.visits_for(member)
-        .filter(checked_in_on__year=year, checked_in_on__month=month)
-        .values_list("checked_in_on", flat=True)
-    )
-    today = timezone.localdate()
-    weeks = []
-    for week in calendar.Calendar(firstweekday=0).monthdatescalendar(year, month):
-        weeks.append(
-            [
-                {
-                    "day": d.day,
-                    "in_month": d.month == month,
-                    "visited": d in visited,
-                    "today": d == today,
-                }
-                for d in week
-            ]
-        )
-    return weeks, len(visited)
-
-
-def _month_from(request):
-    today = timezone.localdate()
-    try:
-        year, month = (int(part) for part in request.GET.get("month", "").split("-"))
-        if not (2000 <= year <= today.year and 1 <= month <= 12) or (year, month) > (
-            today.year,
-            today.month,
-        ):
-            raise ValueError
-    except ValueError:
-        year, month = today.year, today.month
-    before = (year, month - 1) if month > 1 else (year - 1, 12)
-    after = (year, month + 1) if month < 12 else (year + 1, 1)
-    return year, month, before, None if after > (today.year, today.month) else after
-
-
 @require_GET
-def progress(request, token):
-    """Tab 2, My Progress: the streak and today's check-in in one card, and the visits."""
+def invite_photo(request, token):
+    """The picture the gym chose for its Invite page."""
     member = _member_for_token(token)
-    today = timezone.localdate()
-    streak = attendance.streak_of(member, today)
-    member_portal.earn_streak_reward(member=member, streak=streak)
-    year, month, before, after = _month_from(request)
-    grid, visits_in_month = _month_grid(member, year, month)
-    visits = attendance.visits_for(member)
-    rules = member_portal.settings_for(member.gym)
-    return _portal(
-        request,
-        "memberapp/progress.html",
-        member,
-        "progress",
-        streak=streak,
-        message=MOTIVATION[today.toordinal() % len(MOTIVATION)],
-        self_scan=rules.self_check_in != SelfCheckIn.OFF,
-        today_visit=visits.filter(checked_in_on=today).first(),
-        grid=grid,
-        month_label=date(year, month, 1),
-        before=f"{before[0]}-{before[1]:02d}",
-        after=f"{after[0]}-{after[1]:02d}" if after else None,
-        visits_in_month=visits_in_month,
-        visits_30=visits.filter(checked_in_on__gte=today - timedelta(days=30)).count(),
-        visits_total=visits.count(),
-        recent=visits.select_related("branch")[:8],
-        sessions_on=module_services.is_enabled(member.gym, TRAINING_CLASSES),
-        reward_goal=(rules.streak_reward_percent, rules.streak_reward_weeks),
-    )
+    data = member_portal.invite_photo_of(member.gym)
+    if data is None:
+        raise Http404
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
 
 
 @require_GET
@@ -533,8 +476,14 @@ def invite(request, token):
     """Tab 3, Invite a friend: a personal link, share buttons, and who joined."""
     member = _member_for_token(token)
     rules = member_portal.settings_for(member.gym)
-    context = {"percent": rules.referral_percent, "friends": [], "waiting": []}
-    if rules.referral_percent > 0:
+    context = {
+        "percent": rules.referral_percent,
+        "friend_percent": rules.friend_percent,
+        "has_photo": rules.invite_photo is not None,
+        "friends": [],
+        "waiting": [],
+    }
+    if rules.referral_percent > 0 or rules.friend_percent > 0:
         code = member_portal.referral_code_for(member)
         link = request.build_absolute_uri(
             reverse("members:join", args=[member.gym.public_id]) + f"?ref={code}"
@@ -631,7 +580,7 @@ def journey(request, token):
         request,
         "memberapp/journey.html",
         member,
-        "journey",
+        "progress",
         open_goals=[g for g in goals if g.completed_at is None],
         done_goals=[g for g in goals if g.completed_at is not None],
         history=history,
@@ -843,6 +792,13 @@ def _scan_result(request, member, **context):
         "card": services.card_summary(member),
         **context,
     }
+    if context.get("visit") is not None:
+        context |= {
+            "visit_no": attendance.visits_for(member).count(),
+            "streak": attendance.streak_of(member),
+            "friends_in": training.friends_in_today(member),
+            "busy_now": training.busy_now(member.gym),
+        }
     response = _private(render(request, "memberapp/scan_result.html", context))
     return response
 
@@ -932,6 +888,7 @@ def sessions(request, token):
 
 SETTING_ERRORS = {
     ("referral_percent", "out_of_range"): "The invite discount must be between 0 and 100.",
+    ("friend_percent", "out_of_range"): "The friend discount must be between 0 and 100.",
     ("streak_reward_percent", "out_of_range"): "The streak discount must be between 0 and 100.",
     ("streak_reward_weeks", "out_of_range"): "The streak reward needs at least 1 week.",
     ("streak_visits_per_week", "out_of_range"): "A week counts after 1 to 7 visits.",
@@ -959,6 +916,7 @@ def settings(request):
                 streak_reward_percent=data.get("streak_reward_percent", 0),
                 streak_reward_weeks=data.get("streak_reward_weeks", 4),
                 referral_percent=data.get("referral_percent", 0),
+                friend_percent=data.get("friend_percent", rules.friend_percent),
                 contact_phone=data.get("contact_phone", ""),
                 opening_hours=data.get("opening_hours", ""),
                 momo_code=data.get("momo_code", ""),
@@ -1009,6 +967,21 @@ def wall_card(request, branch_id):
 
 
 # --- Member photos, taken by staff -------------------------------------------
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def invite_photo_upload(request):
+    upload = request.FILES.get("photo")
+    try:
+        member_portal.save_invite_photo(
+            by=request.assignment, data=upload.read() if upload else b""
+        )
+    except members.InvalidDetails:
+        messages.error(request, _("That is not a usable picture. Try another."))
+    else:
+        messages.success(request, _("Picture saved."))
+    return redirect("memberapp:settings")
 
 
 @gym_required(*FRONT_DESK_ROLES)

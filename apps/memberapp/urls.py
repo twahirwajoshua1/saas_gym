@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.memberapp import views
+from apps.memberapp import views, views_train
 
 app_name = "memberapp"
 
@@ -8,8 +8,30 @@ urlpatterns = [
     path("card/<str:token>/", views.card, name="card"),
     path("api/v1/card/<str:token>/", views.card_api, name="card_api"),
     path("card/<str:token>/manifest.webmanifest", views.manifest, name="manifest"),
-    path("card/<str:token>/progress/", views.progress, name="progress"),
+    path("card/<str:token>/progress/", views_train.progress, name="progress"),
+    path("card/<str:token>/progress/lift/<str:name>/", views_train.lift_history, name="lift"),
+    path("card/<str:token>/book/", views_train.book, name="book"),
+    path("card/<str:token>/book/place/<uuid:public_id>/", views_train.place, name="place"),
+    path(
+        "card/<str:token>/book/place/<uuid:public_id>/cancel/",
+        views_train.place_cancel,
+        name="place_cancel",
+    ),
+    path(
+        "card/<str:token>/book/massage/<uuid:public_id>/",
+        views_train.massage_request,
+        name="massage_request",
+    ),
+    path("card/<str:token>/train/", views_train.train, name="train"),
+    path("card/<str:token>/train/start/", views_train.workout_start, name="workout_start"),
+    path("card/<str:token>/train/workout/<uuid:public_id>/", views_train.workout, name="workout"),
+    path("card/<str:token>/train/activity/", views_train.activity, name="activity"),
+    path("card/<str:token>/train/plan/", views_train.plan_edit, name="plan_new"),
+    path("card/<str:token>/train/plan/<uuid:public_id>/", views_train.plan_edit, name="plan_edit"),
+    path("card/<str:token>/train/reminder.ics", views_train.calendar_reminder, name="reminder"),
+    path("card/<str:token>/offers/", views_train.offers, name="offers"),
     path("card/<str:token>/invite/", views.invite, name="invite"),
+    path("card/<str:token>/invite-photo/", views.invite_photo, name="invite_photo"),
     path("card/<str:token>/journey/", views.journey, name="journey"),
     path("card/<str:token>/profile/", views.profile, name="profile"),
     path("card/<str:token>/payments/", views.payments, name="payments"),
@@ -42,7 +64,10 @@ urlpatterns = [
         views.card_cancel_trainer,
         name="card_cancel_trainer",
     ),
+    path("gym/places/", views_train.places_admin, name="places_admin"),
+    path("gym/members/<uuid:public_id>/plans/", views_train.member_plans, name="member_plans"),
     path("gym/members-app/", views.settings, name="settings"),
+    path("gym/members-app/invite-photo/", views.invite_photo_upload, name="invite_photo_upload"),
     path("gym/members-app/new-code/", views.new_print_code, name="new_print_code"),
     path("gym/members-app/wall-card/<uuid:branch_id>/", views.wall_card, name="wall_card"),
     path("gym/members/<uuid:public_id>/photo/upload/", views.photo_upload, name="photo_upload"),

@@ -1,0 +1,43 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Workout" %}{% endblock %}
+{% block content %}
+  <p><a class="p-link small" href="{% url 'memberapp:train' token %}">‹ {% translate "Train" %}</a></p>
+  <h1>{{ session.title|default:_("Workout") }}</h1>
+  {% for b in blocks %}
+    <section class="p-card">
+      <div class="p-row"><h2>{{ b.name }}</h2>{% if b.plan %}<span class="small muted">{{ b.plan.sets }} × {{ b.plan.reps }}{% if b.plan.kg %} · {{ b.plan.kg|floatformat:"-1" }} kg{% endif %}</span>{% endif %}</div>
+      {% if b.last %}<p class="small muted">{% blocktranslate with kg=b.last.kg|floatformat:"-1" reps=b.last.reps d=b.last.on|date:"j M" %}Last time ({{ d }}): {{ kg }} kg × {{ reps }}{% endblocktranslate %}</p>{% endif %}
+      {% for st in b.sets %}
+        <div class="p-set"><span class="muted small">{{ st.set_no }}</span><span class="center">{{ st.kg|floatformat:"-1" }} kg</span><span class="center">{{ st.reps }} {% translate "reps" %}</span>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="set" value="{{ st.pk }}"><button class="p-link" style="background:none;border:0;cursor:pointer" aria-label="{% translate 'Remove this set' %}">×</button></form></div>
+      {% endfor %}
+      <form method="post" class="p-set" style="grid-template-columns:1fr 1fr 90px">{% csrf_token %}
+        <input type="hidden" name="action" value="set"><input type="hidden" name="exercise" value="{{ b.name }}">
+        <input class="p-input" name="kg" inputmode="decimal" value="{{ b.kg }}" placeholder="kg" aria-label="kg">
+        <input class="p-input" name="reps" inputmode="numeric" value="{{ b.reps }}" placeholder="{% translate 'reps' %}" aria-label="{% translate 'reps' %}" required>
+        <button class="p-btn p-btn-main" style="padding:10px">{% translate "Add set" %}</button>
+      </form>
+    </section>
+  {% endfor %}
+  <section class="p-card">
+    <h2>{% translate "Another exercise" %}</h2>
+    <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="set">
+      <input class="p-input" name="exercise" list="names" placeholder="{% translate 'Bench press' %}" required>
+      <datalist id="names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+      <div class="p-split"><input class="p-input" name="kg" inputmode="decimal" placeholder="kg"><input class="p-input" name="reps" inputmode="numeric" placeholder="{% translate 'reps' %}" required></div>
+      <button class="p-btn">{% translate "Add first set" %}</button>
+    </form>
+  </section>
+  <section class="p-card"><div class="p-row"><span>{% translate "Rest" %}</span><strong id="rest" class="p-big" style="font-size:1.4rem">0:00</strong></div>
+    <div class="p-split"><button type="button" class="p-btn" id="rest-go">{% translate "Start rest" %}</button><button type="button" class="p-btn" id="rest-stop">{% translate "Reset" %}</button></div></section>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="finish"><button class="p-btn p-btn-main">{% translate "Finish session" %}</button></form>
+  <script>
+    (function () {
+      var out = document.getElementById("rest"), t = null, s = 0;
+      function show() { out.textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+      document.getElementById("rest-go").addEventListener("click", function () { if (t) clearInterval(t); s = 0; show(); t = setInterval(function () { s++; show(); }, 1000); });
+      document.getElementById("rest-stop").addEventListener("click", function () { if (t) clearInterval(t); t = null; s = 0; show(); });
+    })();
+  </script>
+{% endblock %}

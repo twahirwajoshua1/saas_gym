@@ -1609,6 +1609,10 @@ def register_from_signup(*, by: StaffAssignment, signup: SignUp) -> Member:
     signup.member = member
     signup.handled_at, signup.handled_by = timezone.now(), by.person
     signup.save(update_fields=["status", "member", "handled_at", "handled_by"])
+    # Imported here because portal.py already imports this file.
+    from apps.members import portal
+
+    portal.give_welcome_discount(member=member)
     return member
 
 

@@ -13,7 +13,11 @@
       <h1>{% if is_new %}{% translate "Welcome" %}{% else %}{% translate "Already checked in" %}{% endif %}, {{ member.full_name.split.0 }}</h1>
       <p class="muted">{{ visit.checked_in_on|date:"l j F Y" }} · {{ visit.branch.name }}</p>
       <p class="clock" id="clock">{{ visit.checked_in_at|time:"H:i:s" }}</p>
-      <a class="p-btn" href="{% url 'memberapp:card' token %}">{% translate "Back to my card" %}</a>
+      <p class="muted small">{% blocktranslate with n=visit_no %}Visit number {{ n }}{% endblocktranslate %}</p>
+      <div class="p-note">{% if streak.weeks %}{% blocktranslate with n=streak.weeks %}This week counts. Streak: {{ n }} weeks.{% endblocktranslate %}{% else %}{% translate "You are on your way. Come back this week to start a streak." %}{% endif %}</div>
+      {% for f in friends_in %}<div class="p-note">{% blocktranslate with n=f.full_name %}{{ n }} is in today.{% endblocktranslate %}</div>{% endfor %}
+      {% if busy_now %}<div class="p-note">{% blocktranslate with n=busy_now %}{{ n }} came in during the last hour and a half.{% endblocktranslate %}</div>{% endif %}
+      <a class="p-btn" href="{% url 'memberapp:card' token %}">{% translate "Done" %}</a>
     </div>
     <script>
       var c = document.getElementById("clock");

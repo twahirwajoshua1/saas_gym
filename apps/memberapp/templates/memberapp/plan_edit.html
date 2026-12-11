@@ -1,0 +1,25 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Plan" %}{% endblock %}
+{% block content %}
+  <p><a class="p-link small" href="{% url 'memberapp:train' token %}">‹ {% translate "Train" %}</a></p>
+  <h1>{% if plan %}{% translate "Change your plan" %}{% else %}{% translate "Write a plan" %}{% endif %}</h1>
+  <form method="post" class="stack">{% csrf_token %}
+    <div class="p-field"><label for="name">{% translate "Name of the plan" %}</label><input class="p-input" id="name" name="name" maxlength="60" value="{{ plan.name }}" placeholder="{% translate 'Push day' %}" required></div>
+    <section class="p-card">
+      <datalist id="names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+      <div class="p-set" style="grid-template-columns:1.6fr .7fr .7fr .8fr"><span class="small muted">{% translate "Exercise" %}</span><span class="small muted center">{% translate "Sets" %}</span><span class="small muted center">{% translate "Reps" %}</span><span class="small muted center">kg</span></div>
+      {% for r in rows %}
+        <div class="p-set" style="grid-template-columns:1.6fr .7fr .7fr .8fr">
+          <input class="p-input" style="text-align:left" name="name_row" list="names" value="{{ r.name }}" aria-label="{% translate 'Exercise' %}">
+          <input class="p-input" name="sets" inputmode="numeric" value="{{ r.sets }}" aria-label="{% translate 'Sets' %}">
+          <input class="p-input" name="reps" inputmode="numeric" value="{{ r.reps }}" aria-label="{% translate 'Reps' %}">
+          <input class="p-input" name="kg" inputmode="decimal" value="{{ r.kg }}" aria-label="kg">
+        </div>
+      {% endfor %}
+      <p class="small muted">{% translate "Leave the empty rows empty. Save, then open the plan again to add more." %}</p>
+    </section>
+    <button class="p-btn p-btn-main">{% translate "Save plan" %}</button>
+  </form>
+  {% if plan %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="p-btn">{% translate "Remove this plan" %}</button></form>{% endif %}
+{% endblock %}

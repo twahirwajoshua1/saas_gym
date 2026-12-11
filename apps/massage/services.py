@@ -1002,3 +1002,86 @@ def refuse_if_massages_booked(profile, gives_massages: bool) -> None:
     )
     if booked:
         raise InvalidDetails("gives_massages", "still_massaging")
+
+
+# --- A member asks for a massage from their own page ---------------------------
+
+
+@transaction.atomic
+def request_as_member(
+    *,
+    member: Member,
+    massage_type: MassageType,
+    masseuse: TrainerProfile,
+    branch: Branch,
+    day: date,
+    at: time,
+) -> MassageBooking:
+    """
+    A member asks for a massage. Nothing is held until the gym says yes, exactly
+    like a request taken at the desk; the time must still be free when asked.
+    """
+    for thing in (massage_type, branch, masseuse):
+        if thing.gym_id != member.gym_id:
+            raise InvalidDetails("gym", "other_gym")
+    if not massage_type.is_active:
+        raise InvalidDetails("massage_type", "not_offered")
+    if not masseuse.gives_massages:
+        raise InvalidDetails("masseuse", "does_not_give_massages")
+    today = timezone.localdate()
+    if not isinstance(day, date) or not today <= day <= today + timedelta(days=DAYS_AHEAD):
+        raise InvalidDetails("held_on", "out_of_range")
+    _check_slot(
+        member.gym, branch=branch, massage_type=massage_type, masseuse=masseuse, day=day, at=at
+    )
+    already = MassageBooking.objects.for_gym(member.gym).filter(
+        member=member,
+        held_on=day,
+        starts_at=at,
+        status__in=[BookingStatus.REQUESTED, BookingStatus.ACCEPTED],
+    )
+    if already.exists():
+        raise InvalidDetails("held_on", "already_booked")
+    price, paid_by = _price_for(member.gym, massage_type, branch, None)
+    booking = MassageBooking.objects.create(
+        gym=member.gym,
+        massage_type=massage_type,
+        type_name=massage_type.name,
+        minutes=massage_type.minutes,
+        price_rwf=price,
+        commission_rwf=massage_type.commission_rwf,
+        masseuse=masseuse,
+        branch=branch,
+        person=member.person,
+        member=member,
+        paid_by=paid_by,
+        held_on=day,
+        starts_at=at,
+        status=BookingStatus.REQUESTED,
+        asked_by=member.person,
+    )
+    audit.record(
+        action="massage.requested",
+        summary=(
+            f"{member.person.full_name} asked for {massage_type.name} with "
+            f"{masseuse.staff.person.full_name} on {day:%d %b} at {at:%H:%M}"
+        ),
+        gym=member.gym,
+        actor=member.person,
+        target=booking,
+    )
+    return booking
+
+
+def requests_of(member: Member):
+    """A member's massages that are coming up (asked for or accepted)."""
+    return (
+        MassageBooking.objects.for_gym(member.gym)
+        .filter(
+            member=member,
+            held_on__gte=timezone.localdate(),
+            status__in=[BookingStatus.REQUESTED, BookingStatus.ACCEPTED],
+        )
+        .select_related("masseuse__staff__person")
+        .order_by("held_on", "starts_at")
+    )

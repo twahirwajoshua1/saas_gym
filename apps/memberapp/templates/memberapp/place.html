@@ -1,0 +1,41 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{{ place.name }}{% endblock %}
+{% block content %}
+  <p><a class="p-link small" href="{% url 'memberapp:book' token %}">‹ {% translate "Book" %}</a></p>
+  <h1>{{ place.name }}</h1>
+  <p class="muted small">{{ place.get_kind_display }} · {{ place.branch.name }} · {{ place.opens_at|time:"H:i" }}–{{ place.closes_at|time:"H:i" }}</p>
+
+  {% if not access.allowed %}
+    <div class="p-card">
+      {% if access.reason == "not_in_package" %}
+        <p><strong>{% translate "This is not in your package." %}</strong></p>
+        <p class="small muted">{% blocktranslate %}Ask reception about adding it to your membership{% endblocktranslate %}{% if access.price_rwf %} {% blocktranslate with p=access.price_rwf|floatformat:"0g" %}or paying RWF {{ p }} for one visit{% endblocktranslate %}{% endif %}.</p>
+      {% else %}
+        <p><strong>{% translate "You need a running membership to use this." %}</strong></p>
+        <a class="p-btn" href="{% url 'memberapp:payments' token %}">{% translate "See your membership" %}</a>
+      {% endif %}
+    </div>
+  {% elif not place.is_booked %}
+    <div class="p-card">
+      <p class="muted">{% blocktranslate with n=in_now %}{{ n }} in the last hour and a half.{% endblocktranslate %}</p>
+      <form method="post">{% csrf_token %}<input type="hidden" name="action" value="in"><button class="p-btn p-btn-main">{% translate "I'm here" %}</button></form>
+    </div>
+  {% else %}
+    {% if mine %}
+      <section class="p-card"><h2>{% translate "Your bookings here" %}</h2>
+        <ul class="p-list">{% for b in mine %}<li><span>{{ b.held_on|date:"D j M" }} · {{ b.starts_at|time:"H:i" }}{% if b.unit %} · {% blocktranslate with n=b.unit %}lane {{ n }}{% endblocktranslate %}{% endif %}</span>
+          <form method="post" action="{% url 'memberapp:place_cancel' token b.public_id %}">{% csrf_token %}<button class="small p-link" style="background:none;border:0;cursor:pointer">{% translate "Cancel" %}</button></form></li>{% endfor %}</ul></section>
+    {% endif %}
+    <div class="p-tabs-in p-chips">{% for d in days %}<a href="?day={{ d|date:'Y-m-d' }}" {% if d == day %}class="on"{% endif %}>{{ d|date:"D j" }}</a>{% endfor %}</div>
+    <section class="p-card">
+      <h2>{{ day|date:"l j F" }}</h2>
+      {% if times %}
+        <form method="post" class="p-times">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+          {% for t in times %}<button name="at" value="{{ t.label }}">{{ t.label }}{% if place.capacity > 1 %}<small>{% blocktranslate with n=t.left %}{{ n }} left{% endblocktranslate %}</small>{% endif %}</button>{% endfor %}
+        </form>
+        <p class="small muted">{% blocktranslate with m=place.slot_minutes %}Each booking is {{ m }} minutes.{% endblocktranslate %}</p>
+      {% else %}<p class="muted">{% translate "Nothing free on this day." %}</p>{% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

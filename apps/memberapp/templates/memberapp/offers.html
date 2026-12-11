@@ -1,0 +1,35 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Offers" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Offers for you" %}</h1>
+  {% if welcome_back %}
+    <section class="p-card p-offer"><span class="p-tag">{% translate "Welcome back" %}</span>
+      <strong>{% blocktranslate with n=away_days %}It has been {{ n }} days. Your next visit starts a fresh week.{% endblocktranslate %}</strong>
+      <p class="small muted">{% translate "Even a short session counts. We kept your place." %}</p></section>
+  {% endif %}
+  {% if birthday %}
+    <section class="p-card p-offer"><span class="p-tag">{% translate "Your birthday week" %}</span>
+      <strong>{% translate "Happy birthday. Ask reception about your treat." %}</strong></section>
+  {% endif %}
+  {% if new_month %}
+    <section class="p-card"><span class="p-tag">{% translate "New month" %}</span><strong>{% translate "A fresh page. Set a goal for this month." %}</strong>
+      <a class="p-btn" href="{% url 'memberapp:journey' token %}">{% translate "Write a goal" %}</a></section>
+  {% endif %}
+  {% for r in rewards %}
+    <section class="p-card p-offer"><span class="p-tag">{% translate "Yours to use" %}</span>
+      <strong>{% blocktranslate with p=r.percent %}{{ p }}% off one month{% endblocktranslate %}</strong>
+      <p class="small muted">{% if r.kind == "invite" %}{% translate "Because a friend you invited joined." %}{% elif r.kind == "friend" %}{% translate "A welcome gift for joining with a friend." %}{% else %}{% translate "For keeping your streak going." %}{% endif %} {% translate "Taken off the next time you renew a monthly membership." %}</p></section>
+  {% endfor %}
+  {% for a in announcements %}
+    <section class="p-card"><span class="p-tag">{{ a.created_at|date:"j M" }}</span><p style="margin:0">{{ a.text }}</p></section>
+  {% endfor %}
+  {% if friend_percent or referral_percent %}
+    <a class="p-card" href="{% url 'memberapp:invite' token %}" style="text-decoration:none;color:inherit"><span class="p-tag">{% translate "Bring a friend" %}</span>
+      <strong>{% blocktranslate with p=friend_percent %}Your friend gets {{ p }}% off their first month.{% endblocktranslate %}</strong>
+      <p class="small muted">{% blocktranslate with p=referral_percent %}You get {{ p }}% off a month when they join.{% endblocktranslate %}</p></a>
+  {% endif %}
+  {% if not rewards and not announcements and not welcome_back and not birthday and not new_month and not friend_percent and not referral_percent %}
+    <div class="p-card"><p class="muted">{% translate "Nothing new yet. Deals and events from your gym will show up here." %}</p></div>
+  {% endif %}
+{% endblock %}

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 APPS_DIR = Path(__file__).resolve().parent.parent / "apps"
-SCREEN_FILES = sorted(p for name in ("views.py", "forms.py") for p in APPS_DIR.glob(f"*/{name}"))
+SCREEN_FILES = sorted(p for name in ("views*.py", "forms.py") for p in APPS_DIR.glob(f"*/{name}"))
 
 # Method names that write to the database.
 WRITING_METHODS = {

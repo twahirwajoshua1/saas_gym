@@ -1,0 +1,76 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Train" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Train" %}</h1>
+  <div class="p-chips">
+    <a href="?kind=lift" {% if kind == "lift" %}class="on"{% endif %}>{% translate "Lift" %}</a>
+    {% for value, label in kinds %}<a href="?kind={{ value }}" {% if kind == value %}class="on"{% endif %}>{{ label }}</a>{% endfor %}
+  </div>
+
+  {% if kind == "lift" %}
+    {% if open_workout %}
+      <a class="p-btn p-btn-main" href="{% url 'memberapp:workout' token open_workout.public_id %}">{% translate "Continue today's workout" %}</a>
+    {% endif %}
+    <section class="p-card">
+      <div class="p-row"><h2>{% translate "Your plans" %}</h2><a class="small strong p-link" href="{% url 'memberapp:plan_new' token %}">{% translate "Write a plan" %}</a></div>
+      {% if plans %}
+        <ul class="p-list">{% for plan in plans %}
+          <li><div class="item-main"><strong>{{ plan.name }}</strong>
+            <span class="small muted">{% blocktranslate count n=plan.exercises.all|length %}{{ n }} exercise{% plural %}{{ n }} exercises{% endblocktranslate %}{% if plan.made_by %} · {% translate "from your trainer" %}{% endif %}</span></div>
+            <span style="display:flex;gap:10px;align-items:center"><a class="small p-link" href="{% url 'memberapp:plan_edit' token plan.public_id %}">{% translate "Edit" %}</a>
+              <form method="post" action="{% url 'memberapp:workout_start' token %}">{% csrf_token %}<input type="hidden" name="plan" value="{{ plan.public_id }}"><button class="small strong p-link" style="background:none;border:0;cursor:pointer">{% translate "Start" %}</button></form></span></li>
+        {% endfor %}</ul>
+      {% else %}<p class="small muted">{% translate "No plans yet. Write one for a day when nobody is around to tell you what to do, or ask your trainer to write one." %}</p>{% endif %}
+      <form method="post" action="{% url 'memberapp:workout_start' token %}">{% csrf_token %}<button class="p-btn">{% translate "Start without a plan" %}</button></form>
+    </section>
+    {% if recent_workouts %}
+      <section class="p-card"><h2>{% translate "Recent sessions" %}</h2>
+        <ul class="p-list">{% for w in recent_workouts %}
+          <li><div class="item-main"><strong>{{ w.title|default:_("Workout") }}</strong><span class="small muted">{{ w.started_at|date:"D j M" }} · {% blocktranslate count n=w.sets.all|length %}{{ n }} set{% plural %}{{ n }} sets{% endblocktranslate %}</span></div></li>
+        {% endfor %}</ul></section>
+    {% endif %}
+    {% if lifts %}
+      <section class="p-card"><h2>{% translate "Your lifts" %}</h2>
+        <ul class="p-list">{% for l in lifts %}
+          <li><a class="item-main" style="color:inherit;text-decoration:none" href="{% url 'memberapp:lift' token l.name|urlencode:'' %}"><strong>{{ l.name }}</strong><span class="small muted">{% translate "Best" %} {{ l.best|floatformat:"-1" }} kg</span></a></li>
+        {% endfor %}</ul></section>
+    {% endif %}
+  {% else %}
+    <section class="p-card">
+      <h2>{% blocktranslate %}Log it{% endblocktranslate %}</h2>
+      <form method="post" action="{% url 'memberapp:activity' token %}" class="stack">{% csrf_token %}
+        <input type="hidden" name="kind" value="{{ kind }}">
+        {% if kind == "swim" and pool_length %}
+          <p class="small muted">{% blocktranslate with n=pool_length %}Pool: {{ n }} m a lap.{% endblocktranslate %}</p>
+          <div class="p-field"><label for="laps">{% translate "Laps" %}</label><input class="p-input" id="laps" name="laps" inputmode="numeric" placeholder="40"><input type="hidden" name="lap_length" value="{{ pool_length }}"></div>
+        {% elif kind == "swim" %}
+          <div class="p-field"><label for="dist">{% translate "Distance in metres" %}</label><input class="p-input" id="dist" name="distance" inputmode="decimal" placeholder="1000"></div>
+        {% elif kind == "run" or kind == "bike" or kind == "row" or kind == "walk" %}
+          <div class="p-field"><label for="dist">{% translate "Distance in km" %}</label><input class="p-input" id="dist" name="distance" inputmode="decimal" placeholder="5"></div>
+        {% else %}
+          <div class="p-field"><label for="note">{% translate "What did you do?" %}</label><input class="p-input" id="note" name="note" maxlength="120" placeholder="{% translate 'Football with friends' %}"></div>
+        {% endif %}
+        <div class="p-field"><label for="time">{% translate "Time (minutes:seconds)" %}</label><input class="p-input" id="time" name="time" inputmode="numeric" placeholder="24:10" required></div>
+        <button class="p-btn p-btn-main">{% translate "Save" %}</button>
+      </form>
+    </section>
+    {% if activities %}
+      <section class="p-card"><h2>{% translate "Recent" %}</h2>
+        <ul class="p-list">{% for a in activities %}
+          <li><div class="item-main"><strong>{{ a.get_kind_display }}{% if a.how_far %} · {{ a.how_far }}{% endif %}</strong><span class="small muted">{{ a.done_on|date:"D j M" }} · {{ a.how_long }}{% if a.pace %} · {{ a.pace }}{% endif %}</span></div></li>
+        {% endfor %}</ul></section>
+    {% endif %}
+  {% endif %}
+
+  <section class="p-card">
+    <div class="p-row"><h2>{% translate "When it's quiet" %}</h2><span class="small muted">{{ quiet_day|date:"l" }}</span></div>
+    <div class="p-chips">{% for d in week %}<a href="?kind={{ kind }}&day={{ d|date:'Y-m-d' }}" {% if d == quiet_day %}class="on"{% endif %}>{{ d|date:"D" }}</a>{% endfor %}</div>
+    <div class="p-hours" role="img" aria-label="{% translate 'How busy the gym is, hour by hour' %}">{% for h in hours %}<i style="height:{{ h.pct }}%" class="{% if h.pct <= 30 %}low{% endif %}" title="{{ h.hour }}:00"></i>{% endfor %}</div>
+    <div class="p-axis"><span>05</span><span>12</span><span>22</span></div>
+    {% if quiet_label %}
+      <p class="small">{% blocktranslate with t=quiet_label %}Usually quietest around {{ t }}.{% endblocktranslate %}</p>
+      <a class="p-btn" href="{% url 'memberapp:reminder' token %}?day={{ quiet_day|date:'Y-m-d' }}&at={{ quiet_label }}&title={% translate 'Training' %}">{% translate "Add to my calendar" %}</a>
+    {% else %}<p class="small muted">{% translate "We need a few weeks of visits before we can show this." %}</p>{% endif %}
+  </section>
+{% endblock %}

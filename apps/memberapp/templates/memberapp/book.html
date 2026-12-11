@@ -1,0 +1,68 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Book" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Book" %}</h1>
+
+  {% if classes_on %}
+    <section class="p-card">
+      <div class="p-row"><h2>{% translate "Classes" %}</h2><a class="small strong p-link" href="{% url 'memberapp:card_classes' token %}">{% translate "See the timetable" %}</a></div>
+      {% if my_classes %}
+        <ul class="p-list">{% for b in my_classes %}
+          <li><div class="item-main"><strong>{{ b.session.class_type.name }}</strong>
+            <span class="small muted">{{ b.session.held_on|date:"D j M" }} · {{ b.session.starts_at|time:"H:i" }}{% if b.session.trainer %} · {{ b.session.trainer.full_name }}{% endif %}</span></div></li>
+        {% endfor %}</ul>
+      {% else %}<p class="small muted">{% translate "Yoga, boxing, spinning and more. Pick a class and take your place." %}</p>{% endif %}
+    </section>
+
+    <section class="p-card">
+      <div class="p-row"><h2>{% translate "Personal trainer" %}</h2><a class="small strong p-link" href="{% url 'memberapp:card_trainers' token %}">{% translate "Pick a trainer" %}</a></div>
+      {% if my_trainer_sessions %}
+        <ul class="p-list">{% for s in my_trainer_sessions %}
+          <li><div class="item-main"><strong>{{ s.trainer.full_name }}</strong>
+            <span class="small muted">{{ s.held_on|date:"D j M" }} · {{ s.starts_at|time:"H:i" }} · {{ s.branch.name }}</span></div></li>
+        {% endfor %}</ul>
+      {% else %}<p class="small muted">{% translate "One-to-one time with a coach, in their free hours." %}</p>{% endif %}
+    </section>
+
+    {% if massage_types %}
+      <section class="p-card">
+        <h2>{% translate "Massage" %}</h2>
+        {% if my_massages %}
+          <ul class="p-list">{% for m in my_massages %}
+            <li><div class="item-main"><strong>{{ m.type_name }}</strong>
+              <span class="small muted">{{ m.held_on|date:"D j M" }} · {{ m.starts_at|time:"H:i" }} · {{ m.get_status_display }}</span></div></li>
+          {% endfor %}</ul>
+        {% endif %}
+        <ul class="p-list">{% for t in massage_types %}
+          <li><div class="item-main"><strong>{{ t.name }}</strong><span class="small muted">{{ t.minutes }} min · RWF {{ t.price_rwf|floatformat:"0g" }}</span></div>
+            <a class="small strong p-link" href="{% url 'memberapp:massage_request' token t.public_id %}">{% translate "Choose a time" %}</a></li>
+        {% endfor %}</ul>
+      </section>
+    {% endif %}
+  {% endif %}
+
+  {% if place_rows %}
+    <section class="p-card">
+      <h2>{% translate "Places" %}</h2>
+      {% if my_places %}
+        <ul class="p-list">{% for b in my_places %}
+          <li><div class="item-main"><strong>{{ b.place.name }}{% if b.unit %} · {% blocktranslate with n=b.unit %}lane {{ n }}{% endblocktranslate %}{% endif %}</strong>
+            <span class="small muted">{{ b.held_on|date:"D j M" }} · {{ b.starts_at|time:"H:i" }}</span></div>
+            <form method="post" action="{% url 'memberapp:place_cancel' token b.public_id %}">{% csrf_token %}<button class="small strong p-link" style="background:none;border:0;cursor:pointer">{% translate "Cancel" %}</button></form></li>
+        {% endfor %}</ul>
+      {% endif %}
+      <ul class="p-list">{% for r in place_rows %}
+        <li class="{% if not r.access.allowed %}p-lock{% endif %}">
+          <div class="item-main"><strong>{{ r.place.name }}</strong>
+            <span class="small muted">
+              {% if r.place.is_booked %}{% blocktranslate with m=r.place.slot_minutes %}Book a time · {{ m }} min{% endblocktranslate %}{% else %}{% translate "Walk in" %}{% if r.in_now %} · {% blocktranslate with n=r.in_now %}{{ n }} in now{% endblocktranslate %}{% endif %}{% endif %}
+              {% if not r.access.allowed %} · {% if r.access.reason == "not_in_package" %}{% translate "Not in your package" %}{% else %}{% translate "Needs a membership" %}{% endif %}{% endif %}
+            </span></div>
+          <a class="small strong p-link" href="{% url 'memberapp:place' token r.place.public_id %}">{% if r.place.is_booked %}{% translate "Book" %}{% else %}{% translate "Open" %}{% endif %}</a></li>
+      {% endfor %}</ul>
+    </section>
+  {% endif %}
+
+  {% if not classes_on and not place_rows %}<div class="p-card"><p class="muted">{% translate "This gym does not take bookings here yet." %}</p></div>{% endif %}
+{% endblock %}

@@ -90,7 +90,7 @@ def update_settings(*, by: StaffAssignment, **given) -> PortalSettings:
         if field in given:
             setattr(row, field, bool(given[field]))
             changed.append(field)
-    for field in ("referral_percent", "streak_reward_percent"):
+    for field in ("referral_percent", "streak_reward_percent", "friend_percent"):
         if field in given:
             setattr(row, field, _percent(given[field], field))
             changed.append(field)
@@ -206,6 +206,42 @@ def save_photo(*, by: StaffAssignment, member: Member, data: bytes) -> MemberPho
     return photo
 
 
+def _shrink_wide(data: bytes) -> bytes:
+    """A wide JPEG for the Invite page, or InvalidDetails if it is not a picture."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if not data or len(data) > MAX_PHOTO_UPLOAD:
+        raise InvalidDetails("photo", "too_big" if data else "required")
+    try:
+        picture = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise InvalidDetails("photo", "not_a_picture") from None
+    picture = ImageOps.fit(picture, (960, 540), method=Image.LANCZOS)
+    out = io.BytesIO()
+    picture.save(out, "JPEG", quality=82, optimize=True)
+    return out.getvalue()
+
+
+def save_invite_photo(*, by: StaffAssignment, data: bytes) -> None:
+    """The picture members see on the Invite page. Owner only."""
+    require_role(by, OWNER_ONLY)
+    row = settings_for(by.gym)
+    row.invite_photo = _shrink_wide(data)
+    row.updated_by = by.person
+    row.save(update_fields=["invite_photo", "updated_by", "updated_at"])
+    audit.record(
+        action="gym.invite_photo_saved",
+        summary="The picture on the members' Invite page was changed",
+        gym=by.gym,
+        actor=by.person,
+    )
+
+
+def invite_photo_of(gym: Gym) -> bytes | None:
+    row = settings_for(gym)
+    return bytes(row.invite_photo) if row.invite_photo else None
+
+
 def photo_of(member: Member) -> bytes | None:
     row = MemberPhoto.objects.filter(gym=member.gym, member=member).first()
     return bytes(row.content) if row else None
@@ -278,6 +314,22 @@ def earn_invite_reward(*, invited: Member) -> Reward | None:
         kind=RewardKind.INVITE,
         invited=invited,
         defaults={"member": inviter, "percent": percent},
+    )
+    return reward
+
+
+def give_welcome_discount(*, member: Member) -> Reward | None:
+    """
+    A member who was invited gets the welcome discount on their first month, once.
+    The percentage is the gym's on the day they join. Zero means none.
+    """
+    if member.invited_by_id is None:
+        return None
+    percent = settings_for(member.gym).friend_percent
+    if percent <= 0:
+        return None
+    reward, _ = Reward.objects.get_or_create(
+        gym=member.gym, member=member, kind=RewardKind.FRIEND, defaults={"percent": percent}
     )
     return reward
 

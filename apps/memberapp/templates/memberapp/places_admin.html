@@ -1,0 +1,50 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons %}
+{% block title %}{% translate "Places" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'memberapp:settings' %}">{% icon "back" 16 %}{% translate "Members' app" %}</a>
+  <div class="page-head"><div><h1>{% translate "Places" %}</h1>
+    <p class="sub">{% translate "The pool, sauna, courts and anything else members use. Classes, trainers and massages already have their own timetables." %}</p></div></div>
+  {% include "components/messages.html" %}
+
+  <section class="card stack">
+    <h2>{% if editing %}{% translate "Change this place" %}{% else %}{% translate "Add a place" %}{% endif %}</h2>
+    <form method="post" class="stack">{% csrf_token %}
+      <div class="form-row">
+        <div class="field"><label for="n">{% translate "Name" %}</label><input id="n" name="name" value="{{ editing.name }}" required placeholder="{% translate 'Pool' %}"></div>
+        <div class="field"><label for="b">{% translate "Branch" %}</label><select id="b" name="branch">{% for b in branches %}<option value="{{ b.public_id }}" {% if editing.branch_id == b.pk %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label for="k">{% translate "What it is" %}</label><select id="k" name="kind">{% for v, l in kinds %}<option value="{{ v }}" {% if editing.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="u">{% translate "How members use it" %}</label><select id="u" name="use">{% for v, l in uses %}<option value="{{ v }}" {% if editing.use == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label for="un">{% translate "Lanes or courts" %}</label><input id="un" name="units" inputmode="numeric" value="{{ editing.units|default:1 }}"></div>
+        <div class="field"><label for="pp">{% translate "People at once in each" %}</label><input id="pp" name="people_per_unit" inputmode="numeric" value="{{ editing.people_per_unit|default:1 }}"></div>
+        <div class="field"><label for="sm">{% translate "Minutes in one booking" %}</label><input id="sm" name="slot_minutes" inputmode="numeric" value="{{ editing.slot_minutes|default:60 }}"></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label for="o">{% translate "Opens" %}</label><input id="o" type="time" name="opens_at" value="{{ editing.opens_at|time:'H:i'|default:'06:00' }}"></div>
+        <div class="field"><label for="c">{% translate "Closes" %}</label><input id="c" type="time" name="closes_at" value="{{ editing.closes_at|time:'H:i'|default:'21:00' }}"></div>
+        <div class="field"><label for="pl">{% translate "Pool lap length (m), pools only" %}</label><input id="pl" name="pool_length_m" inputmode="numeric" value="{{ editing.pool_length_m|default:'' }}" placeholder="25"></div>
+      </div>
+      <div class="field"><label for="s">{% translate "Included in packages that have this service" %}</label>
+        <select id="s" name="service"><option value="">{% translate "Any running membership" %}</option>{% for sv in services %}<option value="{{ sv.public_id }}" {% if editing.service_id == sv.pk %}selected{% endif %}>{{ sv.name }}</option>{% endfor %}</select>
+        <p class="small muted">{% translate "Members whose package does not include the service see it greyed out, with a price for one visit." %}</p></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button>{% if editing %}<a class="btn" href="{% url 'memberapp:places_admin' %}">{% translate "Cancel" %}</a>{% endif %}</div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>{% translate "Your places" %}</h2>
+    {% if places %}
+      <table class="table"><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Branch" %}</th><th>{% translate "Use" %}</th><th></th></tr></thead><tbody>
+      {% for p in places %}<tr class="{% if not p.is_active %}muted{% endif %}">
+        <td>{{ p.name }} <span class="small muted">{{ p.get_kind_display }}</span></td><td>{{ p.branch.name }}</td>
+        <td>{% if p.is_booked %}{% blocktranslate with n=p.capacity m=p.slot_minutes %}Book a time · room for {{ n }} · {{ m }} min{% endblocktranslate %}{% else %}{% translate "Walk in" %}{% endif %}</td>
+        <td><a class="btn btn-small" href="?edit={{ p.public_id }}">{% translate "Change" %}</a>
+          <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="hide"><input type="hidden" name="place" value="{{ p.public_id }}"><button class="btn btn-small">{% if p.is_active %}{% translate "Hide" %}{% else %}{% translate "Show" %}{% endif %}</button></form></td></tr>{% endfor %}
+      </tbody></table>
+    {% else %}<p class="muted">{% translate "No places yet. Add the pool or the sauna above." %}</p>{% endif %}
+  </section>
+{% endblock %}

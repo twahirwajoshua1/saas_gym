@@ -3,30 +3,47 @@
 {% block page_title %}{{ card.gym_name }} · {{ card.member.full_name }}{% endblock %}
 {% block content %}
   {% with s=card.status %}
-  <div class="p-hero {% if not s.allowed %}p-no{% endif %}">
-    {% if photo_on %}
-      {% if has_photo %}<img class="p-photo" src="{% url 'memberapp:photo' token %}" alt="">{% else %}<div class="p-photo p-photo-empty" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></div>{% endif %}
-    {% endif %}
-    <div class="stack-sm center">
-      <p class="p-name">{{ card.member.full_name }}</p>
-      <div>{% if s.allowed %}<span class="p-badge">{% translate "Active" %}</span>
-        {% elif s.reason == "frozen" %}<span class="p-badge p-bad">{% translate "Frozen" %}</span>
-        {% elif s.reason == "expired" %}<span class="p-badge p-bad">{% translate "Expired" %}</span>
-        {% elif s.reason == "not_started" %}<span class="p-badge p-bad">{% translate "Starts later" %}</span>
-        {% else %}<span class="p-badge p-bad">{% translate "No membership" %}</span>{% endif %}</div>
-    </div>
-    <div class="qr-box" role="img" aria-label="{% translate 'Your QR code' %}">{{ qr|safe }}</div>
-    <div class="p-facts">
-      <span>{{ card.phone_masked }}</span>
-      {% if s.membership %}<span>{% if s.allowed %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Valid until {{ day }}{% endblocktranslate %}{% else %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Ended {{ day }}{% endblocktranslate %}{% endif %}</span>{% endif %}
+  <div>
+    <p class="p-label">{{ greeting }}</p>
+    <h1 style="margin:2px 0 8px">{{ first_name }}</h1>
+    <div class="p-chips">
+      {% if streak.weeks %}<span class="p-chip">{% blocktranslate count n=streak.weeks %}{{ n }}-week streak{% plural %}{{ n }}-week streak{% endblocktranslate %}</span>{% endif %}
+      {% if s.allowed %}<span class="on">{% translate "Active" %}</span>
+      {% elif s.reason == "frozen" %}<span>{% translate "Frozen" %}</span>
+      {% elif s.reason == "expired" %}<span>{% translate "Expired" %}</span>
+      {% elif s.reason == "not_started" %}<span>{% translate "Starts later" %}</span>
+      {% else %}<span>{% translate "No membership" %}</span>{% endif %}
     </div>
   </div>
 
+  <div class="p-hero {% if not s.allowed %}p-no{% endif %}">
+    {% if photo_on and has_photo %}<img class="p-photo" src="{% url 'memberapp:photo' token %}" alt="">{% endif %}
+    <p class="p-name">{{ card.member.full_name }}</p>
+    <div class="qr-box" role="img" aria-label="{% translate 'Your QR code' %}">{{ qr|safe }}</div>
+    <p class="small muted center">{% translate "Show this at reception" %}</p>
+  </div>
+
   {% if self_scan %}
-    <a class="p-btn p-btn-main" href="{% url 'memberapp:check_in' token %}">{% translate "Check in" %}</a>
+    <a class="p-btn p-btn-main" href="{% url 'memberapp:check_in' token %}">{% translate "Scan the gym's code" %}</a>
   {% endif %}
   {% if today_visit %}<p class="p-note center">{% blocktranslate with t=today_visit.checked_in_at|time:"H:i" %}You checked in today at {{ t }}.{% endblocktranslate %}</p>{% endif %}
+
+  {% if starter_week %}
+    <section class="p-card">
+      <div class="p-row"><strong>{% translate "Your first 12 weeks" %}</strong><span class="muted small">{% blocktranslate with n=starter_week %}week {{ n }}{% endblocktranslate %}</span></div>
+      <div class="p-bar"><i style="width:{% widthratio starter_week 12 100 %}%"></i></div>
+      <p class="small muted">{% translate "The first weeks decide the habit. Come back this week, even once." %}</p>
+    </section>
+  {% endif %}
+
+  {% if s.membership %}<p class="muted small center">{% if s.allowed %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Active until {{ day }}{% endblocktranslate %}{% else %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Ended {{ day }}{% endblocktranslate %}{% endif %}</p>{% endif %}
   {% if not s.allowed and renew_on %}<a class="p-btn" href="{% url 'memberapp:payments' token %}">{% translate "Renew your membership" %}</a>{% endif %}
-  <p class="muted small center">{% translate "This page is private to you. Do not share the link." %}</p>
+
+  {% if invite_on %}
+    <a class="p-card" href="{% url 'memberapp:invite' token %}" style="text-decoration:none;color:inherit">
+      <div class="p-row"><div><strong>{% translate "Train together, stay together" %}</strong><p class="small muted" style="margin:2px 0 0">{% translate "Bring a friend. You both get something." %}</p></div><span aria-hidden="true">›</span></div>
+    </a>
+  {% endif %}
+  {% if busy_now %}<p class="muted small center">{% blocktranslate count n=busy_now %}{{ n }} person came in during the last hour and a half.{% plural %}{{ n }} people came in during the last hour and a half.{% endblocktranslate %}</p>{% endif %}
   {% endwith %}
 {% endblock %}

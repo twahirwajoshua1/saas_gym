@@ -17,6 +17,7 @@
           <a class="btn btn-primary" href="{{ whatsapp_url }}" target="_blank" rel="noopener">{% translate "Send by WhatsApp" %}</a>
           <a class="btn" href="{{ sms_url }}">{% translate "Send by SMS" %}</a>
           <a class="btn btn-small" href="{{ card_url }}" target="_blank" rel="noopener">{% translate "Open card" %}</a>
+          <a class="btn btn-small" href="{% url 'memberapp:member_plans' member.public_id %}">{% translate "Training plans" %}</a>
           <form method="post" action="{% url 'memberapp:card_link' member.public_id %}" class="inline-form">
             {% csrf_token %}<input type="hidden" name="renew" value="yes">
             <button type="submit" class="btn btn-small" title="{% translate 'The old link stops working' %}">{% translate "Make a new link" %}</button>

@@ -613,6 +613,10 @@ class PortalSettings(GymOwnedModel):
     # The discount a member earns when someone they invited pays a full month.
     # Zero means the gym does not run the invite offer.
     referral_percent = models.PositiveSmallIntegerField(default=10)
+    # What the invited friend gets off their first month. Zero: nothing.
+    friend_percent = models.PositiveSmallIntegerField(default=10)
+    # The picture on the Invite page: a photo the gym chose (a small JPEG).
+    invite_photo = models.BinaryField(null=True, blank=True)
 
     # How members reach and pay the gym from their app. The gym's own phone and
     # mobile money; nothing is connected to a provider.
@@ -634,7 +638,8 @@ class PortalSettings(GymOwnedModel):
             models.UniqueConstraint(fields=["gym"], name="one_portal_settings_per_gym"),
             models.CheckConstraint(
                 condition=models.Q(referral_percent__lte=100)
-                & models.Q(streak_reward_percent__lte=100),
+                & models.Q(streak_reward_percent__lte=100)
+                & models.Q(friend_percent__lte=100),
                 name="portal_percentages_at_most_100",
             ),
         ]
@@ -656,6 +661,7 @@ class MemberPhoto(GymOwnedModel):
 class RewardKind(models.TextChoices):
     INVITE = "invite", "A friend they invited joined and paid"
     STREAK = "streak", "Weeks in a row"
+    FRIEND = "friend", "Welcome discount for someone who was invited"
 
 
 class Reward(GymOwnedModel):
@@ -699,6 +705,11 @@ class Reward(GymOwnedModel):
                 fields=["gym", "member", "streak_weeks", "streak_began"],
                 condition=models.Q(kind="streak"),
                 name="one_streak_reward_per_milestone",
+            ),
+            models.UniqueConstraint(
+                fields=["gym", "member"],
+                condition=models.Q(kind="friend"),
+                name="one_welcome_reward_per_member",
             ),
             models.CheckConstraint(
                 condition=models.Q(percent__lte=100), name="reward_percent_at_most_100"

@@ -1,0 +1,19 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{{ kind.name }}{% endblock %}
+{% block content %}
+  <p><a class="p-link small" href="{% url 'memberapp:book' token %}">‹ {% translate "Book" %}</a></p>
+  <h1>{{ kind.name }}</h1>
+  <p class="muted small">{{ kind.minutes }} min · RWF {{ kind.price_rwf|floatformat:"0g" }}</p>
+  {% if kind.what_to_expect %}<p class="small">{{ kind.what_to_expect }}</p>{% endif %}
+  <div class="p-tabs-in p-chips">{% for d in days %}<a href="?day={{ d|date:'Y-m-d' }}" {% if d == day %}class="on"{% endif %}>{{ d|date:"D j" }}</a>{% endfor %}</div>
+  <section class="p-card">
+    <h2>{{ day|date:"l j F" }}</h2>
+    {% if slots %}
+      <form method="post" class="p-times">{% csrf_token %}<input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+        {% for s in slots %}<button name="at" value="{{ s.label }}">{{ s.label }}</button>{% endfor %}
+      </form>
+      <p class="small muted">{% translate "This is a request. The gym confirms it, and you will see it under Book." %}</p>
+    {% else %}<p class="muted">{% translate "Nothing free on this day." %}</p>{% endif %}
+  </section>
+{% endblock %}

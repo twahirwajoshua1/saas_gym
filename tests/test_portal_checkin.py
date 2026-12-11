@@ -304,8 +304,8 @@ def test_the_membership_page_shows_only_what_the_spec_allows(alpha, member, clie
     assert "Eric Mugisha" in html and "Active" in html and "<svg" in html
     for gone in ("Monthly", "Still to pay", "Receipts", "Prepaid", "Your visits"):
         assert gone not in html
-    # Five tabs.
-    for tab in ("Membership", "Progress", "Invite", "Journey", "Profile"):
+    # Five tabs: Home, Book, Train, Progress, Offers.
+    for tab in ("Home", "Book", "Train", "Progress", "Offers"):
         assert tab in html
 
 

@@ -2,17 +2,25 @@
 {% load i18n %}
 {% block page_title %}{% translate "Invite a friend" %}{% endblock %}
 {% block content %}
-  <h1>{% translate "Invite a friend" %}</h1>
-  {% if percent %}
-    <section class="p-hero">
-      <p class="p-name" style="font-size:2rem;letter-spacing:.02em">{% blocktranslate with p=percent %}GET {{ p }}% DISCOUNT{% endblocktranslate %}</p>
-      <div style="width:100%;display:flex;flex-direction:column;gap:10px">
-        <button type="button" class="p-btn p-btn-main" id="share-btn" data-text="{{ text }}" data-link="{{ link }}" data-title="{{ card.gym_name }}">{% translate "Invite a friend" %}</button>
-        <a class="p-btn" href="{{ whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>
-      </div>
+  <div class="p-photo-top">
+    {% if has_photo %}<img src="{% url 'memberapp:invite_photo' token %}" alt="">{% else %}
+      <svg viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="960" height="540" fill="#33516e"/><rect y="390" width="960" height="150" fill="#27405a"/><circle cx="380" cy="190" r="62" fill="#8a5a3c"/><rect x="305" y="260" width="150" height="190" rx="64" fill="#d9534f"/><circle cx="590" cy="180" r="62" fill="#6b4430"/><rect x="515" y="250" width="150" height="200" rx="64" fill="#f0b95a"/><path d="M430 300 q55 30 110 0" stroke="#8a5a3c" stroke-width="26" fill="none" stroke-linecap="round"/></svg>{% endif %}
+    <div class="p-over"><h1>{% translate "Train together, stay together" %}</h1><p>{% translate "People who train with a friend keep coming." %}</p></div>
+  </div>
+
+  {% if code %}
+    <button type="button" class="p-btn p-btn-wa" id="wa-btn" data-href="{{ whatsapp }}">{% translate "Invite on WhatsApp" %}</button>
+    <button type="button" class="p-btn" id="share-btn" data-text="{{ text }}" data-link="{{ link }}" data-title="{{ card.gym_name }}">{% translate "Share another way" %}</button>
+    <p class="small muted center" id="share-note">{% translate "Instagram, Snapchat, SMS: pick them in the share sheet." %}</p>
+
+    <section class="p-card">
+      <h2>{% translate "What each of you gets" %}</h2>
+      <ul class="p-list">
+        {% if friend_percent %}<li><span>{% translate "Your friend" %}</span><span>{% blocktranslate with p=friend_percent %}{{ p }}% off their first month{% endblocktranslate %}</span></li>{% endif %}
+        {% if percent %}<li><span>{% translate "You" %}</span><span>{% blocktranslate with p=percent %}{{ p }}% off a month when they join{% endblocktranslate %}</span></li>{% endif %}
+      </ul>
       <p class="small muted">{% translate "Your code" %}: <strong style="letter-spacing:.12em">{{ code }}</strong></p>
     </section>
-    <p class="small muted center" id="share-note"></p>
 
     <section class="p-card"><h2>{% translate "Friends you invited" %}</h2>
       {% if friends %}
@@ -20,7 +28,7 @@
           <li><span>{{ f.full_name }}</span>
             <span class="muted">{% if f.reward and f.reward.is_used %}{% translate "Discount used" %}{% elif f.reward %}{% translate "Discount earned" %}{% else %}{% translate "Joined" %}{% endif %}</span></li>
         {% endfor %}</ul>
-      {% else %}<p class="muted">{% translate "Nobody yet. Share your link and they will show up here." %}</p>{% endif %}
+      {% else %}<p class="muted">{% translate "Nobody yet. Share your link and your friends will show up here." %}</p>{% endif %}
     </section>
   {% else %}
     <div class="p-card"><p class="muted">{% translate "This gym is not running invites right now." %}</p></div>
@@ -33,6 +41,7 @@
   {% endif %}
   <script>
     (function () {
+      var wa = document.getElementById("wa-btn"); if (wa) wa.addEventListener("click", function () { window.open(wa.getAttribute("data-href"), "_blank", "noopener"); });
       var b = document.getElementById("share-btn"); if (!b) return;
       b.addEventListener("click", function () {
         var text = b.getAttribute("data-text"), link = b.getAttribute("data-link");

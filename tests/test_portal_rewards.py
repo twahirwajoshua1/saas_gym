@@ -253,8 +253,15 @@ def test_the_invite_page_shows_the_offer_the_code_and_the_friends(alpha, inviter
     html = client.get(reverse("memberapp:invite", args=[token_of(alpha, inviter)])).content.decode()
     inviter.refresh_from_db()
     code = portal.referral_code_for(inviter)
-    assert "GET 10% DISCOUNT" in html and code in html
-    assert "wa.me" in html and "Joy Uwase" in html and "Discount earned" in html
+    assert "Train together, stay together" in html and code in html
+    assert "GET 10% DISCOUNT" not in html  # it is an invitation, not a sales pitch
+    assert (
+        "10% off" in html
+        and "Invite on WhatsApp" in html
+        and "wa.me" in html
+        and "Joy Uwase" in html
+        and "Discount earned" in html
+    )
     for gone in (
         "Stay motivated together",
         "Reach your goals faster",
@@ -264,44 +271,34 @@ def test_the_invite_page_shows_the_offer_the_code_and_the_friends(alpha, inviter
 
 
 def test_the_invite_page_is_off_when_the_gym_gives_no_discount(alpha, inviter, client):
-    portal.update_settings(by=alpha.assignment, referral_percent=0)
+    portal.update_settings(by=alpha.assignment, referral_percent=0, friend_percent=0)
     html = client.get(reverse("memberapp:invite", args=[token_of(alpha, inviter)])).content.decode()
     assert "not running invites" in html and "GET" not in html
 
 
-def test_the_progress_page_has_one_card_for_streak_message_and_check_in(alpha, inviter, client):
+def test_the_progress_page_shows_streak_visits_and_weight_form(alpha, inviter, client):
     sell(alpha, inviter, package(alpha))
     visit(alpha, inviter, 0)
     html = client.get(
         reverse("memberapp:progress", args=[token_of(alpha, inviter)])
     ).content.decode()
-    assert "1 week in a row" in html and "Checked in today" in html
-    assert any(
-        m in html
-        for m in (
-            "Keep going!",
-            "stronger than yesterday",
-            "closer to your goals",
-            "Keep showing up",
-            "tomorrow",
-        )
-    )
-    assert "🔥" not in html and "Total weeks" not in html and "Gallery" not in html
-    assert "Recent visits" in html and "this month" in html
-
-
-def test_the_progress_calendar_marks_the_days_and_will_not_show_the_future(alpha, inviter, client):
-    visit(alpha, inviter, 0)
-    base = reverse("memberapp:progress", args=[token_of(alpha, inviter)])
-    html = client.get(base).content.decode()
-    assert 'class="on' in html or " on" in html
-    future = client.get(base + "?month=2099-01")
-    assert future.status_code == 200  # falls back to this month
-    assert client.get(base + "?month=garbage").status_code == 200
+    assert "1 week in a row" in html and "This week counts" in html
+    assert "visits this month" in html and "Save weight" in html
+    assert "Total weeks" not in html and "Gallery" not in html
 
 
 def test_member_pages_need_a_real_link(client):
-    for name in ("progress", "invite", "journey", "profile", "payments", "sessions"):
+    for name in (
+        "progress",
+        "invite",
+        "journey",
+        "profile",
+        "payments",
+        "sessions",
+        "book",
+        "train",
+        "offers",
+    ):
         assert client.get(reverse(f"memberapp:{name}", args=["x" * 43])).status_code == 404
 
 

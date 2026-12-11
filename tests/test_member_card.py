@@ -115,10 +115,10 @@ def test_the_card_page_shows_status_qr_balance_and_receipts(client, member, toke
 
     page = response.content.decode()
     assert response.status_code == 200
-    assert "Alpha Fitness" in page and "Eric Mugisha" in page and "Valid until" in page
+    assert "Alpha Fitness" in page and "Eric Mugisha" in page and "Active until" in page
     assert "Active" in page
     assert "<svg" in page  # the QR code
-    assert "0788 ••• 222" in page and "0788111222" not in page
+    assert "0788111222" not in page  # the full number is never on the card
     # Money is on its own Payments page now, not on the membership screen.
     assert "Still to pay" not in page and "RCT-000001" not in page
     assert response["Cache-Control"] == "no-store"
