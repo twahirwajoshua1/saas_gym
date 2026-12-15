@@ -5,10 +5,10 @@ Short demo names for the sample data, so a demonstration does not need phone
 numbers. Only on a developer's own computer: it needs DEBUG=True and
 DEMO_LOGINS=True in .env, and create_sample_gyms must have run first.
 
-    gymowner / gymower          owner of Umucyo Wellness Centre
-    receptionist / receptionist receptionist at Umucyo, Nyarutarama
+    gymowner / gymower          owner of Uptownn
+    receptionist / receptionist receptionist at Uptownn, Kacyiru
     member / member             opens a sample member's card (members have no login)
-    company / Company           WASAC's logistics officer
+    company / Company           REG's logistics officer
     admin / admin123            a sample platform administrator (the platform pages)
 
 The names are not case-sensitive; the passwords are.
@@ -28,8 +28,8 @@ from apps.gyms.models import Gym, StaffAssignment
 from apps.members import services as members
 from apps.members.models import Member
 
-GYM = "Umucyo Wellness Centre"
-COMPANY = "WASAC"
+GYM = "Uptownn"
+COMPANY = "REG"
 
 
 class Command(BaseCommand):
@@ -51,7 +51,7 @@ class Command(BaseCommand):
         )
         owner = staff.filter(role="owner").first()
         receptionists = staff.filter(role="receptionist")
-        desk = receptionists.filter(branch__name="Nyarutarama").first() or receptionists.first()
+        desk = receptionists.filter(branch__name="Kacyiru").first() or receptionists.first()
         officer = company.officers.select_related("person__user_account").first()
         member = (
             Member.objects.for_gym(gym)

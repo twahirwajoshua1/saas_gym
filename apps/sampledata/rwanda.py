@@ -1,8 +1,10 @@
 """
 Ingredients for realistic Rwandan sample data.
 
-Everything here is invented. Any resemblance of a gym name to a real business
-is unintended. Places are real Rwandan neighbourhoods and towns.
+Every person, number and visit here is invented. Gym names that might belong to
+a real business carry an extra letter. The companies are real Rwandan
+institutions, named because the founder asked for them. Places are real Rwandan
+neighbourhoods and towns.
 """
 
 FEMALE_FIRST_NAMES = [
@@ -158,71 +160,92 @@ FEMALE_ONLY_PREFIXES = ("Nyira", "Muka")
 # MTN Rwanda numbers start 078 or 079, Airtel 072 or 073.
 PHONE_PREFIXES = ["78", "78", "78", "79", "79", "72", "73"]
 
+# The five sample gyms the founder asked for. Names that might belong to a real
+# Kigali business carry an extra letter (Wakaa, Uptownn). "active" is how many
+# members hold a valid membership today, at the end of the run. "full" gyms have
+# every facility (pool, sauna, yoga studio, boxing, basketball, tennis and
+# volleyball courts); one also has a football pitch. "masseuses" is how many
+# massage therapists work there (none means the gym sells no massage).
 GYMS = [
     {
-        "name": "Imbaraga Fitness Studio",
-        "owner": ("Diane", "Uwamahoro", "female"),
-        "owner_phone": "0788100001",
-        "branches": ["Kimihurura"],
-        "members": 45,
-        "packages": [
-            ("Daily pass", 2000, 1, "day"),
-            ("Weekly", 8000, 1, "week"),
-            ("Monthly", 20000, 1, "month"),
-            ("Student monthly", 15000, 1, "month"),
-        ],
-    },
-    {
-        "name": "Ubuzima Health Club",
-        "owner": ("Patrick", "Rutayisire", "male"),
-        "owner_phone": "0788100002",
-        "branches": ["Kacyiru", "Remera"],
-        "members": 90,
-        "packages": [
-            ("Daily pass", 3000, 1, "day"),
-            ("Monthly", 30000, 1, "month"),
-            ("Quarterly", 80000, 3, "month"),
-            ("Student monthly", 20000, 1, "month"),
-        ],
-    },
-    {
-        "name": "Intare Strength House",
-        "owner": ("Jean Paul", "Gasana", "male"),
-        "owner_phone": "0788100003",
-        "branches": ["Kicukiro", "Nyamirambo", "Gisozi"],
-        "members": 135,
-        "packages": [
-            ("Daily pass", 3000, 1, "day"),
-            ("Monthly", 35000, 1, "month"),
-            ("Quarterly", 95000, 3, "month"),
-            ("Annual", 330000, 1, "year"),
-        ],
-    },
-    {
-        "name": "Umucyo Wellness Centre",
+        "name": "Uptownn",
         "owner": ("Clarisse", "Mbabazi", "female"),
-        "owner_phone": "0788100004",
-        "branches": ["Nyarutarama", "Kimironko", "Kibagabaga", "Gikondo"],
-        "members": 180,
+        "owner_phone": "0788100001",
+        "branches": ["Kacyiru", "Kimironko"],
+        "active": 160,
+        "full": True,
+        "football": True,
+        "masseuses": 4,
         "packages": [
             ("Daily pass", 5000, 1, "day"),
             ("Monthly", 50000, 1, "month"),
             ("Quarterly", 135000, 3, "month"),
             ("Annual", 480000, 1, "year"),
+            ("Student monthly", 30000, 1, "month"),
         ],
     },
     {
-        "name": "Inkingi Fitness Network",
+        "name": "Fitfactory",
         "owner": ("Emmanuel", "Kalisa", "male"),
-        "owner_phone": "0788100005",
-        "branches": ["Remera", "Kacyiru", "Musanze", "Huye", "Rubavu"],
-        "members": 225,
+        "owner_phone": "0788100002",
+        "branches": ["Remera", "Kicukiro"],
+        "active": 102,
+        "full": True,
+        "football": False,
+        "masseuses": 3,
         "packages": [
             ("Daily pass", 4000, 1, "day"),
             ("Monthly", 40000, 1, "month"),
             ("Quarterly", 110000, 3, "month"),
             ("Annual", 400000, 1, "year"),
+        ],
+    },
+    {
+        "name": "Bodymaxi",
+        "owner": ("Patrick", "Rutayisire", "male"),
+        "owner_phone": "0788100003",
+        "branches": ["Nyarutarama"],
+        "active": 93,
+        "full": True,
+        "football": False,
+        "masseuses": 2,
+        "packages": [
+            ("Daily pass", 4000, 1, "day"),
+            ("Monthly", 45000, 1, "month"),
+            ("Quarterly", 120000, 3, "month"),
             ("Student monthly", 25000, 1, "month"),
+        ],
+    },
+    {
+        "name": "Lapalise",
+        "owner": ("Diane", "Uwamahoro", "female"),
+        "owner_phone": "0788100004",
+        "branches": ["Kimihurura"],
+        "active": 82,
+        "full": False,
+        "football": False,
+        "masseuses": 1,
+        "packages": [
+            ("Daily pass", 3000, 1, "day"),
+            ("Weekly", 10000, 1, "week"),
+            ("Monthly", 30000, 1, "month"),
+            ("Quarterly", 80000, 3, "month"),
+        ],
+    },
+    {
+        "name": "Wakaa",
+        "owner": ("Jean Paul", "Gasana", "male"),
+        "owner_phone": "0788100005",
+        "branches": ["Gikondo"],
+        "active": 75,
+        "full": False,
+        "football": False,
+        "masseuses": 0,
+        "packages": [
+            ("Daily pass", 2000, 1, "day"),
+            ("Weekly", 8000, 1, "week"),
+            ("Monthly", 20000, 1, "month"),
+            ("Student monthly", 15000, 1, "month"),
         ],
     },
 ]
@@ -237,21 +260,60 @@ FREEZE_REASONS = [
     "Doctor's advice to rest",
 ]
 
-# Single sessions each gym sells: (name, price for members). The prices rise
-# with the gym's tier, like the packages. Not every gym has a pool.
-SERVICES = {
-    "Imbaraga Fitness Studio": [("Gym", 2000), ("Aerobics", 2500)],
-    "Ubuzima Health Club": [("Gym", 3000), ("Sauna", 5000), ("Aerobics", 3000)],
-    "Intare Strength House": [("Gym", 3000), ("Sauna", 5000), ("Massage", 15000)],
-    "Umucyo Wellness Centre": [
-        ("Gym", 5000),
-        ("Sauna", 7000),
-        ("Massage", 20000),
-        ("Swimming", 6000),
-        ("Aerobics", 5000),
-    ],
-    "Inkingi Fitness Network": [("Gym", 4000), ("Sauna", 6000), ("Swimming", 5000)],
-}
+
+# Single sessions each gym sells: (name, price for members). Built from the
+# gym's facilities, so a gym without a pool does not sell swimming.
+def services_for(spec: dict) -> list[tuple[str, int]]:
+    tier = 1000 if spec["full"] else 0
+    out = [("Gym", 3000 + tier), ("Sauna", 5000 + tier), ("Aerobics", 3000 + tier)]
+    if spec["full"]:
+        out += [("Swimming", 6000), ("Boxing", 5000), ("Courts", 5000)]
+    if spec["football"]:
+        out.append(("Football", 6000))
+    if spec["masseuses"]:
+        out.append(("Massage", 15000 + 5 * tier))
+    return out
+
+
+# The places of a gym, for its first branch: (name, kind, use, service name,
+# extra settings). Other branches have the floor, the studio and the sauna.
+BASIC_PLACES = [
+    ("Gym floor", "floor", "open", "Gym", {}),
+    ("Yoga studio", "studio", "open", "Aerobics", {}),
+    ("Sauna", "sauna", "open", "Sauna", {}),
+]
+FULL_PLACES = [
+    (
+        "Swimming pool",
+        "pool",
+        "slot",
+        "Swimming",
+        {"units": 6, "pool_length_m": 25, "slot_minutes": 45},
+    ),
+    ("Boxing area", "boxing", "slot", "Boxing", {"people_per_unit": 10, "slot_minutes": 60}),
+    ("Basketball court", "court", "slot", "Courts", {"people_per_unit": 10, "slot_minutes": 60}),
+    (
+        "Tennis court",
+        "court",
+        "slot",
+        "Courts",
+        {"units": 2, "people_per_unit": 4, "slot_minutes": 60},
+    ),
+    ("Volleyball court", "court", "slot", "Courts", {"people_per_unit": 12, "slot_minutes": 60}),
+]
+FOOTBALL_PLACE = (
+    "Football pitch",
+    "court",
+    "slot",
+    "Football",
+    {"people_per_unit": 22, "slot_minutes": 90},
+)
+
+ANNOUNCEMENTS = [
+    "Spinning night on Friday at 19:00. Bring a friend for free.",
+    "The sauna is closed on Sunday morning for cleaning.",
+    "New yoga class on Wednesdays at 18:30, beginners welcome.",
+]
 
 # The kinds of massage a gym offers: (name, minutes, share of the base price
 # in thousandths, what to expect). The share keeps the prices sensible whatever
@@ -263,9 +325,6 @@ MASSAGE_TYPES = [
     ("Hot stone", 60, 1250, "Warm stones along the back. Allow ten minutes to settle."),
 ]
 
-# Invented employers with corporate wellness contracts. Any resemblance to a
-# real company is unintended. Contract prices are a share of the member price;
-# branches outside Kigali are cheaper.
 # Employers with corporate wellness contracts. These are real Rwandan
 # institutions, used by name because the founder asked for them, so pilot gyms
 # recognise their world. Every person, number and visit is invented
@@ -273,21 +332,12 @@ MASSAGE_TYPES = [
 # branches outside Kigali are cheaper.
 COMPANIES = [
     {
-        "name": "WASAC",
-        "tin": "",
-        "officer": ("Aimée", "Ingabire"),
-        "officer_phone": "0788100010",
-        "employees": 40,
-        "gyms": ["Ubuzima Health Club", "Umucyo Wellness Centre"],
-        "discount": 0.8,
-    },
-    {
         "name": "REG",
         "tin": "",
         "officer": ("Olivier", "Nshimiyimana"),
         "officer_phone": "0788100011",
-        "employees": 55,
-        "gyms": ["Umucyo Wellness Centre", "Inkingi Fitness Network", "Intare Strength House"],
+        "employees": 40,
+        "gyms": ["Uptownn", "Fitfactory"],
         "discount": 0.8,
     },
     {
@@ -296,16 +346,16 @@ COMPANIES = [
         "officer": ("Claudine", "Mukeshimana"),
         "officer_phone": "0788100012",
         "employees": 25,
-        "gyms": ["Intare Strength House", "Umucyo Wellness Centre"],
+        "gyms": ["Bodymaxi", "Uptownn"],
         "discount": 0.85,
     },
     {
-        "name": "REMA",
+        "name": "RAB",
         "tin": "",
         "officer": ("Jean Paul", "Habimana"),
         "officer_phone": "0788100013",
-        "employees": 15,
-        "gyms": ["Umucyo Wellness Centre"],
+        "employees": 25,
+        "gyms": ["Lapalise", "Fitfactory"],
         "discount": 0.85,
     },
     {
@@ -314,8 +364,17 @@ COMPANIES = [
         "officer": ("Vestine", "Uwamahoro"),
         "officer_phone": "0788100014",
         "employees": 30,
-        "gyms": ["Inkingi Fitness Network", "Umucyo Wellness Centre"],
+        "gyms": ["Wakaa", "Bodymaxi"],
         "discount": 0.85,
+    },
+    {
+        "name": "MININFRA",
+        "tin": "",
+        "officer": ("Aimée", "Ingabire"),
+        "officer_phone": "0788100015",
+        "employees": 20,
+        "gyms": ["Uptownn"],
+        "discount": 0.8,
     },
 ]
 OUTSIDE_KIGALI = {"Musanze", "Huye", "Rubavu"}
@@ -359,8 +418,18 @@ CLASSES = [
     ),
 ]
 
+# Only gyms with a boxing area teach this one.
+BOXING_CLASS = (
+    "Boxing",
+    "Pads, bags and footwork. Gloves and wraps are here; nobody spars on day one.",
+    60,
+    12,
+)
+
 # The weekly pattern: class, weekday (0 = Monday), hour.
 TIMETABLE = [
+    ("Boxing", 1, 19),
+    ("Boxing", 5, 9),
     ("Aerobics", 1, 18),
     ("Aerobics", 3, 18),
     ("Spinning", 0, 6),

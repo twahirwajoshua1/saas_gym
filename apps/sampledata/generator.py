@@ -31,6 +31,7 @@ from apps.gyms import services as gyms
 from apps.gyms.models import Branch, Role, StaffAssignment
 from apps.massage import services as massage
 from apps.massage.models import BookingStatus, MassageBooking
+from apps.members import portal
 from apps.members import services as members
 from apps.members.models import Gender
 from apps.members.services import InvalidDetails, MemberDetails
@@ -42,7 +43,9 @@ from apps.modules.catalog import (
     TRAINING_CLASSES,
 )
 from apps.people import services as people
+from apps.places import services as places
 from apps.sampledata import rwanda
+from apps.training import services as training
 
 DEMO_PASSWORD = "Kigali-demo-2026"
 KIGALI = ZoneInfo("Africa/Kigali")
@@ -85,7 +88,9 @@ class SimGym:
     class_types: dict = field(default_factory=dict)  # class name -> ClassType
     trainer_pages: dict = field(default_factory=dict)  # branch id -> TrainerProfile
     massage_types: dict = field(default_factory=dict)  # massage name -> MassageType
-    masseuses: dict = field(default_factory=dict)  # branch id -> TrainerProfile
+    masseuses: dict = field(default_factory=dict)  # branch id -> [TrainerProfile]
+    places: list = field(default_factory=list)
+    target: int = 0  # members active on the last day
 
 
 @dataclass
@@ -118,6 +123,10 @@ class Generator:
         self.employees = []  # SimEmployee
         self.paydays = {}  # bill id -> day the company pays it
         self.logins = []
+        self.cards = {}  # gym name -> [(member name, card token, order)]
+        self.findings = []  # (what was tried, what should happen, what happened)
+        self.active = {}  # gym name -> members active on the last day
+        self.last_day = timezone.localdate()
 
     # --- Small helpers ---------------------------------------------------------
 
@@ -222,7 +231,7 @@ class Generator:
 
         sim_services = {
             name: members.create_service(by=owner, name=name, price_rwf=price)
-            for name, price in rwanda.SERVICES.get(spec["name"], [])
+            for name, price in rwanda.services_for(spec)
         }
         packages = {
             name: members.create_package(
@@ -247,8 +256,14 @@ class Generator:
                 sim, Role.TRAINER, branch, f"Trainer, {branch.name}"
             )
         self.set_up_classes(sim)
+        self.set_up_places(sim)
+        portal.update_settings(by=owner, friend_percent=10, referral_percent=10)
 
-        total = max(3, round(spec["members"] * self.scale))
+        # More people have joined over time than are active today: some left.
+        # Sales stop adding active members once the target is reached, and the
+        # end of the run tops up any shortfall (see `match_active`).
+        sim.target = max(3, round(spec["active"] * self.scale))
+        total = round(sim.target * 1.4)
         existing = round(total * 0.35)
         sim.arrivals_left = total - existing
         sim.arrivals_per_day = sim.arrivals_left / max(1, self.days)
@@ -278,6 +293,25 @@ class Generator:
         if self.rng.random() < 0.35:
             members.create_card_link(by=by, member=member)
         return sim_member
+
+    def maybe_invited(self, sim: SimGym, sm: SimMember, day: date):
+        """
+        About one newcomer in six was invited by a member: they get the welcome
+        discount on their first month, and their friend earns a reward once
+        that month is paid (billing gives it).
+        """
+        if sm.kind == "dropin" or self.rng.random() > 0.17:
+            return
+        friends = [
+            x for x in sim.people if x is not sm and x.kind != "dropin" and self.is_valid(x, day)
+        ]
+        if not friends:
+            return
+        member = sm.member
+        member.invited_by = self.rng.choice(friends).member
+        member.save(update_fields=["invited_by"])
+        portal.give_welcome_discount(member=member)
+        self.counts["invited"] = self.counts.get("invited", 0) + 1
 
     def package_for(self, sim: SimGym, kind: str):
         p = sim.packages
@@ -310,8 +344,23 @@ class Generator:
         sm.renews = self.rng.random() < RENEW_CHANCE[sm.kind]
         sm.renew_on = end + timedelta(days=self.rng.randint(-3, 4)) if sm.renews else None
 
+    def active_estimate(self, sim: SimGym) -> int:
+        return sum(1 for sm in sim.people if sm.end and sm.end >= self.last_day)
+
+    def would_pass_target(self, sim: SimGym, sm: SimMember, package, day: date) -> bool:
+        """Selling this would add one more member active on the last day than asked for."""
+        if sm.end and sm.end >= self.last_day:
+            return False  # already counted
+        days = {"day": 1, "week": 7, "month": 31, "year": 366}.get(package.duration_unit, 31)
+        if day + timedelta(days=days * package.duration_count) < self.last_day:
+            return False
+        return self.active_estimate(sim) >= sim.target
+
     def sell(self, sim: SimGym, sm: SimMember, by: StaffAssignment, day: date, hour: int):
         package = self.package_for(sim, sm.kind)
+        if self.would_pass_target(sim, sm, package, day):
+            sm.renews, sm.renew_on = False, None
+            return None
         payment = self.payment_for(package.price_rwf)
         with self.at(day, hour, self.rng.randint(0, 59)):
             sale = billing.sell_membership(
@@ -368,10 +417,13 @@ class Generator:
         while sim.arrivals_left >= 1 and sim.arrival_carry >= 1:
             sim.arrivals_left -= 1
             sim.arrival_carry -= 1
+            if (self.last_day - day).days < 31 and self.active_estimate(sim) >= sim.target:
+                continue
             branch_id = self.rng.choice(branches)
             hour = self.rng.randint(8, 19)
             with self.at(day, hour, self.rng.randint(0, 59)):
                 sm = self.new_member(sim, sim.desk[branch_id], branch_id)
+                self.maybe_invited(sim, sm, day)
             if sm.kind != "dropin":
                 self.sell(sim, sm, sim.desk[branch_id], day, hour)
 
@@ -467,9 +519,13 @@ class Generator:
         choices = attendance.choices_for(record.member, record.checked_in_on)
         if not choices:
             return
-        wanted = [choices[0].service]
-        if len(choices) > 1 and self.rng.random() < 0.35:
-            wanted.append(self.rng.choice(choices[1:]).service)
+        # Most people come for the gym floor; some add one other thing.
+        floor = [c for c in choices if c.service.name == "Gym"]
+        first = floor[0] if floor and self.rng.random() < 0.75 else self.rng.choice(choices)
+        wanted = [first.service]
+        others = [c for c in choices if c is not first]
+        if others and self.rng.random() < 0.35:
+            wanted.append(self.rng.choice(others).service)
         try:
             if use_tablet:
                 attendance.record_self_activities(
@@ -684,9 +740,10 @@ class Generator:
         timetable. Members book into it later, as the days are simulated.
         """
         owner = sim.owner
-        for name, expect, minutes, places in rwanda.CLASSES:
+        taught = list(rwanda.CLASSES) + ([rwanda.BOXING_CLASS] if sim.spec["full"] else [])
+        for name, expect, minutes, size in taught:
             sim.class_types[name] = classes.save_class_type(
-                by=owner, name=name, what_to_expect=expect, minutes=minutes, places=places
+                by=owner, name=name, what_to_expect=expect, minutes=minutes, places=size
             )
         for branch_id, staff in sim.trainers.items():
             branch = sim.branches[branch_id]
@@ -730,14 +787,18 @@ class Generator:
             # Each kind is a service too, so company contracts can price it.
             sim.services[name] = made.service
         massage.set_rules(by=owner, cut_off_minutes=120, gap_minutes=10, reminder_minutes=10)
-        # One masseuse per branch, working mornings and late afternoons.
-        for branch_id in sim.desk:
+        # The gym's massage therapists, spread over its branches.
+        branch_ids = list(sim.desk)
+        for number in range(sim.spec["masseuses"]):
+            branch_id = branch_ids[number % len(branch_ids)]
             branch = sim.branches[branch_id]
             person = self.staff(sim, Role.TRAINER, branch, f"Massage therapist, {branch.name}")
             profile = classes.save_trainer(
                 by=owner,
                 staff=person,
-                headline="Deep tissue and sports recovery",
+                headline=self.rng.choice(
+                    ["Deep tissue and sports recovery", "Relaxation and hot stone"]
+                ),
                 about="Sports and deep tissue massage.",
                 takes_personal_sessions=False,
                 gives_massages=True,
@@ -747,7 +808,38 @@ class Generator:
                 trainer=profile,
                 windows=[(day, time(8, 0), time(18, 0), branch) for day in range(0, 6)],
             )
-            sim.masseuses[branch_id] = profile
+            sim.masseuses.setdefault(branch_id, []).append(profile)
+
+    def set_up_places(self, sim):
+        """The floor, studio and sauna everywhere; the rest at a full gym's first branch."""
+        first = True
+        for branch in sim.branches.values():
+            wanted = list(rwanda.BASIC_PLACES)
+            if first and sim.spec["full"]:
+                wanted += rwanda.FULL_PLACES
+            if first and sim.spec["football"]:
+                wanted.append(rwanda.FOOTBALL_PLACE)
+            for name, kind, use, service, extra in wanted:
+                sim.places.append(
+                    places.save_place(
+                        by=sim.owner,
+                        branch=branch,
+                        name=name,
+                        kind=kind,
+                        use=use,
+                        service=sim.services.get(service),
+                        opens_at=time(5, 30),
+                        closes_at=time(21, 30),
+                        **extra,
+                    )
+                )
+            first = False
+
+    @staticmethod
+    def each_masseuse(sim):
+        for branch_id, profiles in sim.masseuses.items():
+            for profile in profiles:
+                yield branch_id, profile
 
     def schedule_classes(self, sims):
         """
@@ -802,7 +894,7 @@ class Generator:
             if not sim.massage_types:
                 continue
             kinds = list(sim.massage_types.values())
-            for branch_id, masseuse in sim.masseuses.items():
+            for branch_id, masseuse in self.each_masseuse(sim):
                 branch = sim.branches[branch_id]
                 people_here = [
                     sm
@@ -852,7 +944,7 @@ class Generator:
             if not sim.massage_types:
                 continue
             kinds = list(sim.massage_types.values())
-            for branch_id, masseuse in sim.masseuses.items():
+            for branch_id, masseuse in self.each_masseuse(sim):
                 branch = sim.branches[branch_id]
                 people_here = [sm for sm in sim.people if sm.branch_id == branch_id]
                 self.rng.shuffle(people_here)
@@ -965,6 +1057,411 @@ class Generator:
                     except (attendance.NotAllowedIn, InvalidDetails):
                         continue
 
+    # --- Filling the gyms to the numbers asked for --------------------------------
+
+    def active_count(self, sim: SimGym, day: date) -> int:
+        return members.memberships_valid_on(sim.gym, day).values("member_id").distinct().count()
+
+    def match_active(self, sims, today: date):
+        """
+        Each gym ends with exactly its number of active members. Any shortfall
+        is people who joined in the last few days (some invited by a friend).
+        """
+        for sim in sims:
+            short = sim.target - self.active_count(sim, today)
+            for _step in range(max(0, short)):
+                day = today - timedelta(days=self.rng.randint(0, 6))
+                branch_id = self.rng.choice(list(sim.desk))
+                with self.at(day, self.rng.randint(8, 18), self.rng.randint(0, 59)):
+                    sm = self.new_member(sim, sim.desk[branch_id], branch_id)
+                    if sm.kind == "dropin":
+                        sm.kind = "regular"
+                    self.maybe_invited(sim, sm, day)
+                    package = self.package_for(sim, sm.kind)
+                    billing.sell_membership(
+                        by=sim.desk[branch_id],
+                        member=sm.member,
+                        package=package,
+                        start_date=day,
+                        idempotency_key=uuid.uuid4(),
+                        payment=self.payment_for(package.price_rwf),
+                    )
+                self.counts["sales"] += 1
+            got = self.active_count(sim, today)
+            if got != sim.target:
+                self.findings.append(
+                    (
+                        f"{sim.gym.name}: active members",
+                        f"{sim.target}",
+                        f"{got} (the simulation could not hit the number exactly)",
+                    )
+                )
+
+    # --- The members' app ---------------------------------------------------------
+
+    def use_the_app(self, sims, today: date):
+        """
+        About four in ten active members use the members' app: they weigh
+        themselves, log lifts and swims, follow plans (some written by their
+        trainer), use the sauna and book pool lanes and courts.
+        """
+        for sim in sims:
+            for number, text in enumerate(self.rng.sample(rwanda.ANNOUNCEMENTS, 2)):
+                with self.at(today - timedelta(days=3 + 9 * number), 9):
+                    portal.post_announcement(by=sim.owner, text=text)
+            users = [
+                sm
+                for sm in sim.people
+                if sm.kind != "dropin" and members.current_membership(sm.member, on=today)
+            ]
+            users = self.rng.sample(users, round(len(users) * 0.4))
+            open_places = [p for p in sim.places if not p.is_booked]
+            booked_places = [p for p in sim.places if p.is_booked]
+            for index, sm in enumerate(users):
+                member = sm.member
+                desk = sim.desk[sm.branch_id]
+                token = members.create_card_link(by=desk, member=member)
+                self.cards.setdefault(sim.gym.name, []).append((member.full_name, token, index))
+                days = attendance.visit_days(member, today - timedelta(weeks=8))
+                if not days:
+                    continue
+                if self.rng.random() < 0.55:
+                    self.weigh(member, days, today)
+                if self.rng.random() < 0.4:
+                    self.lift(sim, sm, days)
+                pool = next((p for p in sim.places if p.kind == "pool"), None)
+                if pool is not None and self.rng.random() < 0.3:
+                    self.swim(member, days, pool)
+                if self.rng.random() < 0.1:
+                    for day in days[-3:]:
+                        minutes = self.rng.randint(24, 40)
+                        training.log_activity(
+                            member=member,
+                            kind="run",
+                            distance_m=str(self.rng.choice([3, 5, 5, 8])),
+                            time_text=f"{minutes}:{self.rng.randrange(60):02d}",
+                            done_on=day,
+                        )
+                self.use_places(sim, member, days, today, open_places, booked_places)
+            self.massage_requests(sim, users, today)
+
+    def weigh(self, member, days, today):
+        kg = self.rng.uniform(55, 98)
+        per_week = self.rng.choice([-0.5, -0.35, -0.2, 0.1, 0.25])
+        seen = set()
+        for day in days:
+            week = day.isocalendar()[1]
+            if week in seen:
+                continue
+            seen.add(week)
+            kg += per_week + self.rng.uniform(-0.4, 0.4)
+            training.log_weight(member=member, kg=f"{kg:.1f}", on=day)
+        if self.rng.random() < 0.5:
+            goal = kg + (-6 if per_week < 0 else 4)
+            training.set_goal(member=member, target_kg=f"{goal:.0f}")
+        self.counts["weights"] = self.counts.get("weights", 0) + len(seen)
+
+    def lift(self, sim, sm, days):
+        member = sm.member
+        exercises = self.rng.choice(
+            [
+                ("Push day", {"Bench press": 40, "Shoulder press": 20, "Dips": 0}),
+                ("Leg day", {"Squat": 60, "Leg press": 100, "Lunges": 10}),
+                ("Pull day", {"Deadlift": 70, "Lat pulldown": 35, "Barbell row": 30}),
+            ]
+        )
+        title, start = exercises
+        plan_rows = [
+            {"name": name, "sets": 3, "reps": 10, "kg": str(kg) if kg else ""}
+            for name, kg in start.items()
+        ]
+        roll = self.rng.random()
+        if roll < 0.3:
+            training.save_plan(
+                member=member, name=title, exercises=plan_rows, by=sim.trainers[sm.branch_id]
+            )
+        elif roll < 0.7:
+            training.save_plan(member=member, name=title, exercises=plan_rows)
+        step = 0
+        for day in days[::2][-10:]:
+            with self.at(day, 7, 30):
+                workout = training.open_session(member, title=title)
+                for name, kg in start.items():
+                    weight = kg + 2.5 * (step // 2) if kg else 0
+                    for set_no in range(1, 4):
+                        training.log_set(
+                            member=member,
+                            workout=workout,
+                            exercise=name,
+                            kg=str(weight),
+                            reps=self.rng.choice([8, 10, 10, 12]),
+                            set_no=set_no,
+                        )
+                training.finish_session(member=member, workout=workout)
+            step += 1
+            self.counts["workouts"] = self.counts.get("workouts", 0) + 1
+
+    def swim(self, member, days, pool):
+        pace = self.rng.uniform(32, 55)  # seconds per 25 m lap
+        for day in days[-6:]:
+            laps = self.rng.choice([20, 30, 40, 40, 60])
+            seconds = int(laps * pace)
+            pace *= 0.985
+            training.log_activity(
+                member=member,
+                kind="swim",
+                laps=laps,
+                lap_length_m=pool.pool_length_m or 25,
+                time_text=f"{seconds // 60}:{seconds % 60:02d}",
+                done_on=day,
+            )
+            self.counts["swims"] = self.counts.get("swims", 0) + 1
+
+    def use_places(self, sim, member, days, today, open_places, booked_places):
+        """Sauna and floor walk-ins on recent visit days; bookings past and coming."""
+        recent = [d for d in days if (today - d).days <= 14]
+        for day in recent:
+            if open_places and self.rng.random() < 0.3:
+                place = self.rng.choice(open_places)
+                with self.at(day, 18, self.rng.randint(0, 50)):
+                    try:
+                        places.check_in(member=member, place=place)
+                        self.counts["place_visits"] = self.counts.get("place_visits", 0) + 1
+                    except places.NotAllowed:
+                        self.counts["place_refused"] = self.counts.get("place_refused", 0) + 1
+            if booked_places and self.rng.random() < 0.25:
+                with self.at(day, 5, 45):
+                    self.book_a_place(member, self.rng.choice(booked_places), day)
+        if booked_places and self.rng.random() < 0.3:
+            ahead = today + timedelta(days=self.rng.randint(0, 6))
+            self.book_a_place(member, self.rng.choice(booked_places), ahead)
+
+    def book_a_place(self, member, place, day):
+        free = places.free_times(place, day)
+        if not free:
+            return
+        slot = self.rng.choice(free)
+        try:
+            places.book(member=member, place=place, day=day, at=slot.at)
+            self.counts["place_bookings"] = self.counts.get("place_bookings", 0) + 1
+        except places.NotAllowed:
+            self.counts["place_refused"] = self.counts.get("place_refused", 0) + 1
+        except (places.PlaceFull, places.TooLate, InvalidDetails):
+            pass
+
+    def massage_requests(self, sim, users, today):
+        """Two members asked for a massage from the app; the desk has not answered yet."""
+        pairs = list(self.each_masseuse(sim))
+        if not pairs or not sim.massage_types or not users:
+            return
+        for _step in range(2):
+            branch_id, masseuse = self.rng.choice(pairs)
+            kind = self.rng.choice(list(sim.massage_types.values()))
+            day = today + timedelta(days=self.rng.randint(1, 4))
+            free = massage.free_slots(
+                sim.gym,
+                branch=sim.branches[branch_id],
+                massage_type=kind,
+                day=day,
+                masseuse=masseuse,
+            )
+            if not free:
+                continue
+            try:
+                massage.request_as_member(
+                    member=self.rng.choice(users).member,
+                    massage_type=kind,
+                    masseuse=masseuse,
+                    branch=sim.branches[branch_id],
+                    day=day,
+                    at=self.rng.choice(free).at,
+                )
+                self.counts["massage_requests"] = self.counts.get("massage_requests", 0) + 1
+            except InvalidDetails:
+                continue
+
+    # --- Awkward cases, where bugs hide -----------------------------------------
+
+    def awkward_cases(self, sims, today: date):
+        """
+        Things that happen at a real gym and are easy to get wrong. Each one is
+        tried through the real rules, and what happened is written down next to
+        what should happen, for a person to read.
+        """
+        by_name = {sim.gym.name: sim for sim in sims}
+        full = next(sim for sim in sims if sim.spec["full"])
+        pool = next(p for p in full.places if p.kind == "pool")
+
+        def note(case, expected, action):
+            try:
+                happened = action()
+            except Exception as error:  # written down, not hidden: that is the point
+                happened = f"refused: {type(error).__name__} {error}".strip()
+            self.findings.append((case, expected, happened))
+
+        lapsed = next(
+            (sm for sm in full.people if not members.current_membership(sm.member, on=today)),
+            None,
+        )
+        if lapsed is not None:
+            note(
+                "A member whose membership ended scans in at the tablet",
+                "refused, and the desk sees why",
+                lambda: str(
+                    attendance.self_check_in(
+                        gym=full.gym, branch=full.branches[lapsed.branch_id], member=lapsed.member
+                    )
+                ),
+            )
+            note(
+                "A member whose membership ended books a pool lane in the app",
+                "refused",
+                lambda: str(
+                    places.book(
+                        member=lapsed.member,
+                        place=pool,
+                        day=today + timedelta(days=1),
+                        at=places.free_times(pool, today + timedelta(days=1))[0].at,
+                    )
+                ),
+            )
+
+        active = [
+            sm
+            for sm in full.people
+            if sm.kind in ("regular", "long")
+            and (m := members.current_membership(sm.member, on=today))
+            and (m.end_date - today).days > 20
+        ]
+        if active:
+            frozen = active[0]
+
+            def freeze_then_book():
+                membership = members.current_membership(frozen.member, on=today)
+                members.freeze_membership(
+                    by=full.owner,
+                    membership=membership,
+                    start=today,
+                    days=10,
+                    reason="Travelling for work",
+                )
+                tomorrow = today + timedelta(days=1)
+                return str(
+                    places.book(
+                        member=frozen.member,
+                        place=pool,
+                        day=tomorrow,
+                        at=places.free_times(pool, tomorrow)[0].at,
+                    )
+                )
+
+            note(
+                "A member who froze their membership today books a pool lane for tomorrow",
+                "refused while frozen",
+                freeze_then_book,
+            )
+
+        day_after = today + timedelta(days=2)
+        first = places.free_times(pool, day_after)[0].at
+        people = [
+            sm.member for sm in full.people if members.current_membership(sm.member, on=today)
+        ]
+
+        def fill_the_pool():
+            booked = 0
+            for member in people:
+                try:
+                    places.book(member=member, place=pool, day=day_after, at=first)
+                    booked += 1
+                except places.PlaceFull:
+                    return f"{booked} lanes booked, then the next person was told it is full"
+                except places.NotAllowed:
+                    continue
+            return f"{booked} booked and nobody was refused"
+
+        note(
+            f"Everybody tries to book the pool at {first:%H:%M} (it has {pool.units} lanes)",
+            f"{pool.units} booked, the next person told it is full",
+            fill_the_pool,
+        )
+
+        bodymaxi, wakaa = by_name.get("Bodymaxi"), by_name.get("Wakaa")
+        if bodymaxi and wakaa and bodymaxi.people:
+            someone = bodymaxi.people[0].member
+
+            def join_second_gym():
+                twin = members.register_member(
+                    by=wakaa.desk[next(iter(wakaa.desk))],
+                    phone=someone.person.phone,
+                    details=MemberDetails(full_name=someone.full_name),
+                )
+                same = twin.person_id == someone.person_id
+                return f"registered; {'same person in both gyms' if same else 'a second person'}"
+
+            note(
+                "A Bodymaxi member also joins Wakaa with the same phone number",
+                "allowed; one person, two memberships, each gym sees only its own",
+                join_second_gym,
+            )
+
+        leaver = next((se for se in self.employees if se.employee.is_active), None)
+        if leaver is not None:
+
+            def leave_then_come():
+                corporate.remove_employee(by=leaver.officer, employee=leaver.employee)
+                result = corporate.check_in_employee(
+                    by=leaver.sim.desk[leaver.branch_id],
+                    employee=leaver.employee,
+                    service_ids=[leaver.sim.services["Gym"].id],
+                    phone_code_ok=True,
+                )
+                return f"let in: {result}"
+
+            note(
+                "A company removes an employee who left, then they come to the gym",
+                "refused at the desk",
+                leave_then_come,
+            )
+
+        from apps.members.models import Reward, RewardKind
+
+        reward = (
+            Reward.objects.filter(gym__in=[s.gym for s in sims], kind=RewardKind.INVITE)
+            .select_related("invited", "gym")
+            .first()
+        )
+        if reward is not None:
+            sim = next(s for s in sims if s.gym.pk == reward.gym_id)
+
+            def reverse_after_reward():
+                from apps.billing.models import Payment
+
+                payment = next(
+                    (
+                        p
+                        for p in Payment.objects.for_gym(sim.gym)
+                        .filter(member=reward.invited)
+                        .order_by("created_at")
+                        if not p.is_reversed
+                    ),
+                    None,
+                )
+                if payment is None:
+                    return "no payment found to reverse"
+                billing.reverse_payment(
+                    by=sim.owner, payment=payment, reason="The MoMo payment bounced"
+                )
+                reward.refresh_from_db()
+                return "payment reversed; the friend's reward " + (
+                    "is still there to use" if reward.used_on is None else "was already used"
+                )
+
+            note(
+                "The invited friend's payment is reversed after their friend earned a reward",
+                "open question 13: decide whether the reward should go",
+                reverse_after_reward,
+            )
+
     # --- Shifts and the desk ------------------------------------------------------
 
     def close_shifts(self, sims, day: date, today: date):
@@ -997,6 +1494,7 @@ class Generator:
         self.real_now = timezone.localtime().astimezone(KIGALI) - timedelta(minutes=2)
         today = timezone.localdate()
         start = today - timedelta(days=self.days)
+        self.last_day = today
 
         with self.at(start, 7):
             admin = people.find_person_by_phone(rwanda.PLATFORM_ADMIN_PHONE)
@@ -1053,4 +1551,13 @@ class Generator:
             self.sell_ticketbooks(sims)
             self.waiting_signups(sims)
             self.bring_friends(sims, today)
+        with transaction.atomic():
+            self.match_active(sims, today)
+        self.log("Members' app: weights, lifts, swims, places")
+        with transaction.atomic():
+            self.use_the_app(sims, today)
+        with transaction.atomic():
+            self.awkward_cases(sims, today)
+        for sim in sims:
+            self.active[sim.gym.name] = self.active_count(sim, today)
         return self.counts

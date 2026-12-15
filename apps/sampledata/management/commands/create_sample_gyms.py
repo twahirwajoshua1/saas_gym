@@ -1,7 +1,11 @@
 """
-Creates five invented Rwandan gyms (with 1, 2, 3, 4 and 5 branches), their
-staff, packages and members, and weeks of history: sales, payments, renewals,
-freezes and check-ins.
+Creates the five sample gyms (Uptownn, Fitfactory, Bodymaxi, Lapalise, Wakaa),
+their staff, massage therapists, places, packages and members, five company
+customers, and weeks of history: sales, payments, renewals, freezes, check-ins,
+classes, massages, and members using the app (weights, lifts, swims, bookings).
+
+At the end it prints the logins, a few members' app links, how many members are
+active in each gym, and what happened in the awkward cases it tried.
 
     python manage.py create_sample_gyms
     python manage.py create_sample_gyms --days 30 --scale 0.5     (smaller and faster)
@@ -65,4 +69,18 @@ class Command(BaseCommand):
         usernames = dict(User.objects.values_list("phone", "username"))
         for gym, role, name, number in generator.logins:
             username = usernames.get(normalize_phone(number), "")
-            self.stdout.write(f"  {gym:<26} {role:<32} {name:<28} {username}")
+            self.stdout.write(f"  {gym:<12} {role:<36} {name:<26} {username}")
+
+        self.stdout.write("\nActive members today:")
+        for spec in rwanda.GYMS:
+            got = generator.active.get(spec["name"])
+            self.stdout.write(f"  {spec['name']:<12} {got}")
+
+        self.stdout.write("\nMembers' app, open on a phone (add the server address in front):")
+        for gym_name, cards in generator.cards.items():
+            for name, token, _order in cards[:3]:
+                self.stdout.write(f"  {gym_name:<12} {name:<26} /card/{token}/")
+
+        self.stdout.write("\nAwkward cases tried:")
+        for case, expected, happened in generator.findings:
+            self.stdout.write(f"  - {case}\n      should: {expected}\n      did:    {happened}")

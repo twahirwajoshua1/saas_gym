@@ -11,13 +11,17 @@ import io
 import pytest
 from django.core.management import CommandError, call_command
 from django.db.models import Sum
+from django.utils import timezone
 
 from apps.billing import services as billing
 from apps.billing.models import Allocation, Invoice, Payment
+from apps.classes.models import TrainerProfile
 from apps.gyms.models import Branch, Gym, StaffAssignment
+from apps.members import services as members
 from apps.members.models import Member
 from apps.people.models import Person
 from apps.people.phones import RWANDA_MOBILE_PATTERN
+from apps.places.models import Place
 from apps.sampledata import rwanda
 
 pytestmark = pytest.mark.django_db
@@ -29,10 +33,22 @@ def test_sample_gyms(settings):
 
     call_command("create_sample_gyms", "--days", "8", "--scale", "0.1", stdout=out)
 
-    # Five gyms with 1, 2, 3, 4 and 5 branches.
+    # The five gyms asked for: two with two branches, each with exactly its
+    # number of active members (scaled down for the test).
     gyms = list(Gym.objects.all())
-    assert len(gyms) == 5
-    assert sorted(Branch.objects.for_gym(g).count() for g in gyms) == [1, 2, 3, 4, 5]
+    assert sorted(g.name for g in gyms) == sorted(s["name"] for s in rwanda.GYMS)
+    assert sorted(Branch.objects.for_gym(g).count() for g in gyms) == [1, 1, 1, 2, 2]
+    for spec in rwanda.GYMS:
+        gym = next(g for g in gyms if g.name == spec["name"])
+        valid = members.memberships_valid_on(gym, timezone.localdate())
+        assert valid.values("member_id").distinct().count() == max(3, round(spec["active"] * 0.1))
+        therapists = TrainerProfile.objects.for_gym(gym).filter(gives_massages=True).count()
+        assert therapists == spec["masseuses"]
+        kinds = set(Place.objects.for_gym(gym).values_list("kind", flat=True))
+        assert ("pool" in kinds) == spec["full"]
+        pitch = Place.objects.for_gym(gym).filter(name="Football pitch").exists()
+        assert pitch == spec["football"]
+    assert "Awkward cases tried" in out.getvalue()
     assert "Every login below uses the password" in out.getvalue()
 
     for gym in gyms:
