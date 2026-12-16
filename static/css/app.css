@@ -550,3 +550,62 @@ details.quiet[open] > summary { color: var(--accent); }
 .apply-to { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .apply-to label { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
 .apply-to input[type="radio"] { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }
+
+/* --- 21. Tick boxes, foldable cards, number boxes ---
+   A tick box is a small square next to its word, everywhere. A list of them
+   sits in tidy columns rather than one per line across the page. */
+.field input[type="checkbox"], .field input[type="radio"],
+.fac input { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.field label:has(> input[type="checkbox"]), .field label:has(> input[type="radio"]) { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.field > div:has(> div > label > input[type="checkbox"]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--sunken); }
+.field > div:has(> div > label > input[type="radio"]) { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.fac-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.fac { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; font-weight: 500; font-size: 0.88rem; }
+.fac:has(input:checked) { border-color: var(--accent-line); background: var(--accent-soft); }
+
+.shell details.fold, details.fold { padding: 0; }
+details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px 12px 38px; position: relative; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: ""; position: absolute; left: 16px; top: 50%; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(-45deg); transition: transform .15s; }
+details.fold[open] > summary::before { transform: translateY(-50%) rotate(45deg); }
+details.fold > summary > span:first-child { display: flex; flex-direction: column; gap: 1px; }
+details.fold > summary .sub { font-size: 0.8rem; color: var(--muted); font-weight: 400; margin: 0; }
+details.fold > summary:hover { background: var(--sunken); border-radius: var(--radius); }
+details.fold[open] > summary { border-bottom: 1px solid var(--line); }
+details.fold > :not(summary) { margin: 12px 16px; }
+details.fold > .table-wrap { margin: 4px 16px 12px; }
+.data td.item-actions { display: table-cell; white-space: nowrap; text-align: right; }
+.data td.item-actions > * + * { margin-left: 6px; }
+details.fold > .table-wrap, details.fold > .item-list { margin-top: 4px; }
+
+.num-input { font: inherit; width: 96px; min-height: 32px; padding: 4px 8px; text-align: right; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); font-variant-numeric: tabular-nums; }
+.num-input:focus { outline: 2px solid var(--accent-line); border-color: var(--accent); }
+.num-input.num-small { width: 72px; }
+.num-input.is-wrong { border-color: var(--danger); background: var(--danger-bg); }
+.price-grid td, .price-grid th { padding-top: 6px; padding-bottom: 6px; }
+.inline-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.inline-add .num-input { width: 130px; }
+.inline-add input[name="name"] { font: inherit; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: 6px; width: 220px; }
+
+/* "← Settings" above every settings page. */
+.up-link { font-size: 0.82rem; font-weight: 600; display: inline-flex; gap: 4px; align-items: center; margin-bottom: -8px; }
+.shell .form-compact .form-row.form-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .shell .form-compact .form-row.form-row-3 { grid-template-columns: 1fr; } }
+
+/* Staff list: one line per person, the role as a coloured label. */
+.avatar-sm { width: 26px; height: 26px; font-size: 0.68rem; }
+.staff-table .pname { display: inline-flex; align-items: center; gap: 8px; }
+.staff-table code { font-size: 0.82rem; background: var(--sunken); padding: 1px 6px; border-radius: 4px; }
+.staff-table tr.is-off td { color: var(--muted); }
+.role { display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--sunken); color: var(--ink-2); white-space: nowrap; }
+.role-owner { background: #f2edfb; color: #5f43a1; }
+.role-branch_manager { background: var(--accent-soft); color: var(--accent-dark); }
+.role-receptionist { background: #e9f6ee; color: #0e6b3d; }
+.role-trainer { background: var(--warn-bg); color: var(--warn-ink); }
+.btn-quiet { color: var(--muted); }
+.btn-quiet:hover { color: var(--danger); border-color: var(--danger); }
+
+/* A plain text box written straight into a page (not through a form field):
+   same look as every other box. */
+:where(.shell .content) input:where([type="text"], [type="search"], [type="email"], [type="tel"], :not([type])) { font: inherit; min-height: 34px; padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); }
+.shell .field input, .shell .field select { min-height: 38px; padding-top: 6px; padding-bottom: 6px; }

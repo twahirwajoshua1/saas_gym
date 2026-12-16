@@ -40,7 +40,7 @@ class PackageForm(forms.Form):
         queryset=Service.objects.none(),
         to_field_name="public_id",
         widget=forms.CheckboxSelectMultiple,
-        help_text=_("Tick every service the buyer may use."),
+        help_text=_("Tick what the buyer may use."),
     )
     kind = forms.ChoiceField(
         label=_("How it works"),
@@ -57,7 +57,7 @@ class PackageForm(forms.Form):
         min_value=1,
         max_value=999,
         required=False,
-        help_text=_("Only for a number of visits, for example 15."),
+        help_text=_("Only for a number of visits."),
     )
     duration_count = forms.IntegerField(
         label=_("Lasts for"), min_value=1, max_value=999, required=False
@@ -77,8 +77,7 @@ class PackageForm(forms.Form):
     price_rwf = forms.CharField(
         label=_("Price (RWF)"),
         max_length=15,
-        help_text=_("Whole francs, for example 30000"),
-        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "data-number": ""}),
     )
     is_trial = forms.BooleanField(
         label=_("This is a trial pass"),
@@ -222,7 +221,7 @@ class ServiceForm(forms.Form):
         label=_("Price for one session (RWF)"),
         max_length=15,
         help_text=_("What a member pays for one use. Company contracts set their own prices."),
-        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "data-number": ""}),
     )
 
     def clean_price_rwf(self):

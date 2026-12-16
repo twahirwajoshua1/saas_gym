@@ -9,7 +9,7 @@
       <p class="kiosk-text">{% translate "Type the 6-digit code shown to the gym owner under Settings → Entrance tablets." %}</p>
       {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
       <label class="visually-hidden" for="code">{% translate "Code" %}</label>
-      <input id="code" name="code" inputmode="numeric" autocomplete="off" maxlength="6" autofocus
+      <input id="code" name="code" inputmode="numeric" data-number autocomplete="off" maxlength="6" autofocus
              style="font:inherit;font-size:2.4rem;letter-spacing:.3em;text-align:center;min-height:80px;border-radius:14px;border:2px solid #3a4458;background:#151b27;color:#fff">
       <button type="submit" class="btn btn-primary btn-big">{% translate "Connect" %}</button>
     </form>

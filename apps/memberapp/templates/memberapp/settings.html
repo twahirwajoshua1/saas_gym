@@ -2,12 +2,12 @@
 {% load i18n icons %}
 {% block title %}{% translate "Members' app" %} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'gyms:settings' %}">{% icon "back" 16 %}{% translate "Settings" %}</a>
   <div class="page-head"><div><h1>{% translate "Members' app" %}</h1>
     <p class="sub">{% translate "How members check in, and the numbers behind streaks and invites. The starting values are only starting values: change them to what your gym wants to give." %}</p></div></div>
   {% include "components/messages.html" %}
-  <section class="card stack">
-    <h2>{% translate "Places and the invite picture" %}</h2>
+  <details class="card fold">
+    <summary><span><strong>{% translate "Places and the invite picture" %}</strong></span></summary>
+    <div class="stack">
     <p class="small muted">{% translate "Write down your pool, sauna, courts and the rest, and which packages let members use them." %}</p>
     <div class="form-actions"><a class="btn" href="{% url 'memberapp:places_admin' %}">{% translate "Your places" %}</a></div>
     <form method="post" action="{% url 'memberapp:invite_photo_upload' %}" enctype="multipart/form-data" class="stack">
@@ -15,11 +15,12 @@
       <div class="field"><label for="ip">{% translate "A photo for the members' Invite page (your own members or your gym)" %}</label><input id="ip" type="file" name="photo" accept="image/*"></div>
       <div class="form-actions"><button class="btn" type="submit">{% translate "Save picture" %}</button></div>
     </form>
-  </section>
+  </div></details>
   <form method="post" class="stack-lg">
     {% csrf_token %}
-    <section class="card stack">
-      <h2>{% translate "Checking in" %}</h2>
+    <details class="card fold" open>
+      <summary><span><strong>{% translate "Checking in" %}</strong></span></summary>
+      <div class="stack">
       <p class="small muted">{% translate "Reception can always scan a member's QR code. This chooses what members can do on their own." %}</p>
       {% for value, label in choices %}
         <label class="row"><input type="radio" name="self_check_in" value="{{ value }}" {% if rules.self_check_in == value %}checked{% endif %}> {{ label }}</label>
@@ -28,36 +29,40 @@
       <div class="form-row">
         <div class="field"><label for="lat">{% translate "Gym latitude" %}</label><input id="lat" name="gym_latitude" value="{{ rules.gym_latitude|default_if_none:'' }}" inputmode="decimal"></div>
         <div class="field"><label for="lon">{% translate "Gym longitude" %}</label><input id="lon" name="gym_longitude" value="{{ rules.gym_longitude|default_if_none:'' }}" inputmode="decimal"></div>
-        <div class="field"><label for="rad">{% translate "How near (metres)" %}</label><input id="rad" name="radius_metres" value="{{ rules.radius_metres }}" inputmode="numeric"></div>
+        <div class="field"><label for="rad">{% translate "How near (metres)" %}</label><input id="rad" name="radius_metres" value="{{ rules.radius_metres }}" inputmode="numeric" data-number></div>
       </div>
       <button type="button" class="btn btn-small" id="here">{% translate "Use this device's location (stand in the gym)" %}</button>
       {% if rules.location_check and rules.gym_latitude is None %}<p class="notice notice-warn">{% translate "The location check is on but the gym's location is not set, so it is not being checked yet." %}</p>{% endif %}
-    </section>
+    </div></details>
 
-    <section class="card stack">
-      <h2>{% translate "Member photos" %}</h2>
+    <details class="card fold">
+      <summary><span><strong>{% translate "Member photos" %}</strong></span></summary>
+      <div class="stack">
       <label class="row"><input type="checkbox" name="photos_on" {% if rules.photos_on %}checked{% endif %}> {% translate "Show each member's photo on the live list and on their check-in screen. Staff take it at registration, with the member's agreement." %}</label>
-    </section>
+    </div></details>
 
-    <section class="card stack">
-      <h2>{% translate "Streak" %}</h2>
+    <details class="card fold">
+      <summary><span><strong>{% translate "Streak" %}</strong></span></summary>
+      <div class="stack">
       <div class="form-row">
-        <div class="field"><label for="vpw">{% translate "Visits that make a week count" %}</label><input id="vpw" name="streak_visits_per_week" value="{{ rules.streak_visits_per_week }}" inputmode="numeric"></div>
-        <div class="field"><label for="srp">{% translate "Streak reward: % off one month" %}</label><input id="srp" name="streak_reward_percent" value="{{ rules.streak_reward_percent }}" inputmode="numeric"></div>
-        <div class="field"><label for="srw">{% translate "…after this many weeks in a row" %}</label><input id="srw" name="streak_reward_weeks" value="{{ rules.streak_reward_weeks }}" inputmode="numeric"></div>
+        <div class="field"><label for="vpw">{% translate "Visits that make a week count" %}</label><input id="vpw" name="streak_visits_per_week" value="{{ rules.streak_visits_per_week }}" inputmode="numeric" data-number></div>
+        <div class="field"><label for="srp">{% translate "Streak reward: % off one month" %}</label><input id="srp" name="streak_reward_percent" value="{{ rules.streak_reward_percent }}" inputmode="numeric" data-number></div>
+        <div class="field"><label for="srw">{% translate "…after this many weeks in a row" %}</label><input id="srw" name="streak_reward_weeks" value="{{ rules.streak_reward_weeks }}" inputmode="numeric" data-number></div>
       </div>
       <p class="small muted">{% translate "0% means no streak reward." %}</p>
-    </section>
+    </div></details>
 
-    <section class="card stack">
-      <h2>{% translate "Invite a friend" %}</h2>
-      <div class="field"><label for="rp">{% translate "Discount for the member who invites (% off one month)" %}</label><input id="rp" name="referral_percent" value="{{ rules.referral_percent }}" inputmode="numeric"></div>
+    <details class="card fold">
+      <summary><span><strong>{% translate "Invite a friend" %}</strong></span></summary>
+      <div class="stack">
+      <div class="field"><label for="rp">{% translate "Discount for the member who invites (% off one month)" %}</label><input id="rp" name="referral_percent" value="{{ rules.referral_percent }}" inputmode="numeric" data-number></div>
       <p class="small muted">{% translate "Given after the friend joins and pays for a full month. 0% turns the offer off." %}</p>
-      <div class="field"><label for="fp">{% translate "Discount for the friend who was invited (% off their first month)" %}</label><input id="fp" name="friend_percent" value="{{ rules.friend_percent }}" inputmode="numeric"></div>
+      <div class="field"><label for="fp">{% translate "Discount for the friend who was invited (% off their first month)" %}</label><input id="fp" name="friend_percent" value="{{ rules.friend_percent }}" inputmode="numeric" data-number></div>
       <p class="small muted">{% translate "Taken off when the friend buys their first monthly membership. 0% gives them nothing extra." %}</p>
-    </section>
-    <section class="card stack">
-      <h2>{% translate "Contact and paying" %}</h2>
+    </div></details>
+    <details class="card fold">
+      <summary><span><strong>{% translate "Contact and paying" %}</strong></span></summary>
+      <div class="stack">
       <p class="small muted">{% translate "Shown to members. Paying is done on the member's own phone to your own mobile money: nothing is connected to a provider yet, and reception still confirms each payment." %}</p>
       <div class="form-row">
         <div class="field"><label for="cp">{% translate "Reception phone" %}</label><input id="cp" name="contact_phone" value="{{ rules.contact_phone }}" inputmode="tel"></div>
@@ -68,26 +73,28 @@
         <div class="field"><label for="md">{% translate "Dial string with {amount} (optional)" %}</label><input id="md" name="momo_dial" value="{{ rules.momo_dial }}" placeholder="*182*8*1*123456*{amount}#"></div>
       </div>
       <p class="small muted">{% translate "Copy the dial string from your mobile money provider. We do not guess one: if it is empty, members are told where to pay and the Pay button is not shown." %}</p>
-    </section>
+    </div></details>
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
   </form>
 
-  <section class="card stack">
-    <h2>{% translate "Announcements" %}</h2>
+  <details class="card fold">
+    <summary><span><strong>{% translate "Announcements" %}</strong></span></summary>
+    <div class="stack">
     <form method="post" action="{% url 'memberapp:announce' %}" class="row">{% csrf_token %}
       <input name="text" maxlength="300" class="grow" placeholder="{% translate 'For example: Closed on Friday for Heroes Day' %}" required>
       <button class="btn btn-primary" type="submit">{% translate "Post" %}</button></form>
     <ul class="item-list">{% for n in notes %}<li><div class="item-main">{{ n.text }}<span class="small muted">{{ n.created_at|date:"j M" }}</span></div>
       <form method="post" action="{% url 'memberapp:unannounce' n.pk %}">{% csrf_token %}<button class="btn btn-small" type="submit">{% translate "Remove" %}</button></form></li>{% endfor %}</ul>
-  </section>
+  </div></details>
 
-  <section class="card stack">
-    <h2>{% translate "Printed check-in cards" %}</h2>
+  <details class="card fold">
+    <summary><span><strong>{% translate "Printed check-in cards" %}</strong></span></summary>
+    <div class="stack">
     <p class="small muted">{% translate "Print one for each branch and stick it where members walk in. Two cards at a busy door keep the queue short." %}</p>
     {% for b in branches %}<a class="btn" href="{% url 'memberapp:wall_card' b.public_id %}" target="_blank" rel="noopener">{% blocktranslate with n=b.name %}Print the card for {{ n }}{% endblocktranslate %}</a>{% endfor %}
     <form method="post" action="{% url 'memberapp:new_print_code' %}">{% csrf_token %}
       <button type="submit" class="btn btn-small">{% translate "Make a new code (old prints stop working)" %}</button></form>
-  </section>
+  </div></details>
   <script>
     document.getElementById("here").addEventListener("click", function () {
       navigator.geolocation && navigator.geolocation.getCurrentPosition(function (p) {

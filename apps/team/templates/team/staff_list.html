@@ -1,67 +1,71 @@
 {% extends "layouts/gym.html" %}
-{% load i18n phones %}
+{% load i18n phones money icons %}
 {% block title %}{% translate "Staff" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
       <h1>{% translate "Staff" %}</h1>
-      <p class="muted">{% translate "Who can sign in to this gym, and what they can do." %}</p>
+      <p class="sub">{% blocktranslate count n=rows|length %}{{ n }} person can sign in to this gym.{% plural %}{{ n }} people can sign in to this gym.{% endblocktranslate %}</p>
     </div>
-    <div class="actions"><a class="btn btn-primary" href="{% url 'team:staff_add' %}">{% translate "Add staff" %}</a></div>
+    <div class="actions"><a class="btn btn-primary" href="{% url 'team:staff_add' %}">{% icon "plus" 16 %}{% translate "Add staff" %}</a></div>
   </div>
+
   {# Thirty staff over four branches is a list nobody reads. #}
-  <form method="get" class="card stack" style="margin-bottom:12px">
-    <div class="form-row">
-      <div class="field">
-        <label for="branch">{% translate "Branch" %}</label>
-        <select id="branch" name="branch" onchange="this.form.submit()">
-          <option value="">{% translate "Every branch" %}</option>
-          {% for b in branches %}<option value="{{ b.public_id }}" {% if b == branch %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label for="role">{% translate "Role" %}</label>
-        <select id="role" name="role" onchange="this.form.submit()">
-          <option value="">{% translate "Every role" %}</option>
-          {% for value, label in roles %}<option value="{{ value }}" {% if value == role %}selected{% endif %}>{{ label }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label>&nbsp;</label>
-        <noscript><button type="submit" class="btn">{% translate "Filter" %}</button></noscript>
-        {% if filtered %}<a class="btn" href="{% url 'team:staff_list' %}">{% translate "Clear" %}</a>{% endif %}
-      </div>
-    </div>
+  <form method="get" class="filter-bar">
+    <select name="branch" onchange="this.form.submit()" aria-label="{% translate 'Branch' %}">
+      <option value="">{% translate "Every branch" %}</option>
+      {% for b in branches %}<option value="{{ b.public_id }}" {% if b == branch %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+    </select>
+    <select name="role" onchange="this.form.submit()" aria-label="{% translate 'Role' %}">
+      <option value="">{% translate "Every role" %}</option>
+      {% for value, label in roles %}<option value="{{ value }}" {% if value == role %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <noscript><button type="submit" class="btn btn-small">{% translate "Filter" %}</button></noscript>
+    {% if filtered %}<a class="btn btn-small" href="{% url 'team:staff_list' %}">{% translate "Clear" %}</a>{% endif %}
   </form>
 
-  <div class="card">
-    <ul class="item-list">
-      {% for row in rows %}
-        {% with a=row.assignment %}
-          <li>
-            <div class="item-main">
-              <strong>{{ a.person.full_name }}{% if a.pk == assignment.pk %} ({% translate "you" %}){% endif %}</strong>
-              <span class="muted small">
-                {% if row.username %}{% translate "Username" %}: <strong>{{ row.username }}</strong> · {% endif %}{{ a.person.phone|phone }} · {{ a.get_role_display }}{% if a.branch %} · {{ a.branch.name }}{% endif %}
-                {% if row.has_login %} · {% if row.last_login %}{% blocktranslate with day=row.last_login|date:"j M Y" %}last signed in {{ day }}{% endblocktranslate %}{% else %}{% translate "has not signed in yet" %}{% endif %}{% endif %}
-              </span>
-            </div>
-            <div class="item-actions">
-              {% if not a.is_active %}
-                <span class="badge badge-off">{% translate "No access" %}</span>
-              {% elif a.pk != assignment.pk %}
-                <a class="btn btn-small" href="{% url 'team:staff_edit' a.person.public_id %}">{% translate "Change role" %}</a>
-                <form method="post" action="{% url 'team:staff_remove' a.person.public_id %}" class="inline-form">
-                  {% csrf_token %}<button type="submit" class="btn btn-small">{% translate "Remove" %}</button>
-                </form>
-              {% endif %}
-            </div>
-          </li>
-        {% endwith %}
-      {% empty %}
-        <li><p class="muted">{% translate "Nobody matches that. Clear the filter to see everyone." %}</p></li>
-      {% endfor %}
-    </ul>
+  <div class="card card-flush">
+    <div class="table-wrap">
+      <table class="data staff-table">
+        <thead>
+          <tr>
+            <th>{% translate "Name" %}</th>
+            <th>{% translate "Role" %}</th>
+            <th>{% translate "Branch" %}</th>
+            <th>{% translate "Username" %}</th>
+            <th>{% translate "Phone" %}</th>
+            <th>{% translate "Last signed in" %}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            {% with a=row.assignment %}
+              <tr {% if not a.is_active %}class="is-off"{% endif %}>
+                <td><span class="pname"><span class="avatar avatar-sm">{{ a.person.full_name|initials }}</span><strong>{{ a.person.full_name }}</strong>{% if a.pk == assignment.pk %} <span class="small muted">({% translate "you" %})</span>{% endif %}</span></td>
+                <td><span class="role role-{{ a.role }}">{{ a.get_role_display }}</span></td>
+                <td>{% if a.branch %}{{ a.branch.name }}{% else %}<span class="muted">{% translate "All branches" %}</span>{% endif %}</td>
+                <td>{% if row.username %}<code>{{ row.username }}</code>{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td class="num">{{ a.person.phone|phone }}</td>
+                <td class="small">{% if not row.has_login %}<span class="muted">{% translate "No login" %}</span>{% elif row.last_login %}{{ row.last_login|date:"j M Y" }}{% else %}<span class="muted">{% translate "Not yet" %}</span>{% endif %}</td>
+                <td class="item-actions">
+                  {% if not a.is_active %}
+                    <span class="badge badge-off">{% translate "No access" %}</span>
+                  {% elif a.pk != assignment.pk %}
+                    <a class="btn btn-small" href="{% url 'team:staff_edit' a.person.public_id %}">{% translate "Change role" %}</a>
+                    <form method="post" action="{% url 'team:staff_remove' a.person.public_id %}" class="inline-form">
+                      {% csrf_token %}<button type="submit" class="btn btn-small btn-quiet">{% translate "Remove" %}</button>
+                    </form>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endwith %}
+          {% empty %}
+            <tr><td colspan="7" class="muted">{% translate "Nobody matches that. Clear the filter to see everyone." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
   <p class="muted small">{% translate "Removing someone takes away their access at once. Their past work stays in the records." %}</p>
 {% endblock %}

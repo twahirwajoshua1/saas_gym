@@ -204,7 +204,7 @@ def test_edit_and_archive_through_the_screens(alpha, sign_in):
 
     page = response.content.decode()
     assert "Monthly was archived." in page
-    assert "Archived" in page and "Restore" in page
+    assert "No longer sold" in page and "Restore" in page
     package.refresh_from_db()
     assert (package.price_rwf, package.is_active) == (35000, False)
 
@@ -445,3 +445,90 @@ def test_the_price_list_and_the_money_page_are_in_the_receptionists_menu(alpha, 
     body = sign_in(receptionist).get(reverse("frontdesk:people")).content.decode()
 
     assert reverse("members:package_list") in body
+
+
+# --- Numbers only, and only what the gym has ---------------------------------------
+
+
+def test_money_boxes_take_whole_numbers_only():
+    from apps.core.amounts import parse_rwf
+
+    assert parse_rwf("30,000") == 30000 and parse_rwf("30 000") == 30000
+    assert parse_rwf("٣٠٠٠٠") == 30000  # Arabic-Indic digits
+    for wrong in ("32ded", "ddd", "5.000", "²", "-5", "", "12abc"):
+        assert parse_rwf(wrong) is None
+
+
+def test_a_price_with_letters_saves_nothing_and_names_the_box(alpha, sign_in):
+    from apps.members import services as member_services
+
+    sauna = member_services.create_service(by=alpha.assignment, name="Sauna", price_rwf=5000)
+    grid = member_services.price_grid(alpha.gym)
+    row = next(r for r in grid if r.service == sauna)
+    body = {f"door-{sauna.public_id}": "5000"}
+    body.update({cell.field_name: "" for cell in row.cells})
+    body[row.cells[0].field_name] = "32ded"
+    body[row.cells[1].field_name] = "20000"
+    client = sign_in(alpha)
+    page = client.post(reverse("members:price_grid_save"), body, follow=True).content.decode()
+    assert "Nothing was saved" in page and "Sauna" in page
+    row = next(r for r in member_services.price_grid(alpha.gym) if r.service == sauna)
+    assert all(cell.package is None for cell in row.cells)
+
+
+def test_tickets_with_words_are_refused(alpha, sign_in):
+    from apps.members import services as member_services
+    from apps.members.models import Package
+
+    sauna = member_services.create_service(by=alpha.assignment, name="Sauna", price_rwf=5000)
+    client = sign_in(alpha)
+    url = reverse("members:ticket_bundle_add", args=[sauna.public_id])
+    for visits, price in (("ten", "20000"), ("10", "twenty"), ("10", "5.000")):
+        page = client.post(url, {"visits": visits, "price_rwf": price}, follow=True)
+        assert "were not added" in page.content.decode()
+    assert not Package.objects.for_gym(alpha.gym).filter(kind="count").exists()
+    client.post(url, {"visits": "10", "price_rwf": "45 000"})
+    assert Package.objects.for_gym(alpha.gym).get(kind="count").price_rwf == 45000
+
+
+def test_unticking_a_facility_hides_it_and_stops_its_own_packages(alpha, sign_in):
+    from apps.members import services as member_services
+    from apps.members.models import Package
+
+    gym_service = member_services.create_service(by=alpha.assignment, name="Gym", price_rwf=3000)
+    pool = member_services.create_service(by=alpha.assignment, name="Swimming", price_rwf=4000)
+    tickets = member_services.add_ticket_bundle(
+        by=alpha.assignment, service=pool, visits=10, price_rwf=35000
+    )
+    both = member_services.create_package(
+        by=alpha.assignment,
+        name="Gym and pool",
+        price_rwf=50000,
+        services=[gym_service, pool],
+        duration_count=1,
+        duration_unit="month",
+    )
+    client = sign_in(alpha)
+    client.post(reverse("members:facilities_save"), {"offered": [str(gym_service.public_id)]})
+    pool.refresh_from_db()
+    assert not pool.is_active
+    assert not Package.objects.get(pk=tickets.pk).is_active  # only the pool: stopped
+    assert Package.objects.get(pk=both.pk).is_active  # the owner decides about this one
+    names = [row.name for row in member_services.price_grid(alpha.gym)]
+    assert names == ["Gym"]
+
+
+def test_only_the_owner_sets_facilities(alpha, add_staff):
+    from django.core.exceptions import PermissionDenied
+
+    from apps.gyms.models import Role
+    from apps.members import services as member_services
+
+    manager = add_staff(alpha.gym, "0788000011", Role.BRANCH_MANAGER)
+    with pytest.raises(PermissionDenied):
+        member_services.set_facilities(by=manager.assignment, offered=set())
+
+
+def test_settings_pages_have_a_way_back(alpha, sign_in):
+    page = sign_in(alpha).get(reverse("members:package_list")).content.decode()
+    assert f'class="up-link" href="{reverse("gyms:settings")}"' in page

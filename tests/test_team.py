@@ -223,7 +223,7 @@ def test_the_owner_adds_staff_and_sees_the_password_once(alpha, sign_in):
     assert "shown only once" in page
     assert "claudine.mukamana" in page  # the username to give them
     staff_page = client.get(reverse("team:staff_list")).content.decode()
-    assert "Claudine Mukamana" in staff_page and "has not signed in yet" in staff_page
+    assert "Claudine Mukamana" in staff_page and "Not yet" in staff_page
 
 
 def test_a_new_staff_member_must_choose_a_password_first(alpha, client):

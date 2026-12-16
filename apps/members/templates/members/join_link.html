@@ -2,7 +2,6 @@
 {% load i18n money %}
 {% block title %}{% translate "Sign-up link" %} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'gyms:settings' %}">← {% translate "Settings" %}</a>
   <div class="page-head">
     <div>
       <h1>{% translate "Sign-up link and poster" %}</h1>
@@ -10,35 +9,34 @@
     </div>
   </div>
 
-  <div class="card stack">
-    <div class="qr-box" role="img" aria-label="{% translate 'QR code for the sign-up page' %}">{{ qr|safe }}</div>
-    <p class="small muted" style="text-align:center">{% translate "Anybody may use this link. It does not belong to one person." %}</p>
-    <label class="small strong" for="join-link">{% translate "The link" %}</label>
-    <input id="join-link" type="text" value="{{ link }}" readonly onclick="this.select()">
-  </div>
-
-  <div class="card stack">
-    <div class="card-head">
-      <div>
-        <h2>{% translate "What they will be offered" %}</h2>
-        <p class="sub">{% translate "Everything you have on sale shows on the page. Stop offering a package and it disappears from it." %}</p>
-      </div>
-      <a class="btn btn-small" href="{% url 'members:package_list' %}">{% translate "Change" %}</a>
+  <div class="two-col">
+    <div class="card stack">
+      <div class="qr-box" role="img" aria-label="{% translate 'QR code for the sign-up page' %}">{{ qr|safe }}</div>
+      <p class="small muted" style="text-align:center">{% translate "Anybody may use this link. It does not belong to one person." %}</p>
+      <label class="small strong" for="join-link">{% translate "The link" %}</label>
+      <input id="join-link" class="input" type="text" value="{{ link }}" readonly onclick="this.select()">
     </div>
-    {% if packages %}
-      <ul class="item-list">
-        {% for package in packages %}
-          <li>
-            <div class="item-main">
-              <strong>{{ package.name }}</strong>
-              <span class="small muted">{{ package.price_rwf|rwf }} · {{ package.rule_label }}</span>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="muted">{% translate "Nothing is on sale yet, so the page has nothing to offer. Add a package first." %}</p>
-    {% endif %}
+
+    <div class="card stack">
+      <div class="card-head">
+        <div>
+          <h2>{% translate "What they will be offered" %}</h2>
+          <p class="sub">{% translate "Everything on sale. Stop selling a package and it disappears from the page." %}</p>
+        </div>
+        <a class="btn btn-small" href="{% url 'members:package_list' %}">{% translate "Change" %}</a>
+      </div>
+      {% if packages %}
+        <table class="data">
+          <tbody>
+            {% for package in packages %}
+              <tr><td class="strong">{{ package.name }}</td><td class="small muted">{{ package.rule_label }}</td><td class="num">{{ package.price_rwf|rwf }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p class="muted">{% translate "Nothing is on sale yet, so the page has nothing to offer. Add a package first." %}</p>
+      {% endif %}
+    </div>
   </div>
 
   <div class="card stack">

@@ -390,6 +390,57 @@ def set_service_active(*, by: StaffAssignment, service: Service, active: bool) -
     return service
 
 
+# Names offered when a gym adds something it has. Only a suggestion: a gym
+# may call its facilities whatever it likes.
+COMMON_FACILITIES = (
+    "Gym",
+    "Aerobics",
+    "Basketball",
+    "Boxing",
+    "Football",
+    "Sauna",
+    "Steam bath",
+    "Swimming",
+    "Tennis",
+    "Volleyball",
+    "Yoga",
+    "Zumba",
+)
+
+
+@transaction.atomic
+def set_facilities(*, by: StaffAssignment, offered: set[int]) -> int:
+    """
+    Say which of its services this gym actually has. Owner only.
+
+    A service not ticked stops being sold, and so do the packages that cover
+    only that service (its grid prices and its tickets). Nothing is deleted:
+    everyone who already bought keeps what they bought, and ticking the service
+    again brings it back (its prices are then typed in again).
+
+    Returns how many services changed.
+    """
+    require_role(by, OWNER_ONLY)
+    changed = 0
+    # Massages are switched on and off on their own page, under Massage types.
+    for service in Service.objects.for_gym(by.gym).filter(massage_type__isnull=True):
+        wanted = service.pk in offered
+        if service.is_active == wanted:
+            continue
+        if not wanted:
+            only_this = (
+                Package.objects.for_gym(by.gym)
+                .filter(is_active=True, included_services=service)
+                .prefetch_related("included_services")
+            )
+            for package in only_this:
+                if [s.pk for s in package.included_services.all()] == [service.pk]:
+                    set_package_active(by=by, package=package, active=False)
+        set_service_active(by=by, service=service, active=wanted)
+        changed += 1
+    return changed
+
+
 # --- Members ----------------------------------------------------------------
 
 

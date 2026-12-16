@@ -1,95 +1,104 @@
 {% extends "layouts/gym.html" %}
-{% load i18n money %}
+{% load i18n money icons %}
 {% block title %}{% translate "Packages and services" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
       <h1>{% if role_is_owner %}{% translate "Packages and services" %}{% else %}{% translate "Prices" %}{% endif %}</h1>
       {% if role_is_owner %}
-        <p class="muted">{% translate "What the gym sells. Set the price of each service in the grid; build anything that covers several services underneath." %}</p>
+        <p class="muted">{% translate "What your gym has, and what it sells. Click a heading to fold it." %}</p>
       {% else %}
         <p class="muted">{% translate "What the gym sells and what it costs. The owner sets these prices." %}</p>
       {% endif %}
     </div>
-    {% if role_is_owner %}
-      <div class="actions">
-        <a class="btn btn-primary" href="{% url 'members:package_create' %}">{% translate "Add package" %}</a>
-      </div>
-    {% endif %}
   </div>
 
 
-  {% if role_is_owner and grid %}
-    <form method="post" action="{% url 'members:price_grid_save' %}" class="card stack">
-      {% csrf_token %}
-      <div class="card-head">
-        <div>
-          <h2>{% translate "Prices" %}</h2>
-          <p class="sub">{% translate "One row for each thing you sell. Fill in the lengths you offer and leave the rest empty. Emptying a box stops that package being sold; nobody who already bought it loses anything." %}</p>
+  {% if role_is_owner %}
+    <details class="card fold" open>
+      <summary><span><strong>{% translate "Which facilities do you have?" %}</strong>
+        <span class="sub">{% blocktranslate count n=active_services|length %}{{ n }} ticked. Only these appear in prices and tickets.{% plural %}{{ n }} ticked. Only these appear in prices and tickets.{% endblocktranslate %}</span></span></summary>
+      <form method="post" action="{% url 'members:facilities_save' %}" class="stack">
+        {% csrf_token %}
+        <div class="fac-grid">
+          {% for service in all_services %}
+            <label class="fac"><input type="checkbox" name="offered" value="{{ service.public_id }}" {% if service.is_active %}checked{% endif %}> {{ service.name }}</label>
+          {% endfor %}
         </div>
-      </div>
-      <div class="table-wrap">
-        <table class="data">
-          <thead>
-            <tr>
-              <th>{% translate "Service" %}</th>
-              {% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}
-              <th>{% translate "Tickets" %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in grid %}
-              <tr>
-                <td class="strong">{{ row.name }}</td>
-                {% for cell in row.cells %}
-                  <td class="num">
-                    <input name="{{ cell.field_name }}" value="{% if cell.price_rwf %}{{ cell.price_rwf }}{% endif %}"
-                           inputmode="numeric" size="8" placeholder="—" style="text-align:right;width:84px"
-                           aria-label="{{ row.name }} · {{ cell.label }}">
-                  </td>
-                {% endfor %}
-                <td class="muted small">
-                  {% for bundle in row.bundles %}
-                    {% blocktranslate with n=bundle.visit_count price=bundle.price_rwf|rwf %}{{ n }} for {{ price }}{% endblocktranslate %}{% if not forloop.last %}<br>{% endif %}
-                  {% empty %}—{% endfor %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{% translate "Save prices" %}</button>
-      </div>
-      <p class="help muted small">{% translate "Whole francs, no decimals. A price saved here becomes a package the desk can sell straight away." %}</p>
-    </form>
+        <p class="small muted">{% translate "Untick something you do not have and it stops being sold, with its prices and tickets. Nobody who already bought it loses anything." %}</p>
+        <div><button type="submit" class="btn btn-small btn-primary">{% translate "Save facilities" %}</button></div>
+      </form>
+      <form method="post" action="{% url 'members:facility_add' %}" class="inline-add">
+        {% csrf_token %}
+        <span class="small strong">{% translate "Something missing?" %}</span>
+        <input name="name" list="facility-names" placeholder="{% translate 'Name, for example Sauna' %}" aria-label="{% translate 'Facility name' %}" maxlength="80" required>
+        <datalist id="facility-names">{% for n in suggested_names %}<option value="{{ n }}">{% endfor %}</datalist>
+        <input name="price_rwf" class="num-input" inputmode="numeric" data-number placeholder="{% translate 'One visit, RWF' %}" aria-label="{% translate 'Price for one visit' %}" required>
+        <button type="submit" class="btn btn-small">{% translate "Add" %}</button>
+      </form>
+    </details>
 
-    <div class="card stack">
-      <div class="card-head">
-        <div>
-          <h2>{% translate "Ticket bundles" %}</h2>
-          <p class="sub">{% translate "A fixed number of visits at one price. Five and twenty are separate, because twenty is usually cheaper per visit." %}</p>
+    {% if grid %}
+      <details class="card fold" open>
+        <summary><span><strong>{% translate "Prices" %}</strong>
+          <span class="sub">{% translate "One row per facility. Fill in what you sell and leave the rest empty. Whole francs only. Massages are priced under Massage types." %}</span></span></summary>
+        <form method="post" action="{% url 'members:price_grid_save' %}" class="stack">
+          {% csrf_token %}
+          <div class="table-wrap">
+            <table class="data price-grid">
+              <thead>
+                <tr>
+                  <th>{% translate "Facility" %}</th>
+                  <th class="num">{% translate "One visit" %}</th>
+                  {% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in price_rows %}
+                  <tr>
+                    <td class="strong"><a href="{% url 'members:service_edit' row.service.public_id %}" title="{% translate 'Rename' %}">{{ row.name }}</a></td>
+                    <td class="num"><input name="door-{{ row.service.public_id }}" value="{{ row.service.price_rwf }}" class="num-input" inputmode="numeric" data-number required aria-label="{{ row.name }} · {% translate 'One visit' %}"></td>
+                    {% for cell in row.cells %}
+                      <td class="num"><input name="{{ cell.field_name }}" value="{% if cell.price_rwf %}{{ cell.price_rwf }}{% endif %}" class="num-input" inputmode="numeric" data-number placeholder="—" aria-label="{{ row.name }} · {{ cell.label }}"></td>
+                    {% endfor %}
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="spread">
+            <p class="small muted">{% translate "Emptying a box stops that package being sold; nobody who already bought it loses anything." %}</p>
+            <button type="submit" class="btn btn-primary btn-small">{% translate "Save prices" %}</button>
+          </div>
+        </form>
+      </details>
+
+      <details class="card fold">
+        <summary><span><strong>{% translate "Ticket bundles" %}</strong>
+          <span class="sub">{% blocktranslate count n=bundle_count %}{{ n }} bundle on sale. A fixed number of visits at one price.{% plural %}{{ n }} bundles on sale. A fixed number of visits at one price.{% endblocktranslate %}</span></span></summary>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>{% translate "Facility" %}</th><th>{% translate "On sale" %}</th><th>{% translate "Add a bundle" %}</th></tr></thead>
+            <tbody>
+              {% for row in grid %}
+                <tr>
+                  <td class="strong">{{ row.name }}</td>
+                  <td class="small">{% for bundle in row.bundles %}<span class="tag">{% blocktranslate with n=bundle.visit_count price=bundle.price_rwf|rwf %}{{ n }} for {{ price }}{% endblocktranslate %}</span> {% empty %}<span class="muted">—</span>{% endfor %}</td>
+                  <td>
+                    <form method="post" action="{% url 'members:ticket_bundle_add' row.service.public_id %}" class="row">
+                      {% csrf_token %}
+                      <input name="visits" class="num-input num-small" inputmode="numeric" data-number placeholder="{% translate 'Tickets' %}" aria-label="{% translate 'How many tickets' %}" required>
+                      <input name="price_rwf" class="num-input" inputmode="numeric" data-number placeholder="{% translate 'Price, RWF' %}" aria-label="{% translate 'Price for the bundle' %}" required>
+                      <button type="submit" class="btn btn-small">{% translate "Add" %}</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-      </div>
-      <ul class="item-list">
-        {% for row in grid %}
-          <li>
-            <div class="item-main">
-              <strong>{{ row.name }}</strong>
-              <span class="muted small">
-                {% for bundle in row.bundles %}{% blocktranslate with n=bundle.visit_count price=bundle.price_rwf|rwf %}{{ n }} tickets · {{ price }}{% endblocktranslate %}{% if not forloop.last %} · {% endif %}{% empty %}{% translate "No tickets sold for this yet." %}{% endfor %}
-              </span>
-            </div>
-            <form method="post" action="{% url 'members:ticket_bundle_add' row.service.public_id %}" class="inline-form">
-              {% csrf_token %}
-              <input name="visits" inputmode="numeric" size="3" placeholder="{% translate 'How many' %}" aria-label="{% translate 'How many tickets' %}" style="width:92px">
-              <input name="price_rwf" inputmode="numeric" size="8" placeholder="{% translate 'Price' %}" aria-label="{% translate 'Price for the bundle' %}" style="width:96px">
-              <button type="submit" class="btn btn-small">{% translate "Add" %}</button>
-            </form>
-          </li>
-        {% endfor %}
-      </ul>
-    </div>
+      </details>
+    {% endif %}
   {% endif %}
 
   {% if not role_is_owner and grid %}
@@ -128,13 +137,10 @@
     </div>
   {% endif %}
 
-  <div class="card stack">
-    <div class="card-head">
-      <div>
-        <h2>{% translate "Packages across several services" %}</h2>
-        <p class="sub">{% translate "What the grid cannot say in one box: a bundle covering more than one service." %}</p>
-      </div>
-    </div>
+  <details class="card fold" {% if not role_is_owner %}open{% endif %}>
+    <summary><span><strong>{% translate "Packages across several facilities" %}</strong>
+      <span class="sub">{% blocktranslate count n=active_packages|length %}{{ n }} on sale, for example gym plus sauna at one price.{% plural %}{{ n }} on sale, for example gym plus sauna at one price.{% endblocktranslate %}</span></span>
+      {% if role_is_owner %}<a class="btn btn-small btn-primary" href="{% url 'members:package_create' %}">{% icon "plus" 14 %}{% translate "Add package" %}</a>{% endif %}</summary>
     {% if active_packages %}
       <div class="table-wrap">
         <table class="data">
@@ -182,14 +188,12 @@
         {% endif %}
       </div>
     {% endif %}
-  </div>
+  </details>
 
   {% if archived_packages %}
-    <div class="card stack">
-      <div>
-        <h2>{% translate "Archived" %}</h2>
-        <p class="muted small">{% translate "No longer sold. Nobody who already bought one is affected." %}</p>
-      </div>
+    <details class="card fold">
+      <summary><span><strong>{% translate "No longer sold" %}</strong>
+        <span class="sub">{% blocktranslate count n=archived_packages|length %}{{ n }} package. Nobody who already bought one is affected.{% plural %}{{ n }} packages. Nobody who already bought one is affected.{% endblocktranslate %}</span></span></summary>
       <ul class="item-list">
         {% for package in archived_packages %}
           <li>
@@ -207,55 +211,6 @@
           </li>
         {% endfor %}
       </ul>
-    </div>
+    </details>
   {% endif %}
-
-  <div class="card stack" id="services">
-    <div class="card-head">
-      <div>
-        <h2>{% translate "Services" %}</h2>
-        <p class="muted small">{% translate "What the gym offers, for example Gym, Sauna, Swimming or Aerobics. Packages are built from these, they are sold singly at the door, and company contracts are priced per service." %}</p>
-      </div>
-      {% if role_is_owner %}<a class="btn btn-small btn-primary" href="{% url 'members:service_create' %}">{% translate "Add service" %}</a>{% endif %}
-    </div>
-    {% if active_services %}
-      <ul class="item-list">
-        {% for service in active_services %}
-          <li>
-            <div class="item-main">
-              <strong>{{ service.name }}</strong>
-              <span class="muted small">{{ service.price_rwf|rwf }} {% translate "at the door" %}</span>
-            </div>
-            {% if role_is_owner %}
-              <div class="item-actions">
-                <a class="btn btn-small" href="{% url 'members:service_edit' service.public_id %}">{% translate "Edit" %}</a>
-                <form method="post" action="{% url 'members:service_set_active' service.public_id %}" class="inline-form">
-                  {% csrf_token %}<input type="hidden" name="active" value="no">
-                  <button type="submit" class="btn btn-small">{% translate "Archive" %}</button>
-                </form>
-              </div>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="muted">{% translate "No services yet." %}</p>
-    {% endif %}
-    {% if archived_services %}
-      <h3 class="small muted">{% translate "Archived" %}</h3>
-      <ul class="item-list">
-        {% for service in archived_services %}
-          <li>
-            <div class="item-main"><strong>{{ service.name }}</strong><span class="muted small">{{ service.price_rwf|rwf }}</span></div>
-            {% if role_is_owner %}
-              <form method="post" action="{% url 'members:service_set_active' service.public_id %}" class="inline-form">
-                {% csrf_token %}<input type="hidden" name="active" value="yes">
-                <button type="submit" class="btn btn-small">{% translate "Restore" %}</button>
-              </form>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% endif %}
-  </div>
 {% endblock %}

@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from apps.attendance import services
 from apps.attendance.forms import GuestForm
+from apps.core.amounts import parse_rwf
 from apps.gyms import session
 from apps.gyms.models import Branch
 from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, MANAGER_ROLES
@@ -189,10 +190,10 @@ def guest_new(request):
 @module_required(ATTENDANCE_ACCESS)
 @require_POST
 def guest_rule_set(request):
-    try:
-        free = int(request.POST.get("free_per_month", "0"))
-    except ValueError:
-        free = 0
+    free = parse_rwf(request.POST.get("free_per_month"))
+    if free is None:
+        messages.error(request, _("Enter a number between 0 and 31."))
+        return redirect(request.POST.get("next") or "memberapp:settings")
     try:
         services.set_guest_rule(by=request.assignment, free_per_month=free)
     except member_services.InvalidDetails:

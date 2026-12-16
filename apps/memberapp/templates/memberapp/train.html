@@ -43,7 +43,7 @@
         <input type="hidden" name="kind" value="{{ kind }}">
         {% if kind == "swim" and pool_length %}
           <p class="small muted">{% blocktranslate with n=pool_length %}Pool: {{ n }} m a lap.{% endblocktranslate %}</p>
-          <div class="p-field"><label for="laps">{% translate "Laps" %}</label><input class="p-input" id="laps" name="laps" inputmode="numeric" placeholder="40"><input type="hidden" name="lap_length" value="{{ pool_length }}"></div>
+          <div class="p-field"><label for="laps">{% translate "Laps" %}</label><input class="p-input" id="laps" name="laps" inputmode="numeric" data-number placeholder="40"><input type="hidden" name="lap_length" value="{{ pool_length }}"></div>
         {% elif kind == "swim" %}
           <div class="p-field"><label for="dist">{% translate "Distance in metres" %}</label><input class="p-input" id="dist" name="distance" inputmode="decimal" placeholder="1000"></div>
         {% elif kind == "run" or kind == "bike" or kind == "row" or kind == "walk" %}
@@ -51,7 +51,7 @@
         {% else %}
           <div class="p-field"><label for="note">{% translate "What did you do?" %}</label><input class="p-input" id="note" name="note" maxlength="120" placeholder="{% translate 'Football with friends' %}"></div>
         {% endif %}
-        <div class="p-field"><label for="time">{% translate "Time (minutes:seconds)" %}</label><input class="p-input" id="time" name="time" inputmode="numeric" placeholder="24:10" required></div>
+        <div class="p-field"><label for="time">{% translate "Time (minutes:seconds)" %}</label><input class="p-input" id="time" name="time" inputmode="numeric" data-number placeholder="24:10" required></div>
         <button class="p-btn p-btn-main">{% translate "Save" %}</button>
       </form>
     </section>

@@ -57,11 +57,29 @@ def _nav_section(request) -> str:
     if match.app_name == "billing":
         # Selling and a member's account are reached from the member's page.
         return "member" if name in ("sell", "member_account") else "payment"
-    if name.startswith(("service", "package", "branch", "activity")):
+    if name.startswith(
+        ("service", "package", "branch", "activity", "join_link", "facilit", "price", "ticket")
+    ):
         return "settings"
     if name.startswith("member"):
         return "member"
     return "overview"
+
+
+# Pages reached straight from the Settings page. Each shows "← Settings".
+SETTINGS_PAGES = {
+    "members:package_list",
+    "members:join_link",
+    "team:staff_list",
+    "gyms:branch_list",
+    "gyms:activity",
+    "modules:list",
+    "spreadsheets:home",
+    "memberapp:settings",
+    "memberapp:places_admin",
+    "frontdesk:tablets",
+    "massage:type_list",
+}
 
 
 def current_gym(request):
@@ -81,4 +99,7 @@ def current_gym(request):
         "role_can_check_in": assignment.role in CHECK_IN_ROLES,
         "role_is_trainer": assignment.role == Role.TRAINER,
         "may_choose_branch": gym_session.may_choose_branch(request),
+        "under_settings": is_manager
+        and request.resolver_match is not None
+        and request.resolver_match.view_name in SETTINGS_PAGES,
     }

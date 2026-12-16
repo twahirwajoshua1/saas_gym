@@ -19,14 +19,14 @@
         <div class="field"><label for="u">{% translate "How members use it" %}</label><select id="u" name="use">{% for v, l in uses %}<option value="{{ v }}" {% if editing.use == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
       </div>
       <div class="form-row">
-        <div class="field"><label for="un">{% translate "Lanes or courts" %}</label><input id="un" name="units" inputmode="numeric" value="{{ editing.units|default:1 }}"></div>
-        <div class="field"><label for="pp">{% translate "People at once in each" %}</label><input id="pp" name="people_per_unit" inputmode="numeric" value="{{ editing.people_per_unit|default:1 }}"></div>
-        <div class="field"><label for="sm">{% translate "Minutes in one booking" %}</label><input id="sm" name="slot_minutes" inputmode="numeric" value="{{ editing.slot_minutes|default:60 }}"></div>
+        <div class="field"><label for="un">{% translate "Lanes or courts" %}</label><input id="un" name="units" inputmode="numeric" data-number value="{{ editing.units|default:1 }}"></div>
+        <div class="field"><label for="pp">{% translate "People at once in each" %}</label><input id="pp" name="people_per_unit" inputmode="numeric" data-number value="{{ editing.people_per_unit|default:1 }}"></div>
+        <div class="field"><label for="sm">{% translate "Minutes in one booking" %}</label><input id="sm" name="slot_minutes" inputmode="numeric" data-number value="{{ editing.slot_minutes|default:60 }}"></div>
       </div>
       <div class="form-row">
         <div class="field"><label for="o">{% translate "Opens" %}</label><input id="o" type="time" name="opens_at" value="{{ editing.opens_at|time:'H:i'|default:'06:00' }}"></div>
         <div class="field"><label for="c">{% translate "Closes" %}</label><input id="c" type="time" name="closes_at" value="{{ editing.closes_at|time:'H:i'|default:'21:00' }}"></div>
-        <div class="field"><label for="pl">{% translate "Pool lap length (m), pools only" %}</label><input id="pl" name="pool_length_m" inputmode="numeric" value="{{ editing.pool_length_m|default:'' }}" placeholder="25"></div>
+        <div class="field"><label for="pl">{% translate "Pool lap length (m), pools only" %}</label><input id="pl" name="pool_length_m" inputmode="numeric" data-number value="{{ editing.pool_length_m|default:'' }}" placeholder="25"></div>
       </div>
       <div class="field"><label for="s">{% translate "Included in packages that have this service" %}</label>
         <select id="s" name="service"><option value="">{% translate "Any running membership" %}</option>{% for sv in services %}<option value="{{ sv.public_id }}" {% if editing.service_id == sv.pk %}selected{% endif %}>{{ sv.name }}</option>{% endfor %}</select>

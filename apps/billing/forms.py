@@ -37,7 +37,7 @@ class _PaymentFields(forms.Form):
         label=_("Amount (RWF)"),
         max_length=15,
         required=False,
-        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "data-number": ""}),
     )
     method = forms.ChoiceField(label=_("Paid by"), choices=PaymentMethod.choices)
     # A one-time code, so the same form arriving twice is recorded once.

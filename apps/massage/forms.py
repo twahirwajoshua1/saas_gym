@@ -18,7 +18,7 @@ class MassageTypeForm(forms.Form):
     price_rwf = forms.CharField(
         label=_("Price at the door (RWF)"),
         max_length=15,
-        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "data-number": ""}),
         help_text=_(
             "What somebody pays who has no membership. Companies agree their "
             "own price in their contract."
@@ -28,7 +28,7 @@ class MassageTypeForm(forms.Form):
         label=_("What the masseuse earns (RWF)"),
         max_length=15,
         required=False,
-        widget=forms.TextInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "data-number": ""}),
         help_text=_(
             "A flat amount for each one given, shown to her on her own page. "
             "Leave it empty if you do not pay per massage."

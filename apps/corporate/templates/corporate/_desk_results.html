@@ -33,7 +33,7 @@
         {% if not lookup.phone_code_ok and not lookup.visit_today %}
           <div class="field">
             <label for="pin-{{ e.public_id }}">{% translate "Employee's PIN" %}</label>
-            <input id="pin-{{ e.public_id }}" name="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+            <input id="pin-{{ e.public_id }}" name="pin" type="password" inputmode="numeric" data-number maxlength="4" autocomplete="off">
             <p class="help muted small">{% if e.has_pin %}{% translate "The employee types it, or opens their card on their phone and you scan it." %}{% else %}{% translate "This employee has no PIN. Ask them to open their card on their phone and scan it." %}{% endif %}</p>
           </div>
         {% endif %}

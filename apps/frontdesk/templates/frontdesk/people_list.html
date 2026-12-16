@@ -15,11 +15,11 @@
 
   {# Typing here asks the server for matching people and swaps them in below (HTMX). #}
   {# Without JavaScript it still works: press Enter to search. #}
-  <form method="get" action="{% url 'frontdesk:people' %}" class="search" role="search">
-    <div class="filter-row">
+  <form method="get" action="{% url 'frontdesk:people' %}" class="search" role="search" style="max-width:none">
+    <div class="filter-row" style="align-items:center">
       <div style="flex:1;min-width:240px;max-width:440px">
-        <label for="member-search" class="small muted">{% translate "Search by name or phone number" %}</label>
-        <input id="member-search" type="search" name="q" value="{{ query }}" autocomplete="off"
+        <label for="member-search" class="visually-hidden">{% translate "Search by name or phone number" %}</label>
+        <input id="member-search" type="search" name="q" value="{{ query }}" autocomplete="off" placeholder="{% translate 'Search by name or phone number' %}"
                hx-get="{% url 'frontdesk:people' %}?show={{ state }}&company={{ group }}"
                hx-trigger="input changed delay:300ms, search"
                hx-target="#member-results"
@@ -27,7 +27,7 @@
       </div>
       {% if companies %}
         <div>
-          <label for="company-filter" class="small muted">{% translate "Company" %}</label>
+          <label for="company-filter" class="visually-hidden">{% translate "Company" %}</label>
           <select id="company-filter" name="company" class="select-inline" onchange="this.form.submit()">
             <option value="everyone" {% if group == 'everyone' %}selected{% endif %}>{% translate "Everyone" %}</option>
             <option value="individuals" {% if group == 'individuals' %}selected{% endif %}>{% translate "Individuals only" %}</option>

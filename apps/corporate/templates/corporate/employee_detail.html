@@ -46,7 +46,7 @@
       <p class="small muted">{% if employee.has_pin %}{% translate "A PIN is set. The desk asks for it when the card is not shown on the phone." %}{% else %}{% translate "No PIN. Set one for employees who cannot use the card on a phone, and tell them in person." %}{% endif %}</p>
       <form method="post" action="{% url 'corporate:employee_action' employee.public_id %}" class="form-row">
         {% csrf_token %}<input type="hidden" name="action" value="pin">
-        <input name="pin" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="{% translate '4 digits' %}" aria-label="{% translate 'New PIN' %}">
+        <input name="pin" inputmode="numeric" data-number maxlength="4" pattern="[0-9]{4}" placeholder="{% translate '4 digits' %}" aria-label="{% translate 'New PIN' %}">
         <button type="submit" class="btn btn-small">{% if employee.has_pin %}{% translate "Change PIN (empty removes it)" %}{% else %}{% translate "Set PIN" %}{% endif %}</button>
       </form>
     </div>

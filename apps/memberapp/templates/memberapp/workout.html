@@ -15,7 +15,7 @@
       <form method="post" class="p-set" style="grid-template-columns:1fr 1fr 90px">{% csrf_token %}
         <input type="hidden" name="action" value="set"><input type="hidden" name="exercise" value="{{ b.name }}">
         <input class="p-input" name="kg" inputmode="decimal" value="{{ b.kg }}" placeholder="kg" aria-label="kg">
-        <input class="p-input" name="reps" inputmode="numeric" value="{{ b.reps }}" placeholder="{% translate 'reps' %}" aria-label="{% translate 'reps' %}" required>
+        <input class="p-input" name="reps" inputmode="numeric" data-number value="{{ b.reps }}" placeholder="{% translate 'reps' %}" aria-label="{% translate 'reps' %}" required>
         <button class="p-btn p-btn-main" style="padding:10px">{% translate "Add set" %}</button>
       </form>
     </section>
@@ -25,7 +25,7 @@
     <form method="post" class="stack">{% csrf_token %}<input type="hidden" name="action" value="set">
       <input class="p-input" name="exercise" list="names" placeholder="{% translate 'Bench press' %}" required>
       <datalist id="names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
-      <div class="p-split"><input class="p-input" name="kg" inputmode="decimal" placeholder="kg"><input class="p-input" name="reps" inputmode="numeric" placeholder="{% translate 'reps' %}" required></div>
+      <div class="p-split"><input class="p-input" name="kg" inputmode="decimal" placeholder="kg"><input class="p-input" name="reps" inputmode="numeric" data-number placeholder="{% translate 'reps' %}" required></div>
       <button class="p-btn">{% translate "Add first set" %}</button>
     </form>
   </section>

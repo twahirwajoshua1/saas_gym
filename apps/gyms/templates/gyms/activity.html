@@ -4,24 +4,28 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{% translate "Activity" %}</h1>
-      <p class="muted">{% translate "A permanent record of what has happened at this gym. Entries cannot be changed or removed." %}</p>
+      <h1>{% translate "Activity log" %}</h1>
+      <p class="sub">{% translate "The latest 100 things that happened here. Entries cannot be changed or removed." %}</p>
     </div>
   </div>
-  <div class="card">
+  <div class="card card-flush">
     {% if entries %}
-      <ul class="item-list">
-        {% for entry in entries %}
-          <li>
-            <div class="item-main">
-              <span>{{ entry.summary }}</span>
-              <span class="muted small">{{ entry.created_at|date:"j M Y, H:i" }} · {% if entry.actor %}{{ entry.actor.full_name }}{% else %}{% translate "the system" %}{% endif %}</span>
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
+      <div class="table-wrap">
+        <table class="data">
+          <thead><tr><th style="width:130px">{% translate "When" %}</th><th style="width:200px">{% translate "Who" %}</th><th>{% translate "What happened" %}</th></tr></thead>
+          <tbody>
+            {% for entry in entries %}
+              <tr>
+                <td class="small muted num">{{ entry.created_at|date:"j M, H:i" }}</td>
+                <td class="small">{% if entry.actor %}{{ entry.actor.full_name }}{% else %}<span class="muted">{% translate "the system" %}</span>{% endif %}</td>
+                <td>{{ entry.summary }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
-      <p class="muted">{% translate "Nothing has been recorded yet." %}</p>
+      <p class="muted" style="padding:16px">{% translate "Nothing has been recorded yet." %}</p>
     {% endif %}
   </div>
 {% endblock %}

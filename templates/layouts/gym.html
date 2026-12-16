@@ -86,6 +86,9 @@
       </div>
     </header>
     <main class="content stack-lg">
+      {% if under_settings %}
+        <a class="up-link" href="{% url 'gyms:settings' %}">{% icon "back" 14 %}{% translate "Settings" %}</a>
+      {% endif %}
       {% include "components/messages.html" %}
       {% block content %}{% endblock %}
     </main>

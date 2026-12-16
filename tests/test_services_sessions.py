@@ -137,7 +137,7 @@ def test_screens_add_a_service_and_sell_a_session(alpha, member, sign_in):
     )
     assert response.status_code == 302
     page = client.get(reverse("members:package_list")).content.decode()
-    assert "Massage" in page and "15,000" in page
+    assert "Massage" in page and 'value="15000"' in page
 
     massage = Service.objects.get(name="Massage")
     form = client.get(reverse("billing:sell_sessions", args=[member.public_id]))

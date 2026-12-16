@@ -114,7 +114,7 @@
       <form method="post" action="{% url 'corporate:bill_payment' bill.public_id %}" class="form">
         {% csrf_token %}<input type="hidden" name="key" value="{{ key }}">
         <div class="form-row">
-          <div class="field"><label for="amount">{% translate "Amount received (RWF)" %}</label><input id="amount" name="amount_rwf" value="{{ state.owed_rwf }}" inputmode="numeric" required></div>
+          <div class="field"><label for="amount">{% translate "Amount received (RWF)" %}</label><input id="amount" name="amount_rwf" value="{{ state.owed_rwf }}" inputmode="numeric" data-number required></div>
           <div class="field"><label for="reference">{% translate "Bank transfer reference" %}</label><input id="reference" name="reference" required></div>
           <div class="field"><label for="received_on">{% translate "Received on" %}</label><input id="received_on" type="date" name="received_on" value="{{ today|date:'Y-m-d' }}"></div>
         </div>

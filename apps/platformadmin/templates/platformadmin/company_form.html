@@ -9,7 +9,7 @@
       {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
       <div class="form-row">
         <div class="field"><label for="name">Company name</label><input id="name" name="name" value="{{ values.name }}" maxlength="150" autofocus></div>
-        <div class="field"><label for="tin">TIN <span class="optional">optional</span></label><input id="tin" name="tin" value="{{ values.tin }}" maxlength="20" inputmode="numeric"></div>
+        <div class="field"><label for="tin">TIN <span class="optional">optional</span></label><input id="tin" name="tin" value="{{ values.tin }}" maxlength="20" inputmode="numeric" data-number></div>
       </div>
       <div class="form-actions"><button type="submit" class="btn btn-primary">Register company</button><a class="btn" href="{% url 'platformadmin:company_list' %}">Cancel</a></div>
     </form>

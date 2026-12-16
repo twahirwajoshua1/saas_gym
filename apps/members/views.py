@@ -18,6 +18,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from apps.core import tenant_db
+from apps.core.amounts import parse_rwf
 from apps.gyms.models import Branch, Gym
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY
 from apps.gyms.session import desk_branch
@@ -247,8 +248,12 @@ def ticket_use_undo(request, public_id):
 @gym_required(*FRONT_DESK_ROLES)
 def package_list(request):
     packages = Package.objects.for_gym(request.gym)
-    all_services = services.services_for(request.gym, active_only=False)
+    all_services = services.services_for(request.gym, active_only=False).select_related(
+        "massage_type"
+    )
     grid = services.price_grid(request.gym)
+    massages = {s.pk for s in all_services if _is_massage(s)}
+    facilities = [s for s in all_services if s.pk not in massages]
     from_grid = {cell.package.pk for row in grid for cell in row.cells if cell.package} | {
         bundle.pk for row in grid for bundle in row.bundles
     }
@@ -257,39 +262,93 @@ def package_list(request):
         "members/package_list.html",
         {
             "grid": grid,
+            # Massages are priced on the Massage types page, per visit only.
+            "price_rows": [row for row in grid if row.service.pk not in massages],
             "lengths": [label for _key, _count, _unit, label in services.GRID_LENGTHS],
             # The grid already shows these, so the list below it holds only
             # what the grid cannot express: bundles across several services.
             "active_packages": [p for p in packages if p.is_active and p.pk not in from_grid],
             "archived_packages": [p for p in packages if not p.is_active],
-            "active_services": [s for s in all_services if s.is_active],
-            "archived_services": [s for s in all_services if not s.is_active],
+            "all_services": sorted(facilities, key=lambda s: s.name.lower()),
+            "active_services": [s for s in facilities if s.is_active],
+            "bundle_count": sum(len(row.bundles) for row in grid),
+            "suggested_names": [
+                name
+                for name in services.COMMON_FACILITIES
+                if name.lower() not in {s.name.lower() for s in all_services}
+            ],
         },
     )
 
 
-def _read_grid(posted, grid) -> dict[tuple[int, str], int | None]:
-    """What the owner typed into each box. An empty box means "stop selling"."""
+def _is_massage(service) -> bool:
+    try:
+        return service.massage_type is not None
+    except Service.massage_type.RelatedObjectDoesNotExist:
+        return False
+
+
+def _read_grid(posted, grid):
+    """
+    What the owner typed into each box. An empty box means "stop selling".
+
+    Returns the prices, the door prices, and the boxes that hold something
+    other than a whole number. If any box is wrong nothing is saved, because a
+    price is used later by tickets, bills and receipts.
+    """
     prices: dict[tuple[int, str], int | None] = {}
+    door: dict[int, int] = {}
+    wrong: list[str] = []
     for row in grid:
+        typed = (posted.get(f"door-{row.service.public_id}") or "").strip()
+        if typed:
+            amount = parse_rwf(typed)
+            if amount is None or amount <= 0:
+                wrong.append(f"{row.name} · {_('At the door')}")
+            else:
+                door[row.service.pk] = amount
         for cell in row.cells:
-            typed = (posted.get(cell.field_name) or "").replace(",", "").replace(" ", "").strip()
+            typed = (posted.get(cell.field_name) or "").strip()
             if not typed:
                 prices[(row.service.pk, cell.key)] = None
-            elif typed.isdigit():
-                prices[(row.service.pk, cell.key)] = int(typed)
-    return prices
+                continue
+            amount = parse_rwf(typed)
+            if amount is None or amount <= 0:
+                wrong.append(f"{row.name} · {cell.label}")
+            else:
+                prices[(row.service.pk, cell.key)] = amount
+    return prices, door, wrong
 
 
 @gym_required(*OWNER_ONLY)
 @require_POST
 def price_grid_save(request):
     """Save every box in one go, so setting a season of prices is one visit."""
-    grid = services.price_grid(request.gym)
-    try:
-        changed = services.save_price_grid(
-            by=request.assignment, prices=_read_grid(request.POST, grid)
+    grid = [
+        row
+        for row in services.price_grid(request.gym)
+        if not Service.objects.filter(pk=row.service.pk, massage_type__isnull=False).exists()
+    ]
+    prices, door, wrong = _read_grid(request.POST, grid)
+    if wrong:
+        messages.error(
+            request,
+            _("Nothing was saved. Use whole numbers only, for example 30000, in: %(boxes)s.")
+            % {"boxes": ", ".join(wrong)},
         )
+        return redirect("members:package_list")
+    try:
+        changed = services.save_price_grid(by=request.assignment, prices=prices)
+        for row in grid:
+            amount = door.get(row.service.pk)
+            if amount and amount != row.service.price_rwf:
+                services.update_service(
+                    by=request.assignment,
+                    service=row.service,
+                    name=row.service.name,
+                    price_rwf=amount,
+                )
+                changed += 1
     except services.InvalidDetails as error:
         messages.error(request, _("Check the prices: %(field)s.") % {"field": error.field})
     else:
@@ -310,15 +369,69 @@ def ticket_bundle_add(request, public_id):
     service = get_object_or_404(
         Service.objects.for_gym(request.gym), public_id=public_id, is_active=True
     )
-    visits = (request.POST.get("visits") or "").strip()
-    price = (request.POST.get("price_rwf") or "").replace(",", "").strip()
-    if not (visits.isdigit() and price.isdigit() and int(visits) > 0):
-        messages.error(request, _("Enter how many tickets and what they cost."))
+    visits = parse_rwf(request.POST.get("visits"))
+    price = parse_rwf(request.POST.get("price_rwf"))
+    problems = []
+    if not visits or visits > 999:
+        problems.append(_("how many tickets (a whole number from 1 to 999)"))
+    if not price:
+        problems.append(_("the price (a whole number of francs, for example 20000)"))
+    if problems:
+        messages.error(
+            request,
+            _("%(name)s tickets were not added. Check %(what)s.")
+            % {"name": service.name, "what": _(" and ").join(problems)},
+        )
         return redirect("members:package_list")
     services.add_ticket_bundle(
-        by=request.assignment, service=service, visits=int(visits), price_rwf=int(price)
+        by=request.assignment, service=service, visits=visits, price_rwf=price
     )
     messages.success(request, _("Added."))
+    return redirect("members:package_list")
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def facilities_save(request):
+    """The owner ticks what the gym actually has."""
+    ticked = set(request.POST.getlist("offered"))
+    offered = {
+        service.pk
+        for service in Service.objects.for_gym(request.gym)
+        if str(service.public_id) in ticked
+    }
+    changed = services.set_facilities(by=request.assignment, offered=offered)
+    messages.success(
+        request,
+        ngettext("%(n)s facility changed.", "%(n)s facilities changed.", changed) % {"n": changed}
+        if changed
+        else _("Nothing changed."),
+    )
+    return redirect("members:package_list")
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def facility_add(request):
+    """Add something the gym has that is not on the list yet."""
+    price = parse_rwf(request.POST.get("price_rwf"))
+    name = request.POST.get("name", "")
+    if not price:
+        messages.error(
+            request, _("Give the price for one visit as a whole number, for example 5000.")
+        )
+        return redirect("members:package_list")
+    try:
+        service = services.create_service(by=request.assignment, name=name, price_rwf=price)
+    except services.InvalidDetails as error:
+        messages.error(
+            request,
+            _("A facility with that name already exists.")
+            if error.reason == "duplicate"
+            else _("Give the facility a name."),
+        )
+    else:
+        messages.success(request, _("%(name)s was added.") % {"name": service.name})
     return redirect("members:package_list")
 
 

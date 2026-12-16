@@ -12,8 +12,8 @@
       {% for r in rows %}
         <div class="p-set" style="grid-template-columns:1.6fr .7fr .7fr .8fr">
           <input class="p-input" style="text-align:left" name="name_row" list="names" value="{{ r.name }}" aria-label="{% translate 'Exercise' %}">
-          <input class="p-input" name="sets" inputmode="numeric" value="{{ r.sets }}" aria-label="{% translate 'Sets' %}">
-          <input class="p-input" name="reps" inputmode="numeric" value="{{ r.reps }}" aria-label="{% translate 'Reps' %}">
+          <input class="p-input" name="sets" inputmode="numeric" data-number value="{{ r.sets }}" aria-label="{% translate 'Sets' %}">
+          <input class="p-input" name="reps" inputmode="numeric" data-number value="{{ r.reps }}" aria-label="{% translate 'Reps' %}">
           <input class="p-input" name="kg" inputmode="decimal" value="{{ r.kg }}" aria-label="kg">
         </div>
       {% endfor %}
