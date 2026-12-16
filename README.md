@@ -106,7 +106,7 @@ You need Python 3.12 or newer, Git, and either Docker or PostgreSQL 16.
    python manage.py runserver # starts the app
    ```
 
-   Then open http://127.0.0.1:8000/ in a browser. You should see
+   Then open http://127.0.0.1:8000/health/ in a browser. You should see
    "Application: running" and "Database: connected".
 
 6. Create your own administrator account, then sign in at

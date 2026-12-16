@@ -27,3 +27,17 @@ def test_health_page_reports_a_database_failure(client):
 
     assert response.status_code == 503
     assert "not reachable" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_the_front_door_leads_to_the_sign_in_page(client):
+    response = client.get("/")
+
+    assert response.status_code == 302
+    assert response["Location"] == reverse("accounts:login")
+
+
+@pytest.mark.django_db
+def test_the_status_page_lives_at_health(client):
+    assert reverse("core:health") == "/health/"
+    assert client.get("/health/").status_code == 200
