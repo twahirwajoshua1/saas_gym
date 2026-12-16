@@ -159,7 +159,7 @@ def test_the_renew_page_lists_the_packages_with_prices_and_days(client, gym, mon
     page = client.get(reverse("memberapp:card_renew", args=[token])).content.decode()
 
     assert "Monthly" in page and "Quarterly" in page
-    assert "RWF 20,000" in page and "RWF 50,000" in page
+    assert "20,000 RWF" in page and "50,000 RWF" in page
     assert "The one you have" in page
     starts = (sale.membership.end_date + timedelta(days=1)).strftime("%-d %b")
     assert starts in page
@@ -173,7 +173,7 @@ def test_the_confirm_page_says_it_cannot_take_the_money_yet(client, gym, monthly
         reverse("memberapp:card_renew_confirm", args=[token, monthly.public_id])
     ).content.decode()
 
-    assert "RWF 20,000" in page
+    assert "20,000 RWF" in page
     assert "has not connected mobile money yet" in page
     assert "pay there" in page
 

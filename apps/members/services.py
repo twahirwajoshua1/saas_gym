@@ -208,7 +208,7 @@ def create_package(
     _set_package_services(package, chosen)
     audit.record(
         action="package.created",
-        summary=f"Package '{package.name}' was added at RWF {package.price_rwf:,}",
+        summary=f"Package '{package.name}' was added at {package.price_rwf:,} RWF",
         gym=by.gym,
         actor=by.person,
         target=package,
@@ -335,7 +335,7 @@ def create_service(*, by: StaffAssignment, name: str, price_rwf: int) -> Service
     service = Service.objects.create(gym=by.gym, **values)
     audit.record(
         action="service.created",
-        summary=f"Service '{service.name}' was added at RWF {service.price_rwf:,}",
+        summary=f"Service '{service.name}' was added at {service.price_rwf:,} RWF",
         gym=by.gym,
         actor=by.person,
         target=service,

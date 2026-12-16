@@ -268,3 +268,39 @@ def change_staff(
         },
     )
     return assignment
+
+
+def managers_work_desk(gym: Gym) -> bool:
+    """
+    Whether the owner and branch managers also work the reception desk.
+
+    The owner's own choice wins. Without one, a gym with no receptionist means
+    the owner is the desk, and a gym with a receptionist means the owner runs
+    the business and leaves the desk to them.
+    """
+    if gym.managers_work_desk is not None:
+        return gym.managers_work_desk
+    has_receptionist = (
+        StaffAssignment.objects.for_gym(gym).filter(role=Role.RECEPTIONIST, is_active=True).exists()
+    )
+    return not has_receptionist
+
+
+@transaction.atomic
+def set_managers_work_desk(*, by: StaffAssignment, works_desk: bool) -> None:
+    """The owner says whether they and the branch managers work the desk."""
+    require_role(by, OWNER_ONLY)
+    gym = by.gym
+    gym.managers_work_desk = bool(works_desk)
+    gym.save(update_fields=["managers_work_desk"])
+    audit.record(
+        action="gym.desk_setting",
+        summary=(
+            "The owner and managers now also work the reception desk"
+            if works_desk
+            else "The owner and managers no longer work the reception desk"
+        ),
+        gym=gym,
+        actor=by.person,
+        target=gym,
+    )

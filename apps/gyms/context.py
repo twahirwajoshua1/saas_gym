@@ -1,5 +1,6 @@
 """Makes the current gym and the person's role available to every page template."""
 
+from apps.gyms import services as gym_services
 from apps.gyms import session as gym_session
 from apps.gyms.models import Role
 from apps.gyms.permissions import (
@@ -67,12 +68,15 @@ def current_gym(request):
     assignment = getattr(request, "assignment", None)
     if assignment is None:
         return {}
+    is_manager = assignment.role in MANAGER_ROLES
     return {
         "nav_section": _nav_section(request),
         "gym": assignment.gym,
         "assignment": assignment,
         "role_is_owner": assignment.role in OWNER_ONLY,
-        "role_is_manager": assignment.role in MANAGER_ROLES,
+        "role_is_manager": is_manager,
+        # An owner with a receptionist is not shown the desk; one without is.
+        "managers_at_desk": is_manager and gym_services.managers_work_desk(assignment.gym),
         "role_is_front_desk": assignment.role in FRONT_DESK_ROLES,
         "role_can_check_in": assignment.role in CHECK_IN_ROLES,
         "role_is_trainer": assignment.role == Role.TRAINER,

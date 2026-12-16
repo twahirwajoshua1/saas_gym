@@ -19,7 +19,7 @@
       <nav class="nav" aria-label="{% translate 'Main menu' %}">
         {% if role_is_manager %}
           <a href="{% url 'gyms:home' %}" {% if nav_section == 'overview' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "Today" %}</a>
-          {% if 'attendance_access' in modules_on %}
+          {% if 'attendance_access' in modules_on and managers_at_desk %}
             <a href="{% url 'frontdesk:desk' %}" {% if nav_section == 'checkin' %}class="is-current" aria-current="page"{% endif %}>{% icon "scan" %}{% translate "Desk" %}</a>
           {% endif %}
           <a href="{% url 'frontdesk:people' %}" {% if nav_section == 'member' or nav_section == 'register' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Members" %}</a>
@@ -33,7 +33,6 @@
             <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>
           {% endif %}
           <a href="{% url 'dashboard:growth' %}" {% if nav_section == 'growth' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Growth" %}</a>
-          <a href="{% url 'dashboard:renewals' %}" {% if nav_section == 'renewals' %}class="is-current" aria-current="page"{% endif %}>{% icon "refresh" %}{% translate "Renewals" %}</a>
           <a href="{% url 'dashboard:trials' %}" {% if nav_section == 'trials' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}{% translate "Trials" %}</a>
           <a href="{% url 'dashboard:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Reports" %}</a>
           <a href="{% url 'gyms:settings' %}" {% if nav_section == 'settings' %}class="is-current" aria-current="page"{% endif %}>{% icon "settings" %}{% translate "Settings" %}</a>

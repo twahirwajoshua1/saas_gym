@@ -9,8 +9,10 @@
     </div>
     <div class="actions">
       {% if other_gyms %}<a class="btn" href="{% url 'gyms:enter' %}">{% translate "Switch gym" %}</a>{% endif %}
-      {% if 'attendance_access' in modules_on %}<a class="btn" href="{% url 'frontdesk:desk' %}">{% icon "scan" 16 %}{% translate "Desk" %}</a>{% endif %}
-      <a class="btn btn-primary" href="{% url 'members:member_register' %}">{% icon "plus" 16 %}{% translate "New member" %}</a>
+      {% if managers_at_desk %}
+        {% if 'attendance_access' in modules_on %}<a class="btn" href="{% url 'frontdesk:desk' %}">{% icon "scan" 16 %}{% translate "Desk" %}</a>{% endif %}
+        <a class="btn btn-primary" href="{% url 'members:member_register' %}">{% icon "plus" 16 %}{% translate "New member" %}</a>
+      {% endif %}
     </div>
   </div>
   {# The figures belong to the dashboard module. They are fetched separately and placed here. #}

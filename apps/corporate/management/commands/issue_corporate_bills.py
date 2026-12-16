@@ -21,6 +21,6 @@ class Command(BaseCommand):
         for bill in bills:
             self.stdout.write(
                 f"{bill.display_number}  {bill.gym.name} -> {bill.company.name}  "
-                f"RWF {bill.total_rwf:,}"
+                f"{bill.total_rwf:,} RWF"
             )
         self.stdout.write(self.style.SUCCESS(f"{len(bills)} bill(s) issued."))

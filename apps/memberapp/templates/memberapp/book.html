@@ -35,7 +35,7 @@
           {% endfor %}</ul>
         {% endif %}
         <ul class="p-list">{% for t in massage_types %}
-          <li><div class="item-main"><strong>{{ t.name }}</strong><span class="small muted">{{ t.minutes }} min · RWF {{ t.price_rwf|floatformat:"0g" }}</span></div>
+          <li><div class="item-main"><strong>{{ t.name }}</strong><span class="small muted">{{ t.minutes }} min · {{ t.price_rwf|floatformat:"0g" }} RWF</span></div>
             <a class="small strong p-link" href="{% url 'memberapp:massage_request' token t.public_id %}">{% translate "Choose a time" %}</a></li>
         {% endfor %}</ul>
       </section>

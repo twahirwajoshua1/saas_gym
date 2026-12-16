@@ -19,6 +19,10 @@ class Gym(models.Model):
     # Switching this off blocks all access to the gym without deleting anything.
     is_active = models.BooleanField(default=True)
 
+    # Do the owner and branch managers also work the reception desk? Empty means
+    # "decide for me": yes while the gym has no receptionist, no once it has one.
+    managers_work_desk = models.BooleanField(null=True, blank=True, default=None)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

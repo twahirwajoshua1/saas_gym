@@ -175,7 +175,7 @@ def test_overview_counts_who_is_in_today(portal, gym, contract, employee, servic
     page = portal.get(reverse("corporate:portal_home")).content.decode()
 
     assert "In today" in page
-    assert "RWF 2,500 so far today" in page
+    assert "2,500 RWF so far today" in page
 
 
 # --- Verification -----------------------------------------------------------

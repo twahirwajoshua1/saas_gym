@@ -328,8 +328,12 @@ def test_the_owner_sees_the_figures_on_the_overview_page(alpha, packages, sign_i
 
     part = client.get(reverse("dashboard:figures"), headers={"HX-Request": "true"}).content.decode()
     assert "<html" not in part
-    assert "Clients today" in part and "Collected today" in part and "Worth knowing" in part
-    assert "RWF 30,000" in part
+    assert (
+        "Clients today" in part
+        and "Collected today" in part
+        and "How the business is doing" in part
+    )
+    assert "30,000 RWF" in part
     assert "Eric Mugisha" in part  # in the "ending within 7 days" list
 
     full = client.get(reverse("dashboard:figures")).content.decode()
@@ -369,7 +373,7 @@ def test_the_renewals_page_lists_members_by_tab(alpha, packages, sign_in, add_st
 
     first = client.get(url).content.decode()
     assert "Ends soon" in first and "Ends later" not in first and "Already gone" not in first
-    assert "Owes RWF 29,000" in first and "(in 2 days)" in first  # ends the day after tomorrow
+    assert "Owes 29,000 RWF" in first and "(in 2 days)" in first  # ends the day after tomorrow
     assert reverse("billing:sell", args=[soon.public_id]) in first
 
     within_30 = client.get(url, {"show": "later"}).content.decode()

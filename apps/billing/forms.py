@@ -14,7 +14,7 @@ class PackageChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, package):
         included = ", ".join(service.name for service in package.included_services.all())
         included = f" · {included}" if included else ""
-        return f"{package.name} · RWF {package.price_rwf:,} · {package.rule_label}{included}"
+        return f"{package.name} · {package.price_rwf:,} RWF · {package.rule_label}{included}"
 
 
 class PayNow:
@@ -115,7 +115,7 @@ class CancellationForm(forms.Form):
 
 class ServiceChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, service):
-        return f"{service.name} · RWF {service.price_rwf:,}"
+        return f"{service.name} · {service.price_rwf:,} RWF"
 
 
 class SellSessionsForm(_PaymentFields):

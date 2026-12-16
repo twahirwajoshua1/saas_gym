@@ -1558,7 +1558,7 @@ def issue_bill(*, contract: Contract, month: date, by: StaffAssignment | None = 
     BillLine.objects.bulk_create(lines)
     audit.record(
         action="corporate.bill_issued",
-        summary=f"{bill.display_number} for RWF {total:,} issued to {contract.company.name}",
+        summary=f"{bill.display_number} for {total:,} RWF issued to {contract.company.name}",
         gym=contract.gym,
         actor=by.person if by else None,
         target=bill,
@@ -1854,7 +1854,7 @@ def record_bill_payment(
     )
     audit.record(
         action="corporate.payment_recorded",
-        summary=f"RWF {amount_rwf:,} received from {bill.company.name} for {bill.display_number}",
+        summary=f"{amount_rwf:,} RWF received from {bill.company.name} for {bill.display_number}",
         gym=by.gym,
         actor=by.person,
         target=payment,
@@ -1909,7 +1909,7 @@ def report_bill_payment(
         by.company,
         by.person,
         "bill.payment_reported",
-        f"RWF {amount_rwf:,} reported as paid for {bill.display_number} at {bill.gym.name}",
+        f"{amount_rwf:,} RWF reported as paid for {bill.display_number} at {bill.gym.name}",
         reference=reference,
     )
     # No audit entry here. The gym's audit trail is written in the gym's own
@@ -2020,7 +2020,7 @@ def reverse_bill_payment(*, by: StaffAssignment, payment: BillPayment, reason: s
     )
     audit.record(
         action="corporate.payment_reversed",
-        summary=f"Payment of RWF {payment.amount_rwf:,} from {payment.company.name} reversed",
+        summary=f"Payment of {payment.amount_rwf:,} RWF from {payment.company.name} reversed",
         gym=by.gym,
         actor=by.person,
         target=payment,

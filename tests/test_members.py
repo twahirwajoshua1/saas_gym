@@ -370,8 +370,8 @@ def test_phone_numbers_are_shown_the_local_way():
 def test_money_is_shown_with_thousands_separators():
     from apps.core.templatetags.money import rwf
 
-    assert rwf(30000) == "RWF 30,000"
-    assert rwf(280000) == "RWF 280,000"
+    assert rwf(30000) == "30,000 RWF"
+    assert rwf(280000) == "280,000 RWF"
     assert rwf(None) == ""
 
 

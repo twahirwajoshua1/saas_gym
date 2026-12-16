@@ -14,12 +14,12 @@ from apps.members.models import Service
 
 class ServiceChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, service):
-        return f"{service.name} · RWF {service.price_rwf:,}"
+        return f"{service.name} · {service.price_rwf:,} RWF"
 
 
 class MassageChoiceField(forms.ModelChoiceField):
     def label_from_instance(self, massage_type):
-        return f"{massage_type.name} · {massage_type.minutes} min · RWF {massage_type.price_rwf:,}"
+        return f"{massage_type.name} · {massage_type.minutes} min · {massage_type.price_rwf:,} RWF"
 
 
 class DoorSaleForm(forms.Form):

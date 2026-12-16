@@ -109,7 +109,7 @@ def create_type(
     )
     audit.record(
         action="massage.type_created",
-        summary=f"Massage '{name}' added: {minutes} min, RWF {price_rwf:,}",
+        summary=f"Massage '{name}' added: {minutes} min, {price_rwf:,} RWF",
         gym=by.gym,
         actor=by.person,
         target=massage_type,
@@ -155,7 +155,7 @@ def update_type(
     massage_type.save()
     audit.record(
         action="massage.type_updated",
-        summary=f"Massage '{name}' changed: {minutes} min, RWF {price_rwf:,}",
+        summary=f"Massage '{name}' changed: {minutes} min, {price_rwf:,} RWF",
         gym=by.gym,
         actor=by.person,
         target=massage_type,

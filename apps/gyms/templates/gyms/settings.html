@@ -3,6 +3,16 @@
 {% block title %}{% translate "Settings" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head"><div><h1>{% translate "Settings" %}</h1><p class="sub">{% translate "Things you set up once and change rarely." %}</p></div></div>
+  {% if role_is_owner %}
+    <section class="card pick-row">
+      <div><strong>{% translate "Do you also work at the reception desk?" %}</strong>
+        <p class="small muted">{% if works_desk %}{% translate "Yes: you see the Desk, scan members in and register them. Choose No once you have a receptionist and want to see only the business." %}{% else %}{% translate "No: the receptionist runs the desk. You and your managers see the business, not the desk." %}{% endif %}</p></div>
+      <form method="post" action="{% url 'gyms:desk_setting' %}" class="row">{% csrf_token %}
+        <button type="submit" name="works_desk" value="yes" class="btn btn-small {% if works_desk %}btn-primary{% endif %}">{% translate "Yes, I do" %}</button>
+        <button type="submit" name="works_desk" value="no" class="btn btn-small {% if not works_desk %}btn-primary{% endif %}">{% translate "No" %}</button>
+      </form>
+    </section>
+  {% endif %}
   <div class="card-grid">
     <a class="card card-link" href="{% url 'members:package_list' %}">{% icon "tag" 22 %}<strong>{% translate "Packages and services" %}</strong><span class="small muted">{% translate "What you sell: what each package includes, its rule and its price." %}</span></a>
     {% if 'training_classes' in modules_on %}

@@ -64,7 +64,22 @@ def home(request):
 @tenancy.gym_required(Role.OWNER, Role.BRANCH_MANAGER)
 def settings_home(request):
     """One place for everything that is set up once and changed rarely."""
-    return render(request, "gyms/settings.html")
+    return render(
+        request,
+        "gyms/settings.html",
+        {"works_desk": services.managers_work_desk(request.gym)},
+    )
+
+
+@tenancy.gym_required(Role.OWNER)
+@require_POST
+def desk_setting(request):
+    """The owner says whether they also work at the reception desk."""
+    services.set_managers_work_desk(
+        by=request.assignment, works_desk=request.POST.get("works_desk") == "yes"
+    )
+    messages.success(request, "Saved.")
+    return redirect("gyms:settings")
 
 
 @tenancy.gym_required(Role.OWNER, Role.BRANCH_MANAGER)

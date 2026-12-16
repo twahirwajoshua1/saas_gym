@@ -154,7 +154,7 @@ def test_owner_adds_a_package_through_the_form_typing_the_price_with_a_comma(alp
 
     page = response.content.decode()
     assert "Monthly was added." in page
-    assert "RWF 30,000" in page
+    assert "30,000 RWF" in page
     assert "1 month, as often as you like" in page
     assert Package.objects.for_gym(alpha.gym).get().price_rwf == 30000
 

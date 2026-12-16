@@ -4,7 +4,7 @@
 {% block content %}
   <p><a class="p-link small" href="{% url 'memberapp:book' token %}">‹ {% translate "Book" %}</a></p>
   <h1>{{ kind.name }}</h1>
-  <p class="muted small">{{ kind.minutes }} min · RWF {{ kind.price_rwf|floatformat:"0g" }}</p>
+  <p class="muted small">{{ kind.minutes }} min · {{ kind.price_rwf|floatformat:"0g" }} RWF</p>
   {% if kind.what_to_expect %}<p class="small">{{ kind.what_to_expect }}</p>{% endif %}
   <div class="p-tabs-in p-chips">{% for d in days %}<a href="?day={{ d|date:'Y-m-d' }}" {% if d == day %}class="on"{% endif %}>{{ d|date:"D j" }}</a>{% endfor %}</div>
   <section class="p-card">

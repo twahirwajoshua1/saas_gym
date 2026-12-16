@@ -73,7 +73,7 @@ def sell_unpaid(staff, member, package):
 def test_the_sell_form_offers_packages_and_todays_date(alpha, member, monthly, sign_in):
     page = sign_in(alpha).get(reverse("billing:sell", args=[member.public_id])).content.decode()
 
-    assert "Monthly · RWF 30,000 · 1 month" in page
+    assert "Monthly · 30,000 RWF · 1 month" in page
     assert f'value="{timezone.localdate().isoformat()}"' in page
     assert 'name="idempotency_key"' in page
 
@@ -87,7 +87,7 @@ def test_selling_paid_in_full_goes_to_the_receipt(alpha, member, monthly, sign_i
 
     page = response.content.decode()
     assert "Monthly sold to Eric Mugisha." in page
-    assert "RCT-000001" in page and "RWF 30,000" in page
+    assert "RCT-000001" in page and "30,000 RWF" in page
     assert "0788 111 222" in page
     assert "Received by" in page and "Aline Uwase" in page
     assert Payment.objects.get().amount_rwf == 30000
@@ -109,7 +109,7 @@ def test_selling_with_a_part_payment_by_mobile_money(alpha, member, monthly, sig
     )
     page = response.content.decode()
     assert "MTN Mobile Money" in page
-    assert "RWF 20,000" in page  # still to pay
+    assert "20,000 RWF" in page  # still to pay
 
 
 def test_a_part_payment_leaves_a_balance_on_the_members_page(alpha, member, monthly, sign_in):
@@ -130,7 +130,7 @@ def test_a_part_payment_leaves_a_balance_on_the_members_page(alpha, member, mont
         reverse("billing:member_account", args=[member.public_id]), headers={"HX-Request": "true"}
     ).content.decode()
     assert "<html" not in account
-    assert "Owes" in account and "RWF 20,000" in account
+    assert "Owes" in account and "20,000 RWF" in account
     assert "Record payment" in account
 
 
@@ -211,7 +211,7 @@ def test_recording_a_payment_towards_a_balance(alpha, member, monthly, sign_in):
     )
     page = response.content.decode()
     assert "Payment recorded." in page
-    assert "RWF 12,000" in page and "RWF 18,000" in page  # paid, and still to pay
+    assert "12,000 RWF" in page and "18,000 RWF" in page  # paid, and still to pay
 
 
 def test_a_fully_paid_invoice_shows_no_payment_form(alpha, member, monthly, sign_in):
@@ -284,7 +284,7 @@ def test_the_payments_page_shows_todays_money_and_who_owes(alpha, member, monthl
     page = sign_in(alpha).get(reverse("billing:payments_home")).content.decode()
 
     assert "Collected today" in page and "Owed by members" in page
-    assert page.count("RWF 30,000") >= 3  # collected, owed, and in the lists
+    assert page.count("30,000 RWF") >= 3  # collected, owed, and in the lists
     assert "Claudine M" in page and "Unpaid invoices" in page
     assert reverse("billing:payments_home") in page  # the menu has a Payments item
 
@@ -426,7 +426,7 @@ def test_the_receipt_can_be_sent_to_the_members_phone(alpha, member, monthly, si
     assert "Send on WhatsApp" in page and "Send by SMS" in page
     assert "https://wa.me/" in page
     assert "Paid%20in%20full" in page  # the words are in the link, ready to send
-    assert "RWF%2030%2C000" in page
+    assert "30%2C000%20RWF" in page
 
 
 def test_a_part_payment_says_what_is_still_owed_in_the_message(alpha, member, monthly, sign_in):
@@ -441,8 +441,8 @@ def test_a_part_payment_says_what_is_still_owed_in_the_message(alpha, member, mo
         gym=alpha.gym, payment=payment, invoice=Invoice.objects.get()
     )
 
-    assert "RWF 10,000 paid by Cash" in message.text
-    assert "Still to pay: RWF 20,000" in message.text
+    assert "10,000 RWF paid by Cash" in message.text
+    assert "Still to pay: 20,000 RWF" in message.text
     assert "For: Monthly," in message.text
 
 

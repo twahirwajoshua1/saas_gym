@@ -105,7 +105,7 @@ def gym_service(alpha):
 
 @pytest.fixture
 def bill(alpha, officer, employee, gym_service):
-    """One October bill for RWF 6,500: a gym visit and a sauna."""
+    """One October bill for 6,500 RWF: a gym visit and a sauna."""
     sauna = member_services.create_service(by=alpha.assignment, name="Sauna", price_rwf=5000)
     branch = Branch.objects.for_gym(alpha.gym).first()
     with in_month(1):
@@ -379,7 +379,7 @@ def test_todays_page_shows_who_came_and_what_it_cost(
     page = officer_client.get(reverse("corporate:portal_today")).content.decode()
 
     assert "Eric Mugisha" in page
-    assert "RWF 2,500" in page  # the contract price, not the walk-in price
+    assert "2,500 RWF" in page  # the contract price, not the walk-in price
     assert "Spent today" in page
 
 

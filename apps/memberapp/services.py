@@ -178,12 +178,12 @@ def notices_for(member: Member) -> list[dict]:
         elif status.reason == "expired":
             add("expiry", f"Your membership ended on {end:%d %b}.", datetime.combine(end, time(8)))
     if status.owes_rwf > 0:
-        add("payment", f"You still owe RWF {status.owes_rwf:,}.", now - timedelta(minutes=1))
+        add("payment", f"You still owe {status.owes_rwf:,} RWF.", now - timedelta(minutes=1))
 
     for payment in billing.payments_for(member).filter(received_on__gte=today - timedelta(days=30)):
         add(
             "payment",
-            f"Payment of RWF {payment.amount_rwf:,} received ({payment.display_number}).",
+            f"Payment of {payment.amount_rwf:,} RWF received ({payment.display_number}).",
             payment.created_at,
         )
     for reward in portal.unused_rewards(member):

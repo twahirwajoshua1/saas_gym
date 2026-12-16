@@ -10,7 +10,7 @@
     <div class="p-card">
       {% if access.reason == "not_in_package" %}
         <p><strong>{% translate "This is not in your package." %}</strong></p>
-        <p class="small muted">{% blocktranslate %}Ask reception about adding it to your membership{% endblocktranslate %}{% if access.price_rwf %} {% blocktranslate with p=access.price_rwf|floatformat:"0g" %}or paying RWF {{ p }} for one visit{% endblocktranslate %}{% endif %}.</p>
+        <p class="small muted">{% blocktranslate %}Ask reception about adding it to your membership{% endblocktranslate %}{% if access.price_rwf %} {% blocktranslate with p=access.price_rwf|floatformat:"0g" %}or paying {{ p }} RWF for one visit{% endblocktranslate %}{% endif %}.</p>
       {% elif access.reason == "frozen" %}
         <p><strong>{% translate "Your membership is frozen today." %}</strong></p>
         <p class="small muted">{% translate "It starts again when the freeze ends. Reception can end it early." %}</p>

@@ -147,7 +147,7 @@ class PackageService(GymOwnedModel):
 
 class Service(GymOwnedModel):
     """
-    A single session the gym sells, for example "Sauna, RWF 5,000".
+    A single session the gym sells, for example "Sauna, 5,000 RWF".
 
     Members pay per use (no membership needed). Company contracts give each
     service their own price. Like packages, services are archived, never deleted.

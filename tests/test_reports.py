@@ -193,7 +193,7 @@ def test_the_receptionist_and_the_owner_both_reach_the_report(gym, package, add_
         page = sign_in(staff).get(reverse("dashboard:reports")).content.decode()
         assert "Subscriptions sold" in page
         assert "Eric Mugisha" in page
-        assert "RWF 30,000" in page
+        assert "30,000 RWF" in page
 
 
 def test_reports_is_in_both_menus_even_without_company_contracts(gym, add_staff, sign_in):
@@ -203,8 +203,8 @@ def test_reports_is_in_both_menus_even_without_company_contracts(gym, add_staff,
     """
     desk = add_staff(gym.gym, "0788000010", Role.RECEPTIONIST, name="Diana Ndahiro")
 
-    for staff in (gym, desk):
-        page = sign_in(staff).get(reverse("frontdesk:desk")).content.decode()
+    for staff, home in ((gym, "gyms:home"), (desk, "frontdesk:desk")):
+        page = sign_in(staff).get(reverse(home)).content.decode()
         assert reverse("dashboard:reports") in page
 
 
@@ -321,7 +321,7 @@ def test_one_gym_never_sees_another_gyms_figures(gym, package, make_gym, sign_in
 
     assert "Our Member" in page
     assert "Someone Else" not in page
-    assert "RWF 50,000" not in page
+    assert "50,000 RWF" not in page
 
 
 def test_a_membership_sold_then_cancelled_leaves_the_list(gym, package, sign_in):

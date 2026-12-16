@@ -7,7 +7,7 @@
     <div>
       <h1>{{ massage_type.name }} {% translate "for" %} {{ full_name }}</h1>
       <p class="muted">
-        {% blocktranslate with minutes=massage_type.minutes price=massage_type.price_rwf|thousands %}{{ minutes }} minutes · RWF {{ price }}{% endblocktranslate %}
+        {% blocktranslate with minutes=massage_type.minutes price=massage_type.price_rwf|thousands %}{{ minutes }} minutes · {{ price }} RWF{% endblocktranslate %}
         · {{ method_label }}
       </p>
     </div>

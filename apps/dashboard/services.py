@@ -157,7 +157,7 @@ def insights(gym: Gym, today: date, figures: "Overview") -> list[dict]:
             {
                 "icon": "refresh",
                 "title": f"{figures.ending_soon} memberships end within {SOON_DAYS} days",
-                "text": f"RWF {figures.ending_soon_value:,} at stake. Call them before they lapse.",
+                "text": f"{figures.ending_soon_value:,} RWF at stake. Call them before they lapse.",
                 "link": "dashboard:renewals",
                 "link_text": "See who",
             }
@@ -204,7 +204,7 @@ def insights(gym: Gym, today: date, figures: "Overview") -> list[dict]:
                 {
                     "icon": "building",
                     "title": f"{row['company'].name}'s bill is {days} days late",
-                    "text": f"RWF {state.owed_rwf:,} for {state.bill.period_start:%B}. "
+                    "text": f"{state.owed_rwf:,} RWF for {state.bill.period_start:%B}. "
                     "Remind their logistics officer.",
                     "link": "corporate:bill_list",
                     "link_text": "Open bills",

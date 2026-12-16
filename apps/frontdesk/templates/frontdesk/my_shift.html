@@ -10,8 +10,8 @@
   </div>
 
   <div class="kpis">
-    <div class="card stat"><span class="stat-label">{% translate "Cash to hand over" %}</span><span class="stat-value"><span class="cur">RWF</span>{{ shift.cash_rwf|thousands }}</span><span class="stat-foot">{% translate "In the drawer" %}</span></div>
-    <div class="card stat"><span class="stat-label">{% translate "Mobile money" %}</span><span class="stat-value"><span class="cur">RWF</span>{{ shift.mobile_money_rwf|thousands }}</span><span class="stat-foot">MoMo {{ shift.mtn_rwf|thousands }} · Airtel {{ shift.airtel_rwf|thousands }}</span></div>
+    <div class="card stat"><span class="stat-label">{% translate "Cash to hand over" %}</span><span class="stat-value">{{ shift.cash_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">{% translate "In the drawer" %}</span></div>
+    <div class="card stat"><span class="stat-label">{% translate "Mobile money" %}</span><span class="stat-value">{{ shift.mobile_money_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">MoMo {{ shift.mtn_rwf|thousands }} · Airtel {{ shift.airtel_rwf|thousands }}</span></div>
     <div class="card stat"><span class="stat-label">{% translate "Payments" %}</span><span class="stat-value">{{ shift.payments }}</span><span class="stat-foot">{% blocktranslate count n=shift.sales %}{{ n }} sale{% plural %}{{ n }} sales{% endblocktranslate %}</span></div>
   </div>
 
@@ -46,7 +46,7 @@
           <li>
             <div class="item-main">
               <strong>{{ invoice.member.full_name }}</strong>
-              <span class="small muted">{% blocktranslate with owed=invoice.owed_rwf|thousands %}still owes RWF {{ owed }}{% endblocktranslate %} · {{ invoice.display_number }}</span>
+              <span class="small muted">{% blocktranslate with owed=invoice.owed_rwf|thousands %}still owes {{ owed }} RWF{% endblocktranslate %} · {{ invoice.display_number }}</span>
             </div>
             <div class="item-actions"><a class="btn btn-small" href="{% url 'billing:member_account' public_id=invoice.member.public_id %}">{% translate "Take payment" %}</a></div>
           </li>
@@ -66,9 +66,9 @@
           {% blocktranslate count n=handover.count %}I know {{ n }} thing is still open and the next person will pick it up{% plural %}I know {{ n }} things are still open and the next person will pick them up{% endblocktranslate %}
         </label>
       {% endif %}
-      <button type="submit" class="btn btn-primary btn-big">{% icon "check" %}{% blocktranslate with c=shift.cash_rwf|thousands %}Close shift and hand over RWF {{ c }}{% endblocktranslate %}</button>
+      <button type="submit" class="btn btn-primary btn-big">{% icon "check" %}{% blocktranslate with c=shift.cash_rwf|thousands %}Close shift and hand over {{ c }} RWF{% endblocktranslate %}</button>
     </form>
-    {% if shift.other_rwf %}<p class="small muted">{% blocktranslate with o=shift.other_rwf|thousands %}Also RWF {{ o }} by bank or card.{% endblocktranslate %}</p>{% endif %}
+    {% if shift.other_rwf %}<p class="small muted">{% blocktranslate with o=shift.other_rwf|thousands %}Also {{ o }} RWF by bank or card.{% endblocktranslate %}</p>{% endif %}
   </div>
 
   {% if closes %}

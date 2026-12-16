@@ -212,7 +212,7 @@ def test_signing_out_on_this_phone_forgets_the_member(client, member, token):
 
 def test_the_pay_button_appears_only_when_the_gym_gave_its_dial_string(alpha, client, token):
     page = client.get(url("payments", token)).content.decode()
-    assert "RWF 20,000" in page and "Pay at reception" in page and "tel:" not in page
+    assert "20,000 RWF" in page and "Pay at reception" in page and "tel:" not in page
 
     portal.update_settings(
         by=alpha.assignment, momo_code="MTN MoMo code 123456", momo_dial="*182*8*1*123456*{amount}#"
@@ -263,8 +263,8 @@ def test_notices_are_worked_out_from_what_the_gym_knows(alpha, client, token):
     portal.post_announcement(by=alpha.assignment, text="Closed on Friday")
     page = client.get(url("notices", token)).content.decode()
     assert "Closed on Friday" in page
-    assert "You still owe RWF 20,000" in page
-    assert "Payment of RWF 10,000 received" in page
+    assert "You still owe 20,000 RWF" in page
+    assert "Payment of 10,000 RWF received" in page
 
 
 def test_only_managers_post_announcements(alpha, add_staff):

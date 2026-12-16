@@ -700,7 +700,7 @@ def report_confirm(request, public_id):
         messages.success(
             request,
             _("Payment of %(amount)s recorded for %(number)s.")
-            % {"amount": f"RWF {report.amount_rwf:,}", "number": report.bill.display_number},
+            % {"amount": f"{report.amount_rwf:,} RWF", "number": report.bill.display_number},
         )
     return redirect("corporate:bill_detail", public_id=report.bill.public_id)
 

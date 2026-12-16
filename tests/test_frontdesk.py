@@ -305,7 +305,7 @@ def test_the_receptionist_menu_is_short_and_the_owner_menu_is_the_business(
     page = sign_in(desk).get(reverse("frontdesk:desk")).content.decode()
     assert "My shift" in page and money_link in page and prices_link in page
     assert settings_link not in page
-    page = sign_in(alpha).get(reverse("frontdesk:desk")).content.decode()
+    page = sign_in(alpha).get(reverse("gyms:home")).content.decode()
     assert settings_link in page and money_link in page
 
 

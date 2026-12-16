@@ -231,7 +231,7 @@ def _create_payment(
     audit.record(
         action="payment.recorded",
         summary=(
-            f"RWF {amount:,} received from {invoice.member.full_name} "
+            f"{amount:,} RWF received from {invoice.member.full_name} "
             f"by {saved.get_method_display()} ({saved.display_number})"
         ),
         gym=by.gym,
@@ -271,7 +271,7 @@ def _spend_reward(*, by, reward, invoice, discount: int) -> None:
         action="reward.used",
         summary=(
             f"{reward.get_kind_display()}: {reward.percent}% off one month "
-            f"(RWF {discount:,}) used by {invoice.member.full_name} on {invoice.display_number}"
+            f"({discount:,} RWF) used by {invoice.member.full_name} on {invoice.display_number}"
         ),
         gym=by.gym,
         actor=by.person,
@@ -339,7 +339,7 @@ def sell_membership(
         description=(
             f"{membership.package_name}, {membership.start_date:%d %b %Y} "
             f"to {membership.end_date:%d %b %Y}"
-            + (f" ({reward.percent}% reward, RWF {discount:,} off)" if reward else "")
+            + (f" ({reward.percent}% reward, {discount:,} RWF off)" if reward else "")
         ),
         amount_rwf=charged,
         membership=membership,
@@ -357,7 +357,7 @@ def sell_membership(
     audit.record(
         action="invoice.issued",
         summary=(
-            f"{invoice.display_number} for RWF {invoice.total_rwf:,} issued to {member.full_name}"
+            f"{invoice.display_number} for {invoice.total_rwf:,} RWF issued to {member.full_name}"
         ),
         gym=by.gym,
         actor=by.person,
@@ -485,7 +485,7 @@ def sell_ticketbook(
     audit.record(
         action="invoice.issued",
         summary=(
-            f"{invoice.display_number} for RWF {invoice.total_rwf:,} issued to {member.full_name}"
+            f"{invoice.display_number} for {invoice.total_rwf:,} RWF issued to {member.full_name}"
         ),
         gym=by.gym,
         actor=by.person,
@@ -600,7 +600,7 @@ def sell_sessions(
     )
     audit.record(
         action="invoice.issued",
-        summary=f"{invoice.display_number} for RWF {total:,} issued to {member.full_name}",
+        summary=f"{invoice.display_number} for {total:,} RWF issued to {member.full_name}",
         gym=by.gym,
         actor=by.person,
         target=invoice,
@@ -672,7 +672,7 @@ def reverse_payment(*, by: StaffAssignment, payment: Payment, reason: str) -> Re
     audit.record(
         action="payment.reversed",
         summary=(
-            f"{payment.display_number} (RWF {payment.amount_rwf:,} from "
+            f"{payment.display_number} ({payment.amount_rwf:,} RWF from "
             f"{payment.member.full_name}) was reversed: {reason[:120]}"
         ),
         gym=by.gym,
@@ -892,7 +892,7 @@ def close_shift(*, by: StaffAssignment, left_open: LeftOpen | None = None) -> Sh
     )
     audit.record(
         action="shift.closed",
-        summary=f"{by.person.full_name} closed their shift: RWF {summary.cash_rwf:,} cash",
+        summary=f"{by.person.full_name} closed their shift: {summary.cash_rwf:,} RWF cash",
         gym=by.gym,
         actor=by.person,
         target=closed,
@@ -961,12 +961,12 @@ def receipt_message(*, gym: Gym, payment: Payment, invoice: Invoice) -> ReceiptM
         gym.name,
         f"Receipt {payment.display_number} · {payment.received_on:%d %b %Y}",
         f"{payment.member.full_name}",
-        f"RWF {payment.amount_rwf:,} paid by {payment.get_method_display()}",
+        f"{payment.amount_rwf:,} RWF paid by {payment.get_method_display()}",
     ]
     if what:
         lines.append(f"For: {what}")
     lines.append(
-        "Paid in full. Thank you." if owing == 0 else f"Still to pay: RWF {owing:,}. Thank you."
+        "Paid in full. Thank you." if owing == 0 else f"Still to pay: {owing:,} RWF. Thank you."
     )
     text = "\n".join(lines)
     phone = payment.member.person.phone

@@ -16,7 +16,7 @@
         {% endif %}
       {% endif %}
       {% if tablets %}
-        {% for t in tablets %}<span class="badge {% if t.is_connected %}badge-on{% else %}badge-off{% endif %}">{{ t.name }}{% if not t.is_connected %}: {% translate "not connected" %}{% endif %}</span>{% endfor %}
+        {% for t in tablets %}<span class="badge {% if t.is_connected %}badge-on{% else %}badge-off{% endif %}">{% if not branch %}{{ t.branch.name }} · {% endif %}{{ t.name }}{% if not t.is_connected %}: {% translate "not connected" %}{% endif %}</span>{% endfor %}
       {% endif %}
       {% comment %}
         Where somebody works is part of their job, set when they are added to
@@ -37,7 +37,7 @@
     </div>
   </div>
 
-  {% if not branch %}
+  {% if not branch and not may_choose_branch %}
     <div class="card notice notice-error" role="alert">
       <p><strong>{% translate "No branch has been set for you." %}</strong></p>
       <p class="small">{% translate "Until it is, check-ins and payments cannot be recorded against the right branch. Ask the gym owner to set your branch on the staff page." %}</p>

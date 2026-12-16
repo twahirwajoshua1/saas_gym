@@ -128,7 +128,7 @@ def test_the_card_page_shows_status_qr_balance_and_receipts(client, member, toke
 
 def test_the_payments_page_shows_what_is_owed_and_the_receipts(client, member, token):
     page = client.get(reverse("memberapp:payments", args=[token])).content.decode()
-    assert "RWF 20,000" in page and "RCT-000001" in page
+    assert "20,000 RWF" in page and "RCT-000001" in page
     receipt = client.get(
         reverse("memberapp:receipt", args=[token, _first_payment(member).public_id])
     ).content.decode()

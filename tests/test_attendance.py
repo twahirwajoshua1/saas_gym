@@ -339,7 +339,7 @@ def test_the_desk_sees_why_a_member_is_refused_and_can_renew(alpha, member, mont
     results = client.get(reverse("attendance:home"), {"q": "eric"}).content.decode()
 
     assert "Not valid" in results and "Entry is refused until renewed." in results
-    assert "Still owes RWF 20,000." in results
+    assert "Still owes 20,000 RWF." in results
     assert reverse("billing:sell", args=[member.public_id]) in results
     assert reverse("attendance:check_in", args=[member.public_id]) not in results  # no button
 

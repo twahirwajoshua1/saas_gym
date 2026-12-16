@@ -25,6 +25,7 @@ from apps.corporate.models import Employee
 from apps.frontdesk import services
 from apps.frontdesk.forms import DoorSaleForm
 from apps.frontdesk.models import EntranceTablet, ScanProblem
+from apps.gyms import services as gym_services
 from apps.gyms import session
 from apps.gyms.models import Branch
 from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, MANAGER_ROLES
@@ -56,6 +57,11 @@ def _desk_branch(request) -> Branch | None:
 
 @gym_required(*CHECK_IN_ROLES)
 def desk(request):
+    if request.assignment.role in MANAGER_ROLES and not gym_services.managers_work_desk(
+        request.gym
+    ):
+        # The receptionist runs the desk; the owner is shown the business.
+        return redirect("gyms:home")
     if not module_services.is_enabled(request.gym, ATTENDANCE_ACCESS):
         # Without check-in switched on, the desk's daily work is the member list.
         return redirect("frontdesk:people")
@@ -603,7 +609,7 @@ def my_shift(request):
         closed = services.close_shift(by=request.assignment, branch=branch)
         messages.success(
             request,
-            _("Shift closed. Hand over RWF %(cash)s in cash.") % {"cash": f"{closed.cash_rwf:,}"},
+            _("Shift closed. Hand over %(cash)s RWF in cash.") % {"cash": f"{closed.cash_rwf:,}"},
         )
         if closed.left_open:
             messages.info(

@@ -23,17 +23,17 @@
   <div class="kpis">
     <div class="card stat">
       <span class="stat-label">{% translate "Spent this month" %}</span>
-      <span class="stat-value"><span class="cur">RWF</span>{{ spent_rwf|thousands }}</span>
+      <span class="stat-value">{{ spent_rwf|thousands }} <span class="cur">RWF</span></span>
       <span class="stat-foot">{% blocktranslate with s=month.start|date:"j" e=month.end|date:"j M" %}{{ s }}–{{ e }} · not billed yet{% endblocktranslate %}</span>
     </div>
     <div class="card stat">
       <span class="stat-label">{% translate "Spent last month" %}</span>
-      <span class="stat-value"><span class="cur">RWF</span>{{ last_spent_rwf|thousands }}</span>
+      <span class="stat-value">{{ last_spent_rwf|thousands }} <span class="cur">RWF</span></span>
       <span class="stat-foot">{{ last_month|date:"F Y" }}</span>
     </div>
     <a class="card stat card-link {% if owed_rwf %}stat-warn{% endif %}" href="{% url 'corporate:portal_bills' %}">
       <span class="stat-label">{% translate "Owed now" %}</span>
-      <span class="stat-value"><span class="cur">RWF</span>{{ owed_rwf|thousands }}</span>
+      <span class="stat-value">{{ owed_rwf|thousands }} <span class="cur">RWF</span></span>
       <span class="stat-foot">
         {% if overdue %}{% blocktranslate count n=overdue|length %}{{ n }} bill overdue{% plural %}{{ n }} bills overdue{% endblocktranslate %}
         {% elif unpaid %}{% blocktranslate count n=unpaid|length %}{{ n }} bill to pay{% plural %}{{ n }} bills to pay{% endblocktranslate %}
@@ -46,7 +46,7 @@
     <a class="card stat card-link" href="{% url 'corporate:portal_today' %}">
       <span class="stat-label">{% translate "In today" %}</span>
       <span class="stat-value">{{ here_today }}</span>
-      <span class="stat-foot">{% blocktranslate with a=spent_today_rwf|thousands %}RWF {{ a }} so far today{% endblocktranslate %}</span>
+      <span class="stat-foot">{% blocktranslate with a=spent_today_rwf|thousands %}{{ a }} RWF so far today{% endblocktranslate %}</span>
     </a>
     <a class="card stat card-link {% if to_verify_count %}stat-warn{% endif %}" href="{% url 'corporate:portal_visits' %}">
       <span class="stat-label">{% translate "Visits to check" %}</span>
@@ -77,10 +77,10 @@
                 <td class="strong">{{ g.gym_name }}</td>
                 {% for s in month.services %}{% with c=g.cells|dictitem:s %}<td class="num">{% if c %}<div class="strong">{{ c.amount|thousands }}</div><div class="small muted">{{ c.count }} × {{ c.amount|divide:c.count|thousands }}</div>{% else %}<span class="muted">—</span>{% endif %}</td>{% endwith %}{% endfor %}
                 <td class="num strong">{{ g.total_rwf|thousands }}</td>
-                <td>{% if g.owed_rwf %}<div class="money-owed">RWF {{ g.owed_rwf|thousands }}</div><div class="small muted">{{ g.owed_note }}</div>{% else %}<span class="muted">{% translate "Nothing owed" %}</span>{% endif %}</td>
+                <td>{% if g.owed_rwf %}<div class="money-owed">{{ g.owed_rwf|thousands }} RWF</div><div class="small muted">{{ g.owed_note }}</div>{% else %}<span class="muted">{% translate "Nothing owed" %}</span>{% endif %}</td>
               </tr>
             {% endfor %}
-            <tr class="total"><td>{% translate "All gyms" %}</td>{% for s in month.services %}{% with t=month.totals|dictitem:s %}<td class="num">{{ t.amount|thousands }}</td>{% endwith %}{% endfor %}<td class="num">{{ month.total_rwf|thousands }}</td><td>{% if month.owed_rwf %}<span class="money-owed">RWF {{ month.owed_rwf|thousands }}</span>{% endif %}</td></tr>
+            <tr class="total"><td>{% translate "All gyms" %}</td>{% for s in month.services %}{% with t=month.totals|dictitem:s %}<td class="num">{{ t.amount|thousands }}</td>{% endwith %}{% endfor %}<td class="num">{{ month.total_rwf|thousands }}</td><td>{% if month.owed_rwf %}<span class="money-owed">{{ month.owed_rwf|thousands }} RWF</span>{% endif %}</td></tr>
           </tbody>
         </table>
       </div>
