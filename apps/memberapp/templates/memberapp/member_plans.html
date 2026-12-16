@@ -14,7 +14,7 @@
     <h2>{% if plan %}{% translate "Change plan" %}{% else %}{% translate "New plan" %}{% endif %}</h2>
     <form method="post" class="stack">{% csrf_token %}
       <div class="field"><label for="pn">{% translate "Name" %}</label><input id="pn" name="name" value="{{ plan.name }}" required placeholder="{% translate 'Push day' %}"></div>
-      <table class="table"><thead><tr><th>{% translate "Exercise" %}</th><th>{% translate "Sets" %}</th><th>{% translate "Reps" %}</th><th>kg</th></tr></thead><tbody>
+      <table class="data"><thead><tr><th>{% translate "Exercise" %}</th><th>{% translate "Sets" %}</th><th>{% translate "Reps" %}</th><th>kg</th></tr></thead><tbody>
         {% for r in rows %}<tr><td><input name="name_row" value="{{ r.name }}"></td><td><input name="sets" value="{{ r.sets }}" size="3"></td><td><input name="reps" value="{{ r.reps }}" size="3"></td><td><input name="kg" value="{{ r.kg }}" size="4"></td></tr>{% endfor %}
       </tbody></table>
       <div class="form-actions"><button class="btn btn-primary" type="submit">{% translate "Save plan" %}</button></div>

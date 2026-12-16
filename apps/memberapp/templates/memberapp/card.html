@@ -44,6 +44,6 @@
       <div class="p-row"><div><strong>{% translate "Train together, stay together" %}</strong><p class="small muted" style="margin:2px 0 0">{% translate "Bring a friend. You both get something." %}</p></div><span aria-hidden="true">›</span></div>
     </a>
   {% endif %}
-  {% if busy_now %}<p class="muted small center">{% blocktranslate count n=busy_now %}{{ n }} person came in during the last hour and a half.{% plural %}{{ n }} people came in during the last hour and a half.{% endblocktranslate %}</p>{% endif %}
+  {% if busy_now %}<p class="muted small center">{% blocktranslate count n=busy_now %}{{ n }} person came in here during the last hour and a half.{% plural %}{{ n }} people came in here during the last hour and a half.{% endblocktranslate %}</p>{% endif %}
   {% endwith %}
 {% endblock %}

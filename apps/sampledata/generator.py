@@ -868,17 +868,98 @@ class Generator:
                         repeat_weeks=4,
                     )
 
+    def schedule_past_classes(self, sims, start: date, today: date):
+        """The weekly timetable from the first simulated day until today."""
+        weeks = min(12, (today - start).days // 7 + 1)
+        for sim in sims:
+            for branch_id, profile in sim.trainer_pages.items():
+                for name, weekday, hour in rwanda.TIMETABLE:
+                    class_type = sim.class_types.get(name)
+                    if class_type is None:
+                        continue
+                    first = start + timedelta(days=(weekday - start.weekday()) % 7)
+                    classes.add_to_timetable(
+                        by=sim.owner,
+                        class_type=class_type,
+                        branch=sim.branches[branch_id],
+                        first_day=first,
+                        at=time(hour, 0),
+                        trainer=profile,
+                        repeat_weeks=weeks,
+                    )
+
+    def classes_of_the_day(self, sims, day: date):
+        """
+        Members book that day's classes in the morning, and the trainer ticks
+        who came. Regulars come back to the same class, so a trainer's people
+        are mostly familiar faces with a few new ones.
+        """
+        for sim in sims:
+            for session in classes.timetable(sim.gym, day, days=1):
+                if session.held_on != day:
+                    continue
+                here = [
+                    sm
+                    for sm in sim.people
+                    if sm.branch_id == session.branch_id and self.is_valid(sm, day)
+                ]
+                if not here:
+                    continue
+                # The same people tend to come: pick from a fixed slice first.
+                regulars = here[: max(4, len(here) // 4)]
+                wanted = self.rng.randint(session.places // 4, session.places * 3 // 4)
+                pool = regulars * 3 + here
+                chosen = []
+                for sm in self.rng.sample(pool, min(len(pool), wanted * 2)):
+                    if sm not in chosen:
+                        chosen.append(sm)
+                    if len(chosen) >= wanted:
+                        break
+                trainer = sim.trainers[session.branch_id]
+                with self.at(day, 5, 0):
+                    booked = []
+                    for sm in chosen:
+                        try:
+                            booked.append(classes.book(member=sm.member, session=session))
+                        except (classes.ClassFull, classes.TooLate, InvalidDetails):
+                            break
+                hour = session.starts_at.hour
+                with self.at(day, hour, 10):
+                    for booking in booked:
+                        if self.rng.random() < 0.85:
+                            classes.mark_came(by=trainer, booking=booking)
+                self.counts["class_places"] = self.counts.get("class_places", 0) + len(booked)
+
     def fill_classes(self, sims):
-        """Members take places in the classes coming up, and review past ones."""
+        """
+        Members take places in the classes coming up. Mostly the people who
+        already come to that trainer's classes, plus a few new faces.
+        """
+        from apps.classes.models import Booking
+
         today = timezone.localdate()
         for sim in sims:
             upcoming = classes.timetable(sim.gym, today, days=10)
-            active = [sm for sm in sim.people if sm.end and sm.end >= today]
+            active = {sm.member.pk: sm for sm in sim.people if sm.end and sm.end >= today}
             if not active:
                 continue
             for session in upcoming:
+                came_before = set(
+                    Booking.objects.for_gym(sim.gym)
+                    .filter(
+                        session__trainer=session.trainer,
+                        session__held_on__lt=today,
+                        came_at__isnull=False,
+                    )
+                    .values_list("member_id", flat=True)
+                )
+                known = [active[pk] for pk in came_before if pk in active]
+                strangers = [sm for pk, sm in active.items() if pk not in came_before]
                 wanted = self.rng.randrange(0, session.places + 1)
-                for sm in self.rng.sample(active, min(wanted, len(active))):
+                new_faces = min(len(strangers), max(0, round(wanted * 0.15)))
+                chosen = self.rng.sample(known, min(len(known), wanted - new_faces))
+                chosen += self.rng.sample(strangers, new_faces)
+                for sm in chosen:
                     try:
                         classes.book(member=sm.member, session=session)
                     except (classes.ClassFull, classes.TooLate, InvalidDetails):
@@ -1513,6 +1594,10 @@ class Generator:
                 sims.append(self.create_gym(spec, start, admin))
             self.log(f"Set up {spec['name']} ({len(spec['branches'])} branches)")
 
+        # The timetable has run since the start, so classes have a history.
+        with transaction.atomic(), self.at(start, 5):
+            self.schedule_past_classes(sims, start, today)
+
         # The gyms put entrance tablets in during the last month.
         self.tablets_from = today - timedelta(days=30)
         for sim in sims:
@@ -1537,6 +1622,8 @@ class Generator:
                 for sim in sims:
                     self.simulate_day(sim, day)
                 self.corporate_day(day)
+                if day < today:
+                    self.classes_of_the_day(sims, day)
             if day >= today - timedelta(days=6):
                 with transaction.atomic():
                     self.close_shifts(sims, day, today)

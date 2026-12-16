@@ -35,6 +35,11 @@ from apps.places.models import Place, PlaceBooking, PlaceKind, PlaceUse
 from apps.training import services as training
 from apps.training.models import ActivityKind, WorkoutPlan, WorkoutSession
 
+ACCESS_PROBLEMS = {
+    "frozen": _("Your membership is frozen on that day. Ask reception to end the freeze early."),
+    "no_membership": _("You need a running membership on that day. Renew it first."),
+    "": _("Your package does not include this. Ask reception."),
+}
 PROBLEMS = {
     ("kg", "invalid"): "That weight is not a number.",
     ("kg", "out_of_range"): "That weight does not look right. Check the number.",
@@ -130,8 +135,8 @@ def place(request, token, public_id):
                     raise members.InvalidDetails("held_on", "invalid")
                 places.book(member=member, place=thing, day=day, at=at)
                 messages.success(request, _("Booked."))
-        except places.NotAllowed:
-            messages.error(request, _("Your package does not include this. Ask reception."))
+        except places.NotAllowed as refused:
+            messages.error(request, ACCESS_PROBLEMS.get(refused.reason, ACCESS_PROBLEMS[""]))
         except places.PlaceFull:
             messages.error(request, _("That time just filled up. Pick another."))
         except places.TooLate:
@@ -234,7 +239,7 @@ def train(request, token):
     today = timezone.localdate()
     kind = request.GET.get("kind", "lift")
     quiet_day = _day(request.GET.get("day"), default=today)
-    hours = training.quiet_times(member.gym, day=quiet_day)
+    hours = training.quiet_times(member.gym, day=quiet_day, branch=member.branch)
     top = max((n for _h, n in hours), default=0)
     slowest = sorted((n, h) for h, n in hours if 6 <= h <= 21)[:1]
     activities = training.activities_for(member, limit=8)
@@ -263,7 +268,7 @@ def train(request, token):
         hours=[{"hour": h, "n": n, "pct": round(100 * n / top) if top else 0} for h, n in hours],
         quiet_day=quiet_day,
         quiet_label=f"{slowest[0][1]:02d}:00" if slowest and top else "",
-        busy_now=training.busy_now(member.gym),
+        busy_now=training.busy_now(member.gym, branch=member.branch),
         week=[today + timedelta(days=n) for n in range(7)],
         lifts=training.lifts_summary(member)[:6],
     )

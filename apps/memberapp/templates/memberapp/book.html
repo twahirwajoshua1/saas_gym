@@ -57,7 +57,7 @@
           <div class="item-main"><strong>{{ r.place.name }}</strong>
             <span class="small muted">
               {% if r.place.is_booked %}{% blocktranslate with m=r.place.slot_minutes %}Book a time · {{ m }} min{% endblocktranslate %}{% else %}{% translate "Walk in" %}{% if r.in_now %} · {% blocktranslate with n=r.in_now %}{{ n }} in now{% endblocktranslate %}{% endif %}{% endif %}
-              {% if not r.access.allowed %} · {% if r.access.reason == "not_in_package" %}{% translate "Not in your package" %}{% else %}{% translate "Needs a membership" %}{% endif %}{% endif %}
+              {% if not r.access.allowed %} · {% if r.access.reason == "not_in_package" %}{% translate "Not in your package" %}{% elif r.access.reason == "frozen" %}{% translate "Frozen" %}{% else %}{% translate "Needs a membership" %}{% endif %}{% endif %}
             </span></div>
           <a class="small strong p-link" href="{% url 'memberapp:place' token r.place.public_id %}">{% if r.place.is_booked %}{% translate "Book" %}{% else %}{% translate "Open" %}{% endif %}</a></li>
       {% endfor %}</ul>

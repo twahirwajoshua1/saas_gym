@@ -188,6 +188,32 @@ def test_the_past_and_far_future_cannot_be_booked(alpha, branch, eric):
         )
 
 
+def test_a_frozen_member_cannot_book_while_frozen(alpha, branch, eric):
+    lane = pool(alpha, branch)
+    membership = members.current_membership(eric)
+    members.freeze_membership(
+        by=alpha.assignment, membership=membership, start=tomorrow(), days=7, reason="Travel"
+    )
+    assert places.access_for(eric, lane).allowed  # today is not frozen
+    assert places.access_for(eric, lane, tomorrow()).reason == "frozen"
+    with pytest.raises(places.NotAllowed) as refused:
+        places.book(member=eric, place=lane, day=tomorrow(), at=time(10, 0))
+    assert refused.value.reason == "frozen"
+
+
+def test_how_busy_counts_only_the_branch_asked_about(alpha, branch, eric):
+    from apps.attendance import services as attendance
+    from apps.gyms import services as gyms
+
+    friend = join(alpha, "0788777888", "Friend Three")
+    other_branch = gyms.create_branch(by=alpha.assignment, name="Remera")
+    attendance.self_check_in(gym=alpha.gym, branch=branch, member=eric)
+    attendance.self_check_in(gym=alpha.gym, branch=other_branch, member=friend)
+    assert training.busy_now(alpha.gym) == 2
+    assert training.busy_now(alpha.gym, branch=branch) == 1
+    assert training.busy_now(alpha.gym, branch=other_branch) == 1
+
+
 def test_nobody_cancels_somebody_elses_place(alpha, branch, eric):
     lane = pool(alpha, branch)
     other = join(alpha, "0788666777", "Other Two")

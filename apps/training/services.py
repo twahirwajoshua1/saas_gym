@@ -526,20 +526,20 @@ def weight_view(member: Member) -> WeightView:
 # --- When the gym is quiet -----------------------------------------------------
 
 
-def quiet_times(gym, *, day: date, weeks: int = 8) -> list[tuple[int, int]]:
+def quiet_times(gym, *, day: date, weeks: int = 8, branch=None) -> list[tuple[int, int]]:
     """
     For the weekday of `day`: the average number of members arriving in each
     hour (Kigali time), over the last few such days. [(hour, average), ...]
+    Only at `branch` when one is given: another branch's crowd is not yours.
     """
     today = timezone.localdate()
     since = today - timedelta(weeks=weeks)
     counts = {hour: 0 for hour in range(5, 23)}
     days_seen: set[date] = set()
-    for at in (
-        CheckIn.objects.for_gym(gym)
-        .filter(checked_in_on__gte=since)
-        .values_list("checked_in_at", flat=True)
-    ):
+    visits = CheckIn.objects.for_gym(gym).filter(checked_in_on__gte=since)
+    if branch is not None:
+        visits = visits.filter(branch=branch)
+    for at in visits.values_list("checked_in_at", flat=True):
         local = timezone.localtime(at)
         if local.weekday() != day.weekday() or local.date() >= today:
             continue
@@ -550,10 +550,13 @@ def quiet_times(gym, *, day: date, weeks: int = 8) -> list[tuple[int, int]]:
     return [(hour, round(counts[hour] / divide)) for hour in sorted(counts)]
 
 
-def busy_now(gym, *, minutes: int = 90) -> int:
-    """How many members came in during the last hour and a half."""
+def busy_now(gym, *, minutes: int = 90, branch=None) -> int:
+    """How many members came in during the last hour and a half (at `branch`, if given)."""
     since = timezone.now() - timedelta(minutes=minutes)
-    return CheckIn.objects.for_gym(gym).filter(checked_in_at__gte=since).count()
+    visits = CheckIn.objects.for_gym(gym).filter(checked_in_at__gte=since)
+    if branch is not None:
+        visits = visits.filter(branch=branch)
+    return visits.count()
 
 
 def trained_together(member: Member, *, since: date) -> list[dict]:

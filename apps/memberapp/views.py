@@ -151,7 +151,7 @@ def card(request, token):
         streak=attendance.streak_of(member, today),
         starter_week=weeks_in if weeks_in <= 12 else None,
         invite_on=rules.referral_percent > 0 or rules.friend_percent > 0,
-        busy_now=training.busy_now(member.gym),
+        busy_now=training.busy_now(member.gym, branch=member.branch),
     )
 
 
@@ -797,7 +797,10 @@ def _scan_result(request, member, **context):
             "visit_no": attendance.visits_for(member).count(),
             "streak": attendance.streak_of(member),
             "friends_in": training.friends_in_today(member),
-            "busy_now": training.busy_now(member.gym),
+            # Where they just came in, which may not be their usual branch.
+            "busy_now": training.busy_now(
+                member.gym, branch=getattr(context["visit"], "branch", None) or member.branch
+            ),
         }
     response = _private(render(request, "memberapp/scan_result.html", context))
     return response

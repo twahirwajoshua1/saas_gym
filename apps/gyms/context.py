@@ -39,6 +39,9 @@ def _nav_section(request) -> str:
         return "shift"
     name = match.url_name or ""
     if match.app_name == "memberapp":
+        # Places and the members' app are set up once, like the rest of Settings.
+        if name in ("places_admin", "invite_photo_upload", "new_print_code", "announce"):
+            return "settings"
         return "member"
     if match.app_name in ("team", "spreadsheets", "modules"):
         return "settings"

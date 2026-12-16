@@ -31,11 +31,12 @@ class PlaceFull(Exception):
 
 
 class NotAllowed(Exception):
-    """The member's package does not include this place."""
+    """The member may not use this place: see `reason` (as in `Access`)."""
 
-    def __init__(self, place: Place):
+    def __init__(self, place: Place, reason: str = "not_in_package"):
         self.place = place
-        super().__init__(f"Not included: {place.name}")
+        self.reason = reason
+        super().__init__(f"Not allowed ({reason}): {place.name}")
 
 
 class TooLate(Exception):
@@ -149,11 +150,17 @@ class Access:
     price_rwf: int | None = None  # what one use costs at the desk, when known
 
 
-def access_for(member: Member, place: Place) -> Access:
-    """Does the member's running membership let them use this place?"""
-    running = members.current_membership(member)
+def access_for(member: Member, place: Place, day: date | None = None) -> Access:
+    """
+    Does the member's membership let them use this place on `day` (today if
+    not given)? A membership that is frozen that day does not.
+    """
+    day = day or timezone.localdate()
+    running = members.current_membership(member, on=day)
     if running is None:
         return Access(False, "no_membership")
+    if members.freeze_on(running, day) is not None:
+        return Access(False, "frozen")
     if place.service_id is None:
         return Access(True)
     if running.service_links.filter(service_id=place.service_id).exists():
@@ -227,9 +234,9 @@ def book(*, member: Member, place: Place, day: date, at: time) -> PlaceBooking:
     today = timezone.localdate()
     if not today <= day <= today + timedelta(days=BOOK_AHEAD_DAYS):
         raise InvalidDetails("held_on", "out_of_range")
-    access = access_for(member, place)
+    access = access_for(member, place, day)
     if not access.allowed:
-        raise NotAllowed(place)
+        raise NotAllowed(place, access.reason)
     if not any(slot.at == at for slot in free_times(place, day)):
         if any(slot.at == at for slot in _all_times(place, day)):
             raise PlaceFull
@@ -296,8 +303,9 @@ def check_in(*, member: Member, place: Place) -> PlaceVisit:
         raise InvalidDetails("gym", "other_gym")
     if not place.is_active:
         raise InvalidDetails("place", "not_open")
-    if not access_for(member, place).allowed:
-        raise NotAllowed(place)
+    access = access_for(member, place)
+    if not access.allowed:
+        raise NotAllowed(place, access.reason)
     recent = timezone.now() - timedelta(minutes=10)
     again = PlaceVisit.objects.for_gym(member.gym).filter(
         place=place, member=member, at__gte=recent

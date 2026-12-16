@@ -38,7 +38,7 @@
   <section class="card">
     <h2>{% translate "Your places" %}</h2>
     {% if places %}
-      <table class="table"><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Branch" %}</th><th>{% translate "Use" %}</th><th></th></tr></thead><tbody>
+      <table class="data"><thead><tr><th>{% translate "Name" %}</th><th>{% translate "Branch" %}</th><th>{% translate "Use" %}</th><th></th></tr></thead><tbody>
       {% for p in places %}<tr class="{% if not p.is_active %}muted{% endif %}">
         <td>{{ p.name }} <span class="small muted">{{ p.get_kind_display }}</span></td><td>{{ p.branch.name }}</td>
         <td>{% if p.is_booked %}{% blocktranslate with n=p.capacity m=p.slot_minutes %}Book a time · room for {{ n }} · {{ m }} min{% endblocktranslate %}{% else %}{% translate "Walk in" %}{% endif %}</td>
