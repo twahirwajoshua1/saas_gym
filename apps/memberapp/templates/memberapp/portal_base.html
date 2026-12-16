@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static i18n %}
 {% comment %}
-The member's web app. Every member page extends this: dark theme, five tabs.
+The member's web app. Every member page extends this: light or dark (the member's pick), five tabs.
 `tab` is one of membership (Home), book, train, progress, offers.
 {% endcomment %}
 {% block title %}{% block page_title %}{{ card.gym_name }}{% endblock %}{% endblock %}
@@ -10,7 +10,7 @@ The member's web app. Every member page extends this: dark theme, five tabs.
   <link rel="manifest" href="{% url 'memberapp:manifest' token %}">
   <link rel="icon" href="{% static 'img/portal-icon.svg' %}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{% static 'img/portal-icon-192.png' %}">
-  <meta name="theme-color" content="#0e1013">
+  {% include "memberapp/_theme_head.html" %}
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
 {% endblock %}

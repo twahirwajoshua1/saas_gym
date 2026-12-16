@@ -22,8 +22,10 @@
     <div class="card-head">
       <h2>{% translate "Membership" %}</h2>
       {% if 'payments_finance' in modules_on %}
-        <a class="btn btn-primary btn-small" href="{% url 'billing:sell' member.public_id %}">{% if memberships %}{% translate "Renew membership" %}{% else %}{% translate "Sell membership" %}{% endif %}</a>
-        <a class="btn btn-small" href="{% url 'billing:sell_sessions' member.public_id %}">{% translate "Pay at the door" %}</a>
+        <div class="row">
+          <a class="btn btn-small" href="{% url 'billing:sell_sessions' member.public_id %}">{% translate "Pay at the door" %}</a>
+          <a class="btn btn-primary btn-small" href="{% url 'billing:sell' member.public_id %}">{% if memberships %}{% translate "Renew membership" %}{% else %}{% translate "Sell membership" %}{% endif %}</a>
+        </div>
       {% endif %}
     </div>
     {% if current_freeze %}

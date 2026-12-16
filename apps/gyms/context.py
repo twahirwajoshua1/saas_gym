@@ -1,5 +1,7 @@
 """Makes the current gym and the person's role available to every page template."""
 
+from django.utils.translation import gettext_lazy as _
+
 from apps.gyms import services as gym_services
 from apps.gyms import session as gym_session
 from apps.gyms.models import Role
@@ -29,6 +31,8 @@ def _nav_section(request) -> str:
             return "settings"
         return "classes"
     if match.app_name == "frontdesk":
+        if match.url_name == "my_shift":
+            return "shift"
         if match.url_name == "people":
             return "member"
         return "settings" if match.url_name.startswith("tablet") else "checkin"
@@ -66,19 +70,40 @@ def _nav_section(request) -> str:
     return "overview"
 
 
-# Pages reached straight from the Settings page. Each shows "← Settings".
+# Pages reached straight from the Settings page, with the name the top bar
+# shows after "Settings /", so the way back is always in the same place.
 SETTINGS_PAGES = {
-    "members:package_list",
-    "members:join_link",
-    "team:staff_list",
-    "gyms:branch_list",
-    "gyms:activity",
-    "modules:list",
-    "spreadsheets:home",
-    "memberapp:settings",
-    "memberapp:places_admin",
-    "frontdesk:tablets",
-    "massage:type_list",
+    "members:package_list": _("Packages and services"),
+    "members:join_link": _("Sign-up link"),
+    "team:staff_list": _("Staff"),
+    "gyms:branch_list": _("Branches"),
+    "gyms:activity": _("Activity log"),
+    "modules:list": _("Applications"),
+    "spreadsheets:home": _("Import and export"),
+    "memberapp:settings": _("Members' app"),
+    "memberapp:places_admin": _("Places"),
+    "frontdesk:tablets": _("Entrance tablets"),
+    "massage:type_list": _("Massage types"),
+}
+
+# The name of each part of the menu, for the top bar.
+SECTION_NAMES = {
+    "overview": _("Today"),
+    "checkin": _("Desk"),
+    "member": _("Members"),
+    "register": _("Members"),
+    "classes": _("Sessions"),
+    "companies": _("Companies"),
+    "payment": _("Money"),
+    "growth": _("Growth"),
+    "trials": _("Trials"),
+    "reports": _("Reports"),
+    "settings": _("Settings"),
+    "packages": _("Prices"),
+    "myday": _("My day"),
+    "coach": _("My day"),
+    "shift": _("My shift"),
+    "renewals": _("Renewals"),
 }
 
 
@@ -87,8 +112,19 @@ def current_gym(request):
     if assignment is None:
         return {}
     is_manager = assignment.role in MANAGER_ROLES
+    section = _nav_section(request)
+    # The desk has no Settings: the price list is its own "Prices" place.
+    if section == "settings" and not is_manager:
+        section = "packages"
+    view_name = request.resolver_match.view_name if request.resolver_match else ""
+    settings_page = SETTINGS_PAGES.get(view_name) if is_manager else None
     return {
-        "nav_section": _nav_section(request),
+        "nav_section": section,
+        # The desk's own menu calls the desk "Home".
+        "section_name": _("Home")
+        if section == "checkin" and not is_manager
+        else SECTION_NAMES.get(section, ""),
+        "settings_page": settings_page,
         "gym": assignment.gym,
         "assignment": assignment,
         "role_is_owner": assignment.role in OWNER_ONLY,
@@ -99,7 +135,5 @@ def current_gym(request):
         "role_can_check_in": assignment.role in CHECK_IN_ROLES,
         "role_is_trainer": assignment.role == Role.TRAINER,
         "may_choose_branch": gym_session.may_choose_branch(request),
-        "under_settings": is_manager
-        and request.resolver_match is not None
-        and request.resolver_match.view_name in SETTINGS_PAGES,
+        "under_settings": settings_page is not None,
     }

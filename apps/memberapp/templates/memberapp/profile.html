@@ -12,6 +12,35 @@
     </div>
   </section>
 
+  {# Light or dark: kept on this phone only. Without a script the phone's own setting decides. #}
+  <section class="p-card">
+    <h2>{% translate "Look" %}</h2>
+    <div class="p-theme" role="group" aria-label="{% translate 'Look' %}" data-look>
+      <button type="button" data-look-value="">{% translate "Automatic" %}</button>
+      <button type="button" data-look-value="light">{% translate "Light" %}</button>
+      <button type="button" data-look-value="dark">{% translate "Dark" %}</button>
+    </div>
+  </section>
+  <script>
+    (function () {
+      var group = document.querySelector("[data-look]");
+      function current() { try { return localStorage.getItem("gymos-look") || ""; } catch (e) { return ""; } }
+      function show() {
+        group.querySelectorAll("button").forEach(function (b) {
+          b.setAttribute("aria-pressed", b.dataset.lookValue === current() ? "true" : "false");
+        });
+      }
+      group.addEventListener("click", function (e) {
+        var b = e.target.closest("button"); if (!b) return;
+        var v = b.dataset.lookValue;
+        try { if (v) localStorage.setItem("gymos-look", v); else localStorage.removeItem("gymos-look"); } catch (err) {}
+        if (v) document.documentElement.setAttribute("data-theme", v); else document.documentElement.removeAttribute("data-theme");
+        show();
+      });
+      show();
+    })();
+  </script>
+
   <section class="p-card">
     <h2>{{ card.member.full_name }}</h2>
     <p class="muted">{{ member_phone }}</p>

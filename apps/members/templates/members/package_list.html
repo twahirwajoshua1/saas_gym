@@ -111,15 +111,17 @@
         <table class="data">
           <thead>
             <tr>
-              <th>{% translate "Service" %}</th>
+              <th>{% translate "Facility" %}</th>
+              <th class="num">{% translate "One visit" %}</th>
               {% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}
               <th>{% translate "Tickets" %}</th>
             </tr>
           </thead>
           <tbody>
-            {% for row in grid %}
+            {% for row in price_rows %}
               <tr>
                 <td class="strong">{{ row.name }}</td>
+                <td class="num">{{ row.service.price_rwf|thousands }}</td>
                 {% for cell in row.cells %}
                   <td class="num">{% if cell.price_rwf %}{{ cell.price_rwf|thousands }}{% else %}<span class="muted">—</span>{% endif %}</td>
                 {% endfor %}

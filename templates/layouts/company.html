@@ -3,6 +3,7 @@
 {% comment %}The layout for the company's logistics officer: a light menu, so it is clearly a different place.{% endcomment %}
 {% block body %}
   <div class="shell">
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true" tabindex="-1">
     <header class="sidebar sidebar-light">
       <div class="sidebar-head">
         <span class="logo">{{ request.company.name|initials }}</span>
@@ -22,18 +23,17 @@
         <a href="{% url 'corporate:portal_bills' %}" {% if 'bill' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "receipt" %}{% translate "Billing" %}</a>
       </nav>
       {% endwith %}
-      <div class="sidebar-foot">
-        <div class="who"><span class="avatar">{{ user.person.full_name|initials }}</span><span><span style="display:block;font-weight:600">{{ user.person.full_name }}</span><span class="small muted">{% translate "Logistics officer" %}</span></span></div>
-        <div class="row">
-          <a href="{% url 'accounts:password_change' %}">{% translate "Password" %}</a>
-          <span aria-hidden="true">·</span>
-          <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button type="submit" class="link-button">{% translate "Sign out" %}</button></form>
-        </div>
-      </div>
     </header>
-    <main class="content stack-lg">
-      {% include "components/messages.html" %}
-      {% block content %}{% endblock %}
-    </main>
+    <label class="nav-backdrop" for="nav-toggle" aria-hidden="true"></label>
+    <div class="main">
+      {% with name=request.resolver_match.url_name %}{% translate "Logistics officer" as role_name %}
+        {% if name == 'portal_home' %}{% translate "Overview" as where %}{% elif 'contract' in name %}{% translate "Partner facility" as where %}{% elif 'employee' in name %}{% translate "Staff" as where %}{% elif name == 'portal_today' or 'visit' in name %}{% translate "Live attendance" as where %}{% elif 'notification' in name %}{% translate "Notification" as where %}{% elif 'bill' in name %}{% translate "Billing" as where %}{% endif %}
+        {% include "components/topbar.html" with where=where role_name=role_name search=False %}
+      {% endwith %}
+      <main class="content stack-lg">
+        {% include "components/messages.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
   </div>
 {% endblock %}

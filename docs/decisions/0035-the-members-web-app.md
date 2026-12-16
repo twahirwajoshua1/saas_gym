@@ -24,3 +24,11 @@ screen. Members still have no username or password: the link is the key.
   to them). Language setting: later.
 - Known gap: a reward earned from a payment that is later reversed is not taken
   back. Reversals are rare and visible in the audit log; revisit if it happens.
+
+## Update (December 2026): light or dark
+
+The app is no longer dark only. Each member picks Automatic, Light or Dark on
+their profile; Automatic follows the phone's own setting. The pick is kept on
+that phone (browser storage), not in the database, so nothing is sent to the
+gym and a second phone starts on Automatic. Both looks share one stylesheet
+(`static/css/portal.css`) and the same design as the staff side.

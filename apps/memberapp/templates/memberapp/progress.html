@@ -12,9 +12,9 @@
     {% else %}<p class="muted">{% translate "Write your weight to start your line. Do it at the same time each day, for example in the morning." %}</p>{% endif %}
     {% if chart %}
       <svg class="p-chart" viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="{% translate 'Your weight over time' %}">
-        {% if chart.goal_y %}<line x1="0" x2="{{ chart.w }}" y1="{{ chart.goal_y }}" y2="{{ chart.goal_y }}" stroke="#4f9d77" stroke-dasharray="4 4"/>{% endif %}
-        <polyline points="{{ chart.raw }}" fill="none" stroke="#5f6772" stroke-width="1.5"/>
-        <polyline points="{{ chart.smooth }}" fill="none" stroke="#e5e8ec" stroke-width="2.5" stroke-linejoin="round"/>
+        {% if chart.goal_y %}<line x1="0" x2="{{ chart.w }}" y1="{{ chart.goal_y }}" y2="{{ chart.goal_y }}" class="line-goal" stroke-dasharray="4 4"/>{% endif %}
+        <polyline points="{{ chart.raw }}" fill="none" class="line-raw" stroke-width="1.5"/>
+        <polyline points="{{ chart.smooth }}" fill="none" class="line" stroke-width="2.5" stroke-linejoin="round"/>
       </svg>
       <p class="small muted">{% translate "The bright line smooths out one heavy morning, so you see the real direction." %}</p>
     {% endif %}
