@@ -1,0 +1,11 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Officer added · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><h1>{{ added.officer.person.full_name }} is now an officer of {{ company.name }}</h1></div>
+  {% if added.temporary_password %}
+    {% include "team/_temporary_password.html" with person=added.officer.person password=added.temporary_password %}
+  {% else %}
+    <div class="card"><p>They already had a login and sign in with their own password.</p></div>
+  {% endif %}
+  <div class="form-actions"><a class="btn btn-primary" href="{% url 'platformadmin:company_detail' company.public_id %}">Back to {{ company.name }}</a></div>
+{% endblock %}

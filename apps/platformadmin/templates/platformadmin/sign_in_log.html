@@ -4,7 +4,7 @@
   <div class="page-head">
     <div>
       <h1>Sign-in log</h1>
-      <p class="muted">Who signed in, who got a password wrong, and who is locked. Entries are kept for 12 months. Only platform administrators see this page.</p>
+      <p class="muted">Who signed in, who got a password wrong, and who is locked. Kept for 12 months.</p>
     </div>
   </div>
 
@@ -36,55 +36,30 @@
     </div>
   {% endif %}
 
-  <div class="card">
-    <form method="get" class="form" aria-label="Filter the log">
-      <div class="form-row">
-        <div class="field"><label for="q">Name, username or email</label><input id="q" name="q" value="{{ chosen.q }}"></div>
-        <div class="field">
-          <label for="kind">What happened</label>
-          <select id="kind" name="kind">
-            <option value="">Everything</option>
-            {% for value, label in kinds %}<option value="{{ value }}"{% if chosen.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
-          </select>
-        </div>
-        <div class="field">
-          <label for="gym">Gym</label>
-          <select id="gym" name="gym">
-            <option value="">All gyms</option>
-            {% for g in gyms %}<option value="{{ g.public_id }}"{% if chosen.gym == g.public_id|stringformat:"s" %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="form-row">
-        <div class="field"><label for="since">From</label><input id="since" name="since" type="date" value="{{ chosen.since }}"></div>
-        <div class="field"><label for="until">To</label><input id="until" name="until" type="date" value="{{ chosen.until }}"></div>
-        <div class="field"><button class="btn btn-primary" type="submit">Show</button> <a class="btn" href="{% url 'platformadmin:sign_in_log' %}">Clear</a></div>
-      </div>
-    </form>
+  <form method="get" class="filter-bar" aria-label="Filter the log">
+    <label class="visually-hidden" for="q">Name, username or email</label>
+    <input id="q" name="q" value="{{ chosen.q }}" placeholder="Search a name or username" type="search" autocapitalize="none">
+    <label class="visually-hidden" for="kind">What happened</label>
+    <select id="kind" name="kind">
+      <option value="">Everything</option>
+      {% for value, label in kinds %}<option value="{{ value }}"{% if chosen.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="visually-hidden" for="gym">Gym</label>
+    <select id="gym" name="gym">
+      <option value="">All gyms</option>
+      {% for g in gyms %}<option value="{{ g.public_id }}"{% if chosen.gym == g.public_id|stringformat:"s" %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    </select>
+    <label class="filter-date"><span class="small muted">From</span><input id="since" name="since" type="date" value="{{ chosen.since }}"></label>
+    <label class="filter-date"><span class="small muted">To</span><input id="until" name="until" type="date" value="{{ chosen.until }}"></label>
+    <button class="btn btn-primary" type="submit">Show</button>
+    {% if chosen.q or chosen.kind or chosen.gym or chosen.since or chosen.until %}<a class="btn" href="{% url 'platformadmin:sign_in_log' %}">Clear</a>{% endif %}
+  </form>
 
-    {% if page.object_list %}
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr><th scope="col">When</th><th scope="col">What happened</th><th scope="col">Who</th><th scope="col">Username or email</th><th scope="col">Internet address</th><th scope="col">Device</th><th scope="col">Note</th></tr></thead>
-          <tbody>
-            {% for e in page.object_list %}
-              <tr>
-                <td>{{ e.created_at|date:"j M Y H:i" }}</td>
-                <td>
-                  {% if e.kind == "wrong_password" or e.kind == "blocked" %}<span class="badge badge-warn">{{ e.get_kind_display }}</span>
-                  {% elif e.kind == "locked" %}<span class="badge badge-danger">{{ e.get_kind_display }}</span>
-                  {% else %}{{ e.get_kind_display }}{% endif %}
-                </td>
-                <td>{{ e.name|default:"No account with this name" }}</td>
-                <td>{{ e.identifier|default:"—" }}</td>
-                <td>{{ e.ip_address|default:"—" }}</td>
-                <td class="small">{{ e.device|truncatechars:60|default:"—" }}</td>
-                <td>{{ e.note|default:"" }}</td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+  <div class="card card-flush">
+    {% if rows %}
+      <ul class="log-list">
+        {% for r in rows %}{% include "platformadmin/_log_row.html" with e=r.event device=r.device %}{% endfor %}
+      </ul>
       {% if page.has_other_pages %}
         <nav class="pager" aria-label="More entries">
           {% if page.has_previous %}<a class="btn btn-small" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">Back</a>{% endif %}
@@ -93,7 +68,7 @@
         </nav>
       {% endif %}
     {% else %}
-      <p class="muted">Nothing matches.</p>
+      <p class="muted" style="padding:16px">Nothing matches.</p>
     {% endif %}
   </div>
 {% endblock %}

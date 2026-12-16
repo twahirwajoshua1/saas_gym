@@ -2,19 +2,14 @@
 {% block title %}Register a company · Platform{% endblock %}
 {% block content %}
   <a class="back-link" href="{% url 'platformadmin:company_list' %}">← Companies</a>
-  <div class="page-head"><div><h1>Register a company</h1><p class="muted">Creates the company, its contract code and a login for its logistics officer.</p></div></div>
-  <div class="card">
+  <div class="page-head"><div><h1>Register a company</h1><p class="muted">Creates the company and its code for gyms. You add its officer afterwards, on the company's page, because officers change over time.</p></div></div>
+  <div class="card narrow-card">
     <form method="post" class="form" novalidate>
       {% csrf_token %}
       {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
       <div class="form-row">
-        <div class="field"><label for="name">Company name</label><input id="name" name="name" value="{{ values.name }}" maxlength="150"></div>
-        <div class="field"><label for="tin">TIN (optional)</label><input id="tin" name="tin" value="{{ values.tin }}" maxlength="20"></div>
-      </div>
-      <div class="form-row">
-        <div class="field"><label for="officer_name">Logistics officer's full name</label><input id="officer_name" name="officer_name" value="{{ values.officer_name }}"></div>
-        <div class="field"><label for="officer_phone">Logistics officer's phone</label><input id="officer_phone" name="officer_phone" value="{{ values.officer_phone }}" inputmode="tel"></div>
-        <div class="field"><label for="officer_email">Logistics officer's email</label><input id="officer_email" name="officer_email" type="email" value="{{ values.officer_email }}"><p class="help">They sign in with this email.</p></div>
+        <div class="field"><label for="name">Company name</label><input id="name" name="name" value="{{ values.name }}" maxlength="150" autofocus></div>
+        <div class="field"><label for="tin">TIN <span class="optional">optional</span></label><input id="tin" name="tin" value="{{ values.tin }}" maxlength="20" inputmode="numeric"></div>
       </div>
       <div class="form-actions"><button type="submit" class="btn btn-primary">Register company</button><a class="btn" href="{% url 'platformadmin:company_list' %}">Cancel</a></div>
     </form>

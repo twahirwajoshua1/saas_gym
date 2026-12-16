@@ -1,13 +1,22 @@
 {% extends "layouts/platform.html" %}
 {% block title %}Companies · Platform{% endblock %}
 {% block content %}
-  <div class="page-head"><div><h1>Companies</h1><p class="muted">Employers whose staff use gyms through corporate wellness contracts.</p></div>
+  <div class="page-head"><div><h1>Companies</h1><p class="muted">Employers whose staff use gyms through corporate wellness contracts. Open one to see or change its details.</p></div>
     <div class="actions"><a class="btn btn-primary" href="{% url 'platformadmin:company_create' %}">Register a company</a></div></div>
   <div class="card">
     {% if companies %}
-      <table class="data"><thead><tr><th>Company</th><th>Code</th><th>TIN</th><th>Registered</th></tr></thead><tbody>
-        {% for c in companies %}<tr><td>{{ c.name }}</td><td>{{ c.code }}</td><td>{{ c.tin }}</td><td>{{ c.created_at|date:"j M Y" }}</td></tr>{% endfor %}
-      </tbody></table>
+      <div class="table-wrap">
+        <table class="data"><thead><tr><th scope="col">Company</th><th scope="col">Code for gyms</th><th scope="col">TIN</th><th scope="col" class="num">Staff</th><th scope="col">Officer</th><th scope="col">Status</th></tr></thead><tbody>
+          {% for c in companies %}<tr>
+            <td><a href="{% url 'platformadmin:company_detail' c.public_id %}">{{ c.name }}</a></td>
+            <td><code>{{ c.code }}</code></td>
+            <td>{{ c.tin|default:"—" }}</td>
+            <td class="num">{{ c.people }}</td>
+            <td>{% if c.officer_count %}{{ c.officer_count }}{% else %}<span class="badge badge-warn">None yet</span>{% endif %}</td>
+            <td>{% if c.is_active %}<span class="badge badge-on">Active</span>{% else %}<span class="badge badge-danger">Switched off</span>{% endif %}</td>
+          </tr>{% endfor %}
+        </tbody></table>
+      </div>
     {% else %}<p class="muted">No companies yet.</p>{% endif %}
   </div>
 {% endblock %}

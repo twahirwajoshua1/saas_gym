@@ -12,7 +12,7 @@ from openpyxl import Workbook
 
 from apps.accounts.models import User
 from apps.corporate import services as corp
-from apps.corporate.models import Contract, CorporateVisit, Employee
+from apps.corporate.models import Company, Contract, CorporateVisit, Employee
 from apps.corporate.services import EmployeeDetails
 from apps.gyms.models import Branch, Role
 from apps.members import services as member_services
@@ -204,7 +204,7 @@ def test_a_gym_cannot_open_another_companys_pages_and_desk_staff_cannot_make_con
     assert client.get(reverse("corporate:desk")).status_code == 200
 
 
-def test_platform_staff_register_a_company(db):
+def _platform_client():
     from apps.accounts import services as account_services
 
     admin = account_services.create_platform_admin(
@@ -212,34 +212,92 @@ def test_platform_staff_register_a_company(db):
     )
     client = Client()
     client.force_login(admin)
+    return client
+
+
+def test_platform_staff_register_a_company_without_an_officer(db):
+    client = _platform_client()
     response = client.post(
-        reverse("platformadmin:company_create"),
-        {
-            "name": "MTN Test",
-            "tin": "",
-            "officer_name": "Jean",
-            "officer_phone": "0788900002",
-            "officer_email": "Jean@MTN.rw",
-        },
+        reverse("platformadmin:company_create"), {"name": "MTN Test", "tin": "123"}, follow=True
     )
     page = response.content.decode()
-    assert "CO-" in page and "MTN Test is registered" in page
-    assert "jean@mtn.rw" in page  # the officer signs in with this
+    assert "MTN Test is registered" in page and "CO-" in page
+    assert "No officer yet" in page
+    company = Company.objects.get(name="MTN Test")
+    assert not company.officers.exists()
 
 
-def test_a_company_cannot_be_registered_without_the_officers_email(db):
-    from apps.accounts import services as account_services
+def test_officers_are_added_and_removed_on_the_company_page_and_email_is_optional(db):
+    client = _platform_client()
+    company = corp.create_company(name="MTN Test", tin="", actor=None).company
+    page = reverse("platformadmin:company_detail", args=[company.public_id])
 
-    admin = account_services.create_platform_admin(
-        full_name="Platform", phone="0788100000", password=TEST_PASSWORD
+    added = client.post(
+        reverse("platformadmin:company_officer_add", args=[company.public_id]),
+        {"officer_name": "Jean Uwimana", "officer_phone": "0788900002", "officer_email": ""},
+    ).content.decode()
+    assert "Jean Uwimana is now an officer of MTN Test" in added
+    officer = company.officers.get()
+    assert officer.is_active and officer.person.user_account.email == ""
+
+    again = client.post(
+        reverse("platformadmin:company_officer_add", args=[company.public_id]),
+        {"officer_name": "Jean Uwimana", "officer_phone": "0788900002"},
+        follow=True,
+    ).content.decode()
+    assert "already an officer" in again
+
+    client.post(
+        reverse("platformadmin:company_officer_remove", args=[company.public_id, officer.pk])
     )
-    client = Client()
-    client.force_login(admin)
-    response = client.post(
-        reverse("platformadmin:company_create"),
-        {"name": "MTN Test", "tin": "", "officer_name": "Jean", "officer_phone": "0788900002"},
+    officer.refresh_from_db()
+    assert not officer.is_active
+    assert corp.officer_roles_for(officer.person).count() == 0  # cannot open the company now
+    assert "Former officer" in client.get(page).content.decode()
+
+    # Coming back gives the same role back, with the history kept.
+    client.post(
+        reverse("platformadmin:company_officer_add", args=[company.public_id]),
+        {"officer_name": "", "officer_phone": "0788900002"},
     )
-    assert "Enter a valid email for the logistics officer" in response.content.decode()
+    officer.refresh_from_db()
+    assert officer.is_active and company.officers.count() == 1
+
+
+def test_the_company_page_edits_details_and_switches_the_company_off(db):
+    client = _platform_client()
+    company = corp.create_company(name="MTN Test", tin="", actor=None).company
+    client.post(
+        reverse("platformadmin:company_update", args=[company.public_id]),
+        {"name": "MTN Rwanda", "tin": "100200300"},
+    )
+    company.refresh_from_db()
+    assert (company.name, company.tin) == ("MTN Rwanda", "100200300")
+
+    refused = client.post(
+        reverse("platformadmin:company_active", args=[company.public_id]),
+        {"active": "no", "reason": ""},
+        follow=True,
+    ).content.decode()
+    assert "Give a reason" in refused
+    company.refresh_from_db()
+    assert company.is_active
+
+    client.post(
+        reverse("platformadmin:company_active", args=[company.public_id]),
+        {"active": "no", "reason": "Contract ended"},
+    )
+    company.refresh_from_db()
+    assert not company.is_active
+    page = client.get(reverse("platformadmin:company_detail", args=[company.public_id]))
+    assert "Switched off: Contract ended" in page.content.decode()
+    listed = client.get(reverse("platformadmin:company_list")).content.decode()
+    assert "MTN Rwanda" in listed and "Switched off" in listed
+
+
+def test_gym_staff_cannot_open_a_company_page(gym, company, gym_client):
+    page = reverse("platformadmin:company_detail", args=[company.company.public_id])
+    assert gym_client.get(page).status_code in (302, 403)
 
 
 def test_contract_prices_can_be_filled_with_a_reduction_on_member_prices(

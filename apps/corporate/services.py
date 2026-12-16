@@ -129,8 +129,14 @@ def _new_company_code() -> str:
 @dataclass(frozen=True)
 class NewCompany:
     company: Company
-    officer: CompanyOfficer
+    officer: CompanyOfficer | None  # None when the platform registered it without one
     temporary_password: str | None  # None when the officer already had a login
+
+
+@dataclass
+class NewOfficer:
+    officer: CompanyOfficer
+    temporary_password: str | None  # None when the person already had a login
 
 
 @transaction.atomic
@@ -138,45 +144,160 @@ def create_company(
     *,
     name: str,
     tin: str,
-    officer_name: str,
-    officer_phone: str,
     actor: Person | None,
+    officer_name: str = "",
+    officer_phone: str = "",
     officer_email: str = "",
 ) -> NewCompany:
     """
-    Platform staff register a company and its logistics officer (with a login).
-    The officer signs in with their email (or the username they are given).
+    Register a company. The officer is optional: officers change over time and
+    are not part of any contract, so platform staff usually add them later on
+    the company's page. Without a phone number, no officer is made.
     """
     name = _clean(name)
     if not name:
         raise InvalidDetails("name", "required")
+    if (officer_phone or "").strip():
+        try:
+            normalize_phone(officer_phone)
+        except InvalidPhoneNumber as error:
+            raise InvalidDetails("officer_phone", "invalid") from error
+    company = Company.objects.create(name=name, tin=_clean(tin), code=_new_company_code())
+    log(company, actor, "company.created", f"{company.name} was registered")
+    if not (officer_phone or "").strip():
+        return NewCompany(company=company, officer=None, temporary_password=None)
+    added = add_officer(
+        company=company,
+        full_name=officer_name,
+        phone=officer_phone,
+        email=officer_email,
+        actor=actor,
+    )
+    return NewCompany(
+        company=company, officer=added.officer, temporary_password=added.temporary_password
+    )
+
+
+@transaction.atomic
+def update_company(*, company: Company, name: str, tin: str, actor: Person | None) -> Company:
+    """Change a company's name or TIN. Its code and history stay."""
+    name = _clean(name)
+    if not name:
+        raise InvalidDetails("name", "required")
+    before = (company.name, company.tin)
+    company.name, company.tin = name, _clean(tin)
+    company.save(update_fields=["name", "tin"])
+    if before != (company.name, company.tin):
+        log(
+            company,
+            actor,
+            "company.changed",
+            f"Name or TIN changed from {before[0]} / {before[1] or '-'}",
+        )
+    return company
+
+
+@transaction.atomic
+def set_company_active(
+    *, company: Company, active: bool, actor: Person | None, reason: str = ""
+) -> Company:
+    """Switch a company off (its officers cannot sign in to it) or back on."""
+    if not active and not _clean(reason):
+        raise InvalidDetails("reason", "required")
+    if company.is_active != active:
+        company.is_active = active
+        company.save(update_fields=["is_active"])
+        log(
+            company,
+            actor,
+            "company.activated" if active else "company.suspended",
+            "Switched back on" if active else f"Switched off: {_clean(reason)}",
+        )
+    return company
+
+
+@transaction.atomic
+def add_officer(
+    *, company: Company, full_name: str, phone: str, actor: Person | None, email: str = ""
+) -> NewOfficer:
+    """
+    Give a person the logistics officer role at a company, with a login if
+    they have none. Email is optional: officers sign in with their username.
+    Someone who was an officer before gets the role back.
+    """
     try:
-        phone = normalize_phone(officer_phone)
+        phone = normalize_phone(phone)
     except InvalidPhoneNumber as error:
         raise InvalidDetails("officer_phone", "invalid") from error
-    company = Company.objects.create(name=name, tin=_clean(tin), code=_new_company_code())
     person = people_services.find_person_by_phone(phone)
     if person is None:
-        if not _clean(officer_name):
+        if not _clean(full_name):
             raise InvalidDetails("officer_name", "required")
-        person = people_services.create_person(full_name=officer_name, phone=phone)
-    officer = CompanyOfficer.objects.create(company=company, person=person)
+        person = people_services.create_person(full_name=full_name, phone=phone)
+    officer, made = CompanyOfficer.objects.get_or_create(company=company, person=person)
+    if not made and officer.is_active:
+        raise InvalidDetails("officer_phone", "already_officer")
+    if not made:
+        officer.is_active = True
+        officer.save(update_fields=["is_active"])
     password = None
     if not hasattr(person, "user_account"):
         password = account_services.generate_temporary_password()
         try:
             account_services.create_user_account(
-                person=person, password=password, temporary=True, email=officer_email
+                person=person, password=password, temporary=True, email=_clean(email)
             )
         except ValidationError as error:
             raise InvalidDetails("officer_email", "invalid") from error
-    log(
-        company,
-        actor,
-        "company.created",
-        f"{company.name} was registered with {person.full_name} as logistics officer",
+    log(company, actor, "officer.added", f"{person.full_name} became logistics officer")
+    return NewOfficer(officer=officer, temporary_password=password)
+
+
+@transaction.atomic
+def remove_officer(*, officer: CompanyOfficer, actor: Person | None) -> CompanyOfficer:
+    """
+    Take the officer role away (they left, or changed job). Their login stays,
+    because they may work elsewhere; they just stop seeing this company.
+    """
+    if officer.is_active:
+        officer.is_active = False
+        officer.save(update_fields=["is_active"])
+        log(
+            officer.company,
+            actor,
+            "officer.removed",
+            f"{officer.person.full_name} is no longer logistics officer",
+        )
+    return officer
+
+
+def companies_with_counts():
+    """Every company, with how many staff are on its list and how many officers it has."""
+    return Company.objects.annotate(
+        people=Count("employees", filter=Q(employees__is_active=True), distinct=True),
+        officer_count=Count("officers", filter=Q(officers__is_active=True), distinct=True),
+    ).order_by("name")
+
+
+def company_overview(company: Company) -> dict:
+    """What the platform shows on a company's page: officers, people, contracts."""
+    contracts = list(
+        Contract.objects.filter(company=company).select_related("gym").order_by("-start_date")
     )
-    return NewCompany(company=company, officer=officer, temporary_password=password)
+    return {
+        "officers": list(
+            CompanyOfficer.objects.filter(company=company)
+            .select_related("person", "person__user_account")
+            .order_by("-is_active", "person__full_name")
+        ),
+        "employees": Employee.objects.filter(company=company, is_active=True).count(),
+        "contracts": contracts,
+        "history": list(
+            CompanyLogEntry.objects.filter(company=company)
+            .select_related("actor")
+            .order_by("-id")[:12]
+        ),
+    }
 
 
 def require_officer_email(email: str) -> None:

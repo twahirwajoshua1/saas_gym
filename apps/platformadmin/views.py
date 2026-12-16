@@ -8,14 +8,14 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.accounts import services as accounts
 from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
 from apps.corporate import services as corporate
-from apps.corporate.models import Company
+from apps.corporate.models import Company, CompanyOfficer
 from apps.gyms.models import Branch, Gym
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
@@ -116,37 +116,121 @@ def gym_active(request, public_id):
 
 COMPANY_MESSAGES = {
     "name": "Enter the company's name.",
-    "officer_name": "Enter the logistics officer's name.",
-    "officer_phone": "Enter a valid phone number for the logistics officer.",
-    "officer_email": "Enter a valid email for the logistics officer. They sign in with it.",
+    "officer_name": "Enter the officer's full name.",
+    "officer_phone": "Enter a valid phone number for the officer.",
+    "officer_email": "That email does not look right. You can leave it empty.",
+    "reason": "Give a reason for switching the company off.",
 }
+OFFICER_PROBLEMS = {"already_officer": "This person is already an officer of this company."}
 
 
 @platform_staff_required
 def company_list(request):
-    return render(request, "platformadmin/company_list.html", {"companies": Company.objects.all()})
+    return render(
+        request, "platformadmin/company_list.html", {"companies": corporate.companies_with_counts()}
+    )
 
 
 @platform_staff_required
 def company_create(request):
-    values = {
-        "name": "",
-        "tin": "",
-        "officer_name": "",
-        "officer_phone": "",
-        "officer_email": "",
-    }
+    values = {"name": "", "tin": ""}
     error = ""
     if request.method == "POST":
         values = {key: request.POST.get(key, "") for key in values}
         try:
-            corporate.require_officer_email(values["officer_email"])
             created = corporate.create_company(actor=request.user.person, **values)
         except InvalidDetails as problem:
             error = COMPANY_MESSAGES.get(problem.field, "Check what you entered.")
         else:
-            return render(request, "platformadmin/company_created.html", {"created": created})
+            messages.success(
+                request,
+                f"{created.company.name} is registered. Its code for gyms is "
+                f"{created.company.code}. Add its officer below.",
+            )
+            return redirect("platformadmin:company_detail", public_id=created.company.public_id)
     return render(request, "platformadmin/company_form.html", {"values": values, "error": error})
+
+
+@platform_staff_required
+def company_detail(request, public_id):
+    company = get_object_or_404(Company, public_id=public_id)
+    return render(
+        request,
+        "platformadmin/company_detail.html",
+        {"company": company, **corporate.company_overview(company)},
+    )
+
+
+@platform_staff_required
+@require_POST
+def company_update(request, public_id):
+    company = get_object_or_404(Company, public_id=public_id)
+    try:
+        corporate.update_company(
+            company=company,
+            name=request.POST.get("name", ""),
+            tin=request.POST.get("tin", ""),
+            actor=request.user.person,
+        )
+    except InvalidDetails as problem:
+        messages.error(request, COMPANY_MESSAGES.get(problem.field, "Check what you entered."))
+    else:
+        messages.success(request, "Saved.")
+    return redirect("platformadmin:company_detail", public_id=company.public_id)
+
+
+@platform_staff_required
+@require_POST
+def company_active(request, public_id):
+    company = get_object_or_404(Company, public_id=public_id)
+    try:
+        corporate.set_company_active(
+            company=company,
+            active=request.POST.get("active") == "yes",
+            reason=request.POST.get("reason", ""),
+            actor=request.user.person,
+        )
+    except InvalidDetails as problem:
+        messages.error(request, COMPANY_MESSAGES.get(problem.field, "Check what you entered."))
+    else:
+        messages.success(request, "Saved.")
+    return redirect("platformadmin:company_detail", public_id=company.public_id)
+
+
+@platform_staff_required
+@require_POST
+def company_officer_add(request, public_id):
+    company = get_object_or_404(Company, public_id=public_id)
+    try:
+        added = corporate.add_officer(
+            company=company,
+            full_name=request.POST.get("officer_name", ""),
+            phone=request.POST.get("officer_phone", ""),
+            email=request.POST.get("officer_email", ""),
+            actor=request.user.person,
+        )
+    except InvalidDetails as problem:
+        messages.error(
+            request,
+            OFFICER_PROBLEMS.get(problem.reason)
+            or COMPANY_MESSAGES.get(problem.field, "Check what you entered."),
+        )
+        return redirect("platformadmin:company_detail", public_id=company.public_id)
+    return render(
+        request,
+        "platformadmin/officer_added.html",
+        {"company": company, "added": added},
+    )
+
+
+@platform_staff_required
+@require_POST
+def company_officer_remove(request, public_id, officer_id):
+    company = get_object_or_404(Company, public_id=public_id)
+    officer = get_object_or_404(CompanyOfficer, pk=officer_id, company=company)
+    corporate.remove_officer(officer=officer, actor=request.user.person)
+    messages.success(request, f"{officer.person.full_name} is no longer an officer here.")
+    return redirect("platformadmin:company_detail", public_id=company.public_id)
 
 
 def _date(text):
@@ -177,6 +261,7 @@ def sign_in_log(request):
         until=_date(request.GET.get("until")),
     )
     page = Paginator(events, services.SIGN_IN_ROWS_PER_PAGE).get_page(request.GET.get("page"))
+    rows = [{"event": e, "device": services.describe_device(e.device)} for e in page.object_list]
     query = request.GET.copy()
     query.pop("page", None)
     return render(
@@ -184,6 +269,8 @@ def sign_in_log(request):
         "platformadmin/sign_in_log.html",
         {
             "page": page,
+            "rows": rows,
+            "today": timezone.localdate(),
             "locked": services.locked_now(user=request.user),
             "kinds": SignInEvent.Kind.choices,
             "gyms": Gym.objects.order_by("name"),
@@ -213,20 +300,58 @@ def sign_in_unlock(request):
     return redirect("platformadmin:sign_in_log")
 
 
+def _gym_from(text):
+    try:
+        return Gym.objects.filter(public_id=text).first() if text else None
+    except ValidationError:
+        return None
+
+
 @platform_staff_required
 def account_list(request):
-    """Everyone who signs in, with the buttons only the administrator has."""
+    """Everyone who signs in, narrowed by a search, what they do and where."""
     search = request.GET.get("q", "")
+    kind = request.GET.get("kind", "")
+    gym = _gym_from(request.GET.get("gym"))
     page = Paginator(
-        services.list_accounts(user=request.user, search=search), services.ACCOUNTS_PER_PAGE
+        services.list_accounts(user=request.user, search=search, kind=kind, gym=gym),
+        services.ACCOUNTS_PER_PAGE,
     ).get_page(request.GET.get("page"))
     users = list(page.object_list)
     places = services.where_they_work(users)
     rows = [{"account": u, "places": places[u.id]} for u in users]
+    query = request.GET.copy()
+    query.pop("page", None)
     return render(
         request,
         "platformadmin/account_list.html",
-        {"page": page, "rows": rows, "q": search, "me": request.user},
+        {
+            "page": page,
+            "rows": rows,
+            "me": request.user,
+            "kinds": services.ACCOUNT_KINDS,
+            "gyms": Gym.objects.order_by("name"),
+            "chosen": {"q": search, "kind": kind, "gym": request.GET.get("gym", "")},
+            "query": query.urlencode(),
+        },
+    )
+
+
+@platform_staff_required
+def account_detail(request, user_id):
+    """One person's sign-in details, with the buttons to change them."""
+    account = get_object_or_404(User.objects.select_related("person"), pk=user_id)
+    recent = services.sign_in_log(user=request.user).filter(user=account)[:8]
+    return render(
+        request,
+        "platformadmin/account_detail.html",
+        {
+            "account": account,
+            "places": services.where_they_work([account])[account.id],
+            "recent": [{"event": e, "device": services.describe_device(e.device)} for e in recent],
+            "today": timezone.localdate(),
+            "me": request.user,
+        },
     )
 
 
@@ -238,7 +363,7 @@ def account_reset_password(request, user_id):
         password = services.reset_password(by=request.user, account=account)
     except services.PlatformProblem as problem:
         messages.error(request, MESSAGES.get(problem.reason, "This cannot be done."))
-        return redirect("platformadmin:account_list")
+        return redirect("platformadmin:account_detail", user_id=account.pk)
     return render(
         request,
         "platformadmin/password_reset.html",
@@ -267,4 +392,4 @@ def account_update(request, user_id):
         messages.error(request, " ".join(error.messages))
     else:
         messages.success(request, "Saved.")
-    return redirect(f"{reverse('platformadmin:account_list')}?q={account.username}")
+    return redirect("platformadmin:account_detail", user_id=account.pk)

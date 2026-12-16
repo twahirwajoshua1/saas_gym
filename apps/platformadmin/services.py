@@ -13,13 +13,14 @@ from dataclasses import dataclass
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Q
+from django.utils import timezone
 
 from apps.accounts import services as accounts
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.gyms import services as gyms
 from apps.gyms.models import Gym, Role, StaffAssignment
-from apps.members.models import Member
+from apps.members.models import Member, Membership
 from apps.modules import services as modules
 from apps.people import services as people
 from apps.people.phones import InvalidPhoneNumber, normalize_phone
@@ -44,9 +45,22 @@ class NewGym:
 
 
 def gyms_with_counts() -> list[dict]:
-    """Every gym with its owners and simple counts. No members' personal data."""
+    """
+    Every gym with its owners and simple counts. No members' personal data.
+    "active" is members with a membership valid today; "members" everyone who
+    ever joined, including those who left.
+    """
     member_counts = dict(
         Member.objects.values("gym_id").annotate(n=Count("id")).values_list("gym_id", "n")
+    )
+    today = timezone.localdate()
+    active_counts = dict(
+        Membership.objects.filter(
+            cancelled_at__isnull=True, start_date__lte=today, end_date__gte=today
+        )
+        .values("gym_id")
+        .annotate(n=Count("member_id", distinct=True))
+        .values_list("gym_id", "n")
     )
     owners = {}
     for a in StaffAssignment.objects.filter(role=Role.OWNER, is_active=True).select_related(
@@ -57,6 +71,7 @@ def gyms_with_counts() -> list[dict]:
         {
             "gym": gym,
             "members": member_counts.get(gym.id, 0),
+            "active": active_counts.get(gym.id, 0),
             "owners": owners.get(gym.id, []),
             "modules": len(modules.enabled_codes(gym)),
         }
@@ -195,8 +210,24 @@ def locked_now(*, user) -> list[dict]:
 ACCOUNTS_PER_PAGE = 50
 
 
-def list_accounts(*, user, search: str = ""):
-    """Every account (platform administrators, gym staff, company officers), by name."""
+# What the accounts list can be narrowed to, besides a search.
+ACCOUNT_KINDS = [
+    ("platform", "Platform administrators"),
+    ("owner", "Owners"),
+    ("branch_manager", "Branch managers"),
+    ("receptionist", "Receptionists"),
+    ("trainer", "Trainers"),
+    ("officer", "Company officers"),
+]
+
+
+def list_accounts(*, user, search: str = "", kind: str = "", gym=None):
+    """
+    Every account (platform administrators, gym staff, company officers), by
+    name. Narrowed by a search, by what the person does, and by gym.
+    """
+    from apps.corporate.models import CompanyOfficer
+
     require_platform_staff(user)
     accounts_ = User.objects.select_related("person").order_by("person__full_name", "id")
     search = (search or "").strip()
@@ -206,7 +237,64 @@ def list_accounts(*, user, search: str = ""):
             | Q(username__icontains=search)
             | Q(email__icontains=search)
         )
+    if kind == "platform":
+        accounts_ = accounts_.filter(is_staff=True)
+    elif kind == "officer":
+        accounts_ = accounts_.filter(
+            person_id__in=CompanyOfficer.objects.filter(is_active=True).values("person_id")
+        )
+    elif kind in Role.values:
+        staff = StaffAssignment.objects.filter(role=kind, is_active=True)
+        if gym is not None:
+            staff = staff.filter(gym=gym)
+        accounts_ = accounts_.filter(person_id__in=staff.values("person_id"))
+    if gym is not None and kind not in Role.values:
+        accounts_ = accounts_.filter(
+            person_id__in=StaffAssignment.objects.filter(gym=gym, is_active=True).values(
+                "person_id"
+            )
+        )
     return accounts_
+
+
+def describe_device(text: str) -> str:
+    """'Chrome on Windows' from a browser's long self-description, for people."""
+    text = text or ""
+    if not text:
+        return ""
+    browser = next(
+        (
+            name
+            for key, name in (
+                ("Edg/", "Edge"),
+                ("OPR/", "Opera"),
+                ("Firefox/", "Firefox"),
+                ("CriOS", "Chrome"),
+                ("Chrome/", "Chrome"),
+                ("Safari/", "Safari"),
+            )
+            if key in text
+        ),
+        "",
+    )
+    system = next(
+        (
+            name
+            for key, name in (
+                ("iPhone", "iPhone"),
+                ("iPad", "iPad"),
+                ("Android", "Android"),
+                ("Windows", "Windows"),
+                ("Mac OS X", "Mac"),
+                ("Linux", "Linux"),
+            )
+            if key in text
+        ),
+        "",
+    )
+    if browser and system:
+        return f"{browser} on {system}"
+    return browser or system or text[:40]
 
 
 def where_they_work(users) -> dict:

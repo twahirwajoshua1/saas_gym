@@ -1,0 +1,13 @@
+<li class="log-row">
+  <span class="log-when"><strong>{% if e.created_at|date:"Y-m-d" == today|date:"Y-m-d" %}Today{% else %}{{ e.created_at|date:"j M" }}{% endif %}</strong> {{ e.created_at|date:"H:i" }}</span>
+  <span class="log-kind">
+    {% if e.kind == "signed_in" %}<span class="badge badge-on">{{ e.get_kind_display }}</span>
+    {% elif e.kind == "wrong_password" or e.kind == "blocked" %}<span class="badge badge-warn">{{ e.get_kind_display }}</span>
+    {% elif e.kind == "locked" %}<span class="badge badge-danger">{{ e.get_kind_display }}</span>
+    {% elif e.kind == "signed_out" %}<span class="badge badge-off">{{ e.get_kind_display }}</span>
+    {% else %}<span class="badge badge-info">{{ e.get_kind_display }}</span>{% endif %}
+  </span>
+  <span class="log-who"><strong>{{ e.name|default:"No account with this name" }}</strong><span class="muted small">{{ e.identifier|default:"—" }}</span></span>
+  <span class="log-where small"><span title="{{ e.device }}">{{ device|default:"Unknown device" }}</span><span class="muted">{{ e.ip_address|default:"—" }}</span></span>
+  {% if e.note %}<span class="log-note small muted">{{ e.note }}</span>{% endif %}
+</li>

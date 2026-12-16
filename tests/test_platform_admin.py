@@ -181,3 +181,50 @@ def test_platform_staff_land_on_the_platform_link(admin_client):
     page = admin_client.get(reverse("gyms:enter")).content.decode()
 
     assert reverse("platformadmin:gym_list") in page
+
+
+def test_the_gym_list_shows_active_members_beside_everyone_who_joined(admin_client, make_gym):
+    staff = make_gym("Alpha Fitness", "0788000001", "Aline Uwase")
+    rows = {r["gym"].pk: r for r in services.gyms_with_counts()}
+    assert rows[staff.gym.pk]["active"] == 0 and rows[staff.gym.pk]["members"] == 0
+    page = admin_client.get(reverse("platformadmin:gym_list")).content.decode()
+    assert "Active members" in page and "Ever joined" in page
+
+
+def test_accounts_open_on_their_own_page_and_can_be_narrowed(admin_client, admin_user, make_gym):
+    make_gym("Alpha Fitness", "0788000001", "Aline Uwase")
+    owner = User.objects.get(person__full_name="Aline Uwase")
+
+    listed = admin_client.get(reverse("platformadmin:account_list")).content.decode()
+    assert reverse("platformadmin:account_detail", args=[owner.pk]) in listed
+    assert 'name="username"' not in listed  # no edit boxes in the list any more
+
+    owners = admin_client.get(reverse("platformadmin:account_list"), {"kind": "owner"})
+    assert "Aline Uwase" in owners.content.decode()
+    assert "Platform Owner" not in owners.content.decode()
+    admins = admin_client.get(reverse("platformadmin:account_list"), {"kind": "platform"})
+    assert "Platform Owner" in admins.content.decode()
+    assert "Aline Uwase" not in admins.content.decode()
+
+    page = admin_client.get(reverse("platformadmin:account_detail", args=[owner.pk]))
+    assert "Owner, Alpha Fitness" in page.content.decode()
+    admin_client.post(
+        reverse("platformadmin:account_update", args=[owner.pk]),
+        {"username": "aline.owner", "email": ""},
+    )
+    owner.refresh_from_db()
+    assert owner.username == "aline.owner"
+
+
+def test_devices_are_described_in_plain_words():
+    windows_chrome = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+    )
+    iphone = (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
+        "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    )
+    assert services.describe_device(windows_chrome) == "Chrome on Windows"
+    assert services.describe_device(iphone) == "Safari on iPhone"
+    assert services.describe_device("") == ""

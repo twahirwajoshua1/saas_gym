@@ -4,61 +4,56 @@
   <div class="page-head">
     <div>
       <h1>Accounts</h1>
-      <p class="muted">Everyone who signs in: usernames, emails and password resets. Only platform administrators can reset a password or change a username.</p>
+      <p class="muted">Everyone who signs in. Open a person to change their username or email, or give them a new password.</p>
     </div>
   </div>
 
-  <div class="card">
-    <form method="get" class="form" aria-label="Find an account">
-      <div class="form-row">
-        <div class="field"><label for="q">Name, username or email</label><input id="q" name="q" value="{{ q }}"></div>
-        <div class="field"><button class="btn btn-primary" type="submit">Find</button> <a class="btn" href="{% url 'platformadmin:account_list' %}">Clear</a></div>
-      </div>
-    </form>
+  <form method="get" class="filter-bar" aria-label="Find an account">
+    <label class="visually-hidden" for="q">Name, username or email</label>
+    <input id="q" name="q" value="{{ chosen.q }}" placeholder="Search a name, username or email" type="search" autocapitalize="none">
+    <label class="visually-hidden" for="kind">What they do</label>
+    <select id="kind" name="kind">
+      <option value="">Everyone</option>
+      {% for value, label in kinds %}<option value="{{ value }}"{% if chosen.kind == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <label class="visually-hidden" for="gym">Gym</label>
+    <select id="gym" name="gym">
+      <option value="">All gyms</option>
+      {% for g in gyms %}<option value="{{ g.public_id }}"{% if chosen.gym == g.public_id|stringformat:"s" %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Find</button>
+    {% if chosen.q or chosen.kind or chosen.gym %}<a class="btn" href="{% url 'platformadmin:account_list' %}">Clear</a>{% endif %}
+  </form>
 
+  <div class="card card-flush">
     {% if rows %}
-      <div class="table-wrap">
-        <table class="data">
-          <thead><tr><th scope="col">Name</th><th scope="col">Where</th><th scope="col">Sign-in details</th><th scope="col">Last signed in</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
-          <tbody>
-            {% for row in rows %}
-              {% with a=row.account %}
-                <tr>
-                  <td>{{ a.person.full_name }}{% if a.pk == me.pk %} (you){% endif %}</td>
-                  <td>{{ row.places|join:"; "|default:"—" }}</td>
-                  <td>
-                    <form method="post" action="{% url 'platformadmin:account_update' a.pk %}" class="inline-form">
-                      {% csrf_token %}
-                      <label class="visually-hidden" for="u{{ a.pk }}">Username</label>
-                      <input id="u{{ a.pk }}" name="username" value="{{ a.username }}" maxlength="40" size="18" autocapitalize="none">
-                      <label class="visually-hidden" for="e{{ a.pk }}">Email</label>
-                      <input id="e{{ a.pk }}" name="email" value="{{ a.email }}" placeholder="email (officers)" size="22" autocapitalize="none">
-                      <button type="submit" class="btn btn-small">Save</button>
-                    </form>
-                  </td>
-                  <td>{% if a.last_login %}{{ a.last_login|date:"j M Y H:i" }}{% else %}Never{% endif %}</td>
-                  <td>
-                    {% if a.pk != me.pk %}
-                      <form method="post" action="{% url 'platformadmin:account_reset_password' a.pk %}" class="inline-form">
-                        {% csrf_token %}<button type="submit" class="btn btn-small">Reset password</button>
-                      </form>
-                    {% endif %}
-                  </td>
-                </tr>
-              {% endwith %}
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
+      <ul class="people-list">
+        {% for row in rows %}
+          {% with a=row.account %}
+            <li>
+              <a href="{% url 'platformadmin:account_detail' a.pk %}">
+                <span class="avatar" aria-hidden="true">{{ a.person.full_name|slice:":1" }}</span>
+                <span class="pname">
+                  <strong>{{ a.person.full_name }}{% if a.pk == me.pk %} <span class="muted">(you)</span>{% endif %}</strong>
+                  <span class="muted small">{{ row.places|join:" · "|default:"No role" }}</span>
+                </span>
+                <span class="user"><code>{{ a.username }}</code></span>
+                <span class="when small {% if not a.last_login %}muted{% endif %}">{% if a.last_login %}{{ a.last_login|date:"j M, H:i" }}{% else %}Never signed in{% endif %}</span>
+                <span class="go" aria-hidden="true">›</span>
+              </a>
+            </li>
+          {% endwith %}
+        {% endfor %}
+      </ul>
       {% if page.has_other_pages %}
         <nav class="pager" aria-label="More accounts">
-          {% if page.has_previous %}<a class="btn btn-small" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.previous_page_number }}">Back</a>{% endif %}
-          <span class="small muted">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
-          {% if page.has_next %}<a class="btn btn-small" href="?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
+          {% if page.has_previous %}<a class="btn btn-small" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.previous_page_number }}">Back</a>{% endif %}
+          <span class="small muted">Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} people</span>
+          {% if page.has_next %}<a class="btn btn-small" href="?{% if query %}{{ query }}&amp;{% endif %}page={{ page.next_page_number }}">Next</a>{% endif %}
         </nav>
       {% endif %}
     {% else %}
-      <p class="muted">Nobody matches.</p>
+      <p class="muted" style="padding:16px">Nobody matches.</p>
     {% endif %}
   </div>
 {% endblock %}
