@@ -508,3 +508,45 @@ details.quiet[open] > summary { color: var(--accent); }
 .stat-lines > span { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: #2d6a47; }
 .stat-lines b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
 .pick-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+
+/* --- 20. The week calendar (Sessions) --- */
+.cal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.cal-key { display: flex; align-items: center; gap: 6px; margin: 0; }
+.key { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-left: 8px; }
+.key-open { background: var(--accent-soft); border: 1px solid var(--accent); }
+.key-booked { background: #e9f6ee; border: 1px solid #0e6b3d; }
+.key-full { background: var(--warn-bg); border: 1px solid #c07a10; }
+.cal-wrap { overflow-x: auto; }
+.cal { display: grid; grid-template-columns: 48px repeat(7, minmax(104px, 1fr)); min-width: 820px; }
+.cal-corner, .cal-dayhead { position: sticky; top: 0; background: var(--surface); border-bottom: 1px solid var(--line); z-index: 2; }
+.cal-dayhead { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px; font-weight: 600; font-size: 0.82rem; border-left: 1px solid var(--line); }
+.cal-dayhead.is-today { color: var(--accent-dark); background: var(--accent-soft); }
+.cal-add { width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line-strong); text-align: center; line-height: 20px; text-decoration: none; font-weight: 700; color: var(--accent); }
+.cal-add:hover { background: var(--accent); color: #fff; text-decoration: none; }
+.cal-hours { position: relative; }
+.cal-hours span:first-child { transform: none; }
+.cal-hours span { position: absolute; right: 6px; transform: translateY(-7px); font-size: 0.68rem; color: var(--muted); }
+.cal-col { position: relative; border-left: 1px solid var(--line); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hh) - 1px), var(--line) calc(var(--hh) - 1px), var(--line) var(--hh)); }
+.cal-col.is-today { background-color: #fafcff; }
+.cal-block { position: absolute; display: flex; flex-direction: column; gap: 0; padding: 3px 6px; border-radius: 6px; font-size: 0.72rem; line-height: 1.25; overflow: hidden; text-decoration: none; color: var(--ink); background: var(--accent-soft); border: 1px solid var(--accent-line); border-left: 3px solid var(--accent); }
+.cal-block:hover { text-decoration: none; box-shadow: 0 2px 10px rgba(11, 15, 23, .18); z-index: 1; }
+.cal-block span { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-block.is-booked { background: #e9f6ee; border-color: #bfe3cd; border-left-color: #0e6b3d; }
+.cal-block.is-full { background: var(--warn-bg); border-color: var(--warn-line); border-left-color: #c07a10; }
+.cal-block.is-off { background: var(--sunken); border-color: var(--line); border-left-color: var(--muted); text-decoration: line-through; color: var(--muted); }
+.edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px 14px; }
+
+/* A short form that should fit on one screen: two columns, little air, hints
+   only when something is wrong. */
+.shell .form-compact { max-width: 760px; gap: 10px; }
+.shell .form-compact .form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.shell .form-compact .field { gap: 3px; }
+.shell .form-compact .field label { font-size: 0.8rem; }
+.shell .form-compact .field input, .shell .form-compact .field select, .shell .form-compact .field textarea { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
+.shell .form-compact .field textarea { min-height: 54px; }
+.shell .form-compact .field .help { font-size: 0.74rem; }
+.shell .form-compact .form-actions { padding-top: 2px; }
+@media (max-width: 520px) { .shell .form-compact .form-row { grid-template-columns: 1fr; } }
+.apply-to { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.apply-to label { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; cursor: pointer; }
+.apply-to input[type="radio"] { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--accent); }

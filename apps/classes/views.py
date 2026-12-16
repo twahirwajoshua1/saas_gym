@@ -16,7 +16,14 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.classes import services
-from apps.classes.forms import ClassTypeForm, HoursForm, NewTrainerForm, ScheduleForm, TrainerForm
+from apps.classes.forms import (
+    ClassTypeForm,
+    HoursForm,
+    NewTrainerForm,
+    ScheduleForm,
+    SessionEditForm,
+    TrainerForm,
+)
 from apps.classes.models import ClassSession, ClassType, Review, TrainerProfile
 from apps.core.messaging import whatsapp_url
 from apps.gyms.models import Branch, Role, StaffAssignment
@@ -53,6 +60,14 @@ MESSAGES = {
         "A massage therapist does not take classes. Choose a trainer."
     ),
     ("reason", "required"): _("Give a reason."),
+    ("session", "locked"): _(
+        "Somebody has booked this class, so its time, coach and branch stay as "
+        "published. You can still add places."
+    ),
+    ("session", "called_off"): _("This class was called off."),
+    ("session", "already_held"): _("This class has already started."),
+    ("places", "below_booked"): _("More people than that have already booked."),
+    ("starts_at", "already_on"): _("This class is already on the timetable at that time."),
 }
 
 
@@ -80,26 +95,31 @@ def _week_start(request):
 @gym_required(*CHECK_IN_ROLES)
 @module_required(TRAINING_CLASSES)
 def timetable(request):
-    """The week's classes. Everyone who works the floor can see it."""
+    """The week as a calendar. Everyone who works the floor can see it."""
     start = _week_start(request)
+    branches = Branch.objects.for_gym(request.gym).filter(is_active=True)
     branch = desk_branch(request)
+    asked = request.GET.get("branch")
+    if asked == "all":
+        branch = None
+    elif asked:
+        branch = branches.filter(public_id=asked).first() or branch
     sessions = services.timetable(request.gym, start, days=7, branch=branch)
-    days = []
-    for offset in range(7):
-        day = start + timedelta(days=offset)
-        days.append({"day": day, "sessions": [s for s in sessions if s.held_on == day]})
     return render(
         request,
         "classes/timetable.html",
         {
             "week_start": start,
+            "week_end": start + timedelta(days=6),
+            "previous_week": start - timedelta(days=7),
             "next_week": start + timedelta(days=7),
+            "calendar": services.week_calendar(sessions, start),
             "pattern": services.weekly_pattern(request.gym, branch),
-            "days": days,
             "branch": branch,
-            "branches": Branch.objects.for_gym(request.gym).filter(is_active=True),
+            "branches": branches,
             "is_manager": request.assignment.role in MANAGER_ROLES,
             "today": timezone.localdate(),
+            "hour_height": services.HOUR_HEIGHT,
         },
     )
 
@@ -108,7 +128,12 @@ def timetable(request):
 @module_required(TRAINING_CLASSES)
 def schedule(request):
     """Put a class on the timetable, once or every week."""
-    form = ScheduleForm(request.POST or None, gym=request.gym, at_branch=desk_branch(request))
+    form = ScheduleForm(
+        request.POST or None,
+        initial={"first_day": request.GET.get("day", ""), "at": request.GET.get("at", "")},
+        gym=request.gym,
+        at_branch=desk_branch(request),
+    )
     if request.method == "POST" and form.is_valid():
         try:
             made = services.add_to_timetable(
@@ -145,10 +170,28 @@ def session_detail(request, public_id):
     average, count = (None, 0)
     if session.trainer is not None:
         average, count = services.rating(session.trainer)
+    editable = (
+        request.assignment.role in MANAGER_ROLES
+        and not session.is_cancelled
+        and services.starts(session) >= timezone.now()
+    )
+    form = None
+    if editable:
+        form = SessionEditForm(
+            gym=request.gym,
+            initial={
+                "trainer": session.trainer.public_id if session.trainer else None,
+                "starts_at": session.starts_at,
+                "branch": session.branch.public_id,
+                "places": session.places,
+            },
+        )
     return render(
         request,
         "classes/session_detail.html",
         {
+            "form": form,
+            "locked": services.is_locked(session),
             "session": session,
             "coming": services.who_is_coming(session),
             "places_left": services.places_left(session),
@@ -157,6 +200,40 @@ def session_detail(request, public_id):
             "is_manager": request.assignment.role in MANAGER_ROLES,
         },
     )
+
+
+@gym_required(*MANAGER_ROLES)
+@module_required(TRAINING_CLASSES)
+@require_POST
+def session_edit(request, public_id):
+    """Change the coach, time, branch or places of a class nobody has booked."""
+    session = get_object_or_404(ClassSession.objects.for_gym(request.gym), public_id=public_id)
+    form = SessionEditForm(request.POST, gym=request.gym)
+    if form.is_valid():
+        try:
+            result = services.change_session(
+                by=request.assignment,
+                session=session,
+                trainer=form.cleaned_data["trainer"],
+                starts_at=form.cleaned_data["starts_at"],
+                branch=form.cleaned_data["branch"],
+                places=form.cleaned_data["places"],
+                this_and_later=form.cleaned_data["apply_to"] == "later",
+            )
+        except InvalidDetails as error:
+            messages.error(
+                request, MESSAGES.get((error.field, error.reason), _("Check this value."))
+            )
+        else:
+            text = _("Saved. %(n)s class(es) changed.") % {"n": result.changed}
+            if result.left_alone:
+                text += " " + _("%(n)s week(s) were left as published because they are booked.") % {
+                    "n": result.left_alone
+                }
+            messages.success(request, text)
+    else:
+        messages.error(request, _("Check the values and try again."))
+    return redirect("classes:session_detail", public_id=public_id)
 
 
 @gym_required(*MANAGER_ROLES)
@@ -242,9 +319,9 @@ def class_type_archive(request, public_id):
 @gym_required(*CHECK_IN_ROLES)
 @module_required(TRAINING_CLASSES)
 def trainers(request):
-    """Everybody with a page: trainers and massage therapists together."""
+    """The personal training tab: trainers only. Therapists are under Massage."""
     people = []
-    for trainer in services.list_team(request.gym, listed_only=False):
+    for trainer in services.list_trainers(request.gym, listed_only=False):
         average, count = services.rating(trainer)
         people.append({"trainer": trainer, "rating": average, "count": count})
     unlisted = (

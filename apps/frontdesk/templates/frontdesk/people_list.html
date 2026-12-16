@@ -9,7 +9,7 @@
     </div>
     <div class="actions">
       {% if role_is_manager %}<a class="btn" href="{% url 'spreadsheets:home' %}">{% translate "Import" %}</a>{% endif %}
-      <a class="btn btn-primary" href="{% url 'members:member_register' %}">{% translate "Register member" %}</a>
+      {% if not role_is_manager or managers_at_desk %}<a class="btn btn-primary" href="{% url 'members:member_register' %}">{% translate "Register member" %}</a>{% endif %}
     </div>
   </div>
 

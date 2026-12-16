@@ -10,11 +10,11 @@
   </div>
 
   <div class="stat-grid">
-    <div class="card stat">
+    <div class="card stat tone-money">
       <span class="stat-label">{% translate "Collected today" %}</span>
       <span class="stat-value amount">{{ collected_today|rwf }}</span>
     </div>
-    <div class="card stat">
+    <div class="card stat stat-warn">
       <span class="stat-label">{% translate "Owed by members" %}</span>
       <span class="stat-value amount">{{ total_outstanding|rwf }}</span>
     </div>

@@ -26,6 +26,39 @@
     <p class="notice notice-warn">{% blocktranslate with r=session.cancel_reason %}Called off: {{ r }}{% endblocktranslate %} {% translate "Tell the people below." %}</p>
   {% endif %}
 
+  {% if form %}
+    <section class="card stack">
+      <div class="card-head"><div><h2>{% translate "Change this class" %}</h2>
+        <p class="sub">{% if locked %}{% translate "Somebody has booked this class, so its day, time, coach and branch are locked as published. You can add places." %}{% else %}{% translate "Nobody has booked yet, so everything can still change." %}{% endif %}</p></div>
+        {% if locked %}<span class="badge badge-on">{% translate "Locked: booked" %}</span>{% endif %}</div>
+      <form method="post" action="{% url 'classes:session_edit' session.public_id %}" class="stack">
+        {% csrf_token %}
+        <div class="edit-grid">
+          {% if locked %}
+            <input type="hidden" name="trainer" value="{{ session.trainer.public_id|default:'' }}">
+            <input type="hidden" name="starts_at" value="{{ session.starts_at|time:'H:i' }}">
+            <input type="hidden" name="branch" value="{{ session.branch.public_id }}">
+            <div class="field"><label>{% translate "Coach" %}</label><input value="{% if session.trainer %}{{ session.trainer.full_name }}{% else %}{% translate 'Nobody yet' %}{% endif %}" disabled></div>
+            <div class="field"><label>{% translate "Starts at" %}</label><input value="{{ session.starts_at|time:'H:i' }}" disabled></div>
+            <div class="field"><label>{% translate "Branch" %}</label><input value="{{ session.branch.name }}" disabled></div>
+            {% include "components/field.html" with field=form.places %}
+          {% else %}
+            {% include "components/field.html" with field=form.trainer %}
+            {% include "components/field.html" with field=form.starts_at %}
+            {% include "components/field.html" with field=form.branch %}
+            {% include "components/field.html" with field=form.places %}
+          {% endif %}
+        </div>
+        <div class="apply-to" role="radiogroup" aria-label="{% translate 'Apply to' %}">
+          <label><input type="radio" name="apply_to" value="one" checked> {% translate "This class only" %}</label>
+          <label><input type="radio" name="apply_to" value="later"> {% translate "This class and every later week nobody has booked" %}</label>
+        </div>
+        <p class="small muted">{% translate "Weeks that somebody has booked are never changed by “every later week”." %}</p>
+        <div><button type="submit" class="btn btn-primary">{% translate "Save changes" %}</button></div>
+      </form>
+    </section>
+  {% endif %}
+
   <div class="two-col">
     <section class="card stack">
       <div class="card-head">
@@ -55,7 +88,7 @@
     </section>
 
     <section class="card stack">
-      <h2>{% translate "The trainer" %}</h2>
+      <h2>{% translate "The coach" %}</h2>
       {% if session.trainer %}
         <p><a class="strong" href="{% url 'classes:trainer_detail' session.trainer.public_id %}">{{ session.trainer.full_name }}</a>
           {% if session.trainer.headline %}<span class="muted">· {{ session.trainer.headline }}</span>{% endif %}</p>

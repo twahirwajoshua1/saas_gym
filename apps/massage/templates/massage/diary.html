@@ -8,12 +8,12 @@
       <p class="muted">{% if branch %}{{ branch.name }}{% endif %}</p>
     </div>
     <div class="actions">
-      <a class="btn btn-primary" href="{% url 'massage:find_person' %}">{% translate "+ Book for someone" %}</a>
+      {% if not role_is_manager or managers_at_desk %}<a class="btn btn-primary" href="{% url 'massage:find_person' %}">{% translate "+ Book for someone" %}</a>{% endif %}
     </div>
   </div>
   {% include "components/session_tabs.html" with tab="massage" %}
 
-  {% if waiting %}
+  {% if waiting and not role_is_manager or waiting and managers_at_desk %}
     <section class="card card-attention stack">
       <div class="card-head">
         <div>
@@ -106,6 +106,19 @@
         <p><strong>{% translate "Nothing booked on this day" %}</strong></p>
         <a class="btn btn-primary" href="{% url 'massage:find_person' %}">{% translate "Book for someone" %}</a>
       </div>
+    {% endif %}
+  </section>
+
+  <section class="card stack">
+    <div class="card-head"><div><h2>{% translate "Massage therapists" %}</h2><p class="sub">{% translate "They give massages only: no classes and no one-to-one training." %}</p></div></div>
+    {% if therapists %}
+      <ul class="item-list">
+        {% for t in therapists %}
+          <li><div class="item-main"><strong><a href="{% url 'classes:trainer_detail' t.public_id %}">{{ t.full_name }}</a></strong>{% if not t.is_listed %} <span class="badge badge-off">{% translate "Hidden" %}</span>{% endif %}</div></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">{% translate "Nobody gives massages here yet." %}</p>
     {% endif %}
   </section>
 {% endblock %}

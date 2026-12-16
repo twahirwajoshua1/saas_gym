@@ -135,7 +135,6 @@ class MemberForm(forms.Form):
     )
     branch = forms.ModelChoiceField(
         label=_("Signed up at"),
-        help_text=_("Only where they registered."),
         queryset=Branch.objects.none(),
         to_field_name="public_id",
     )
@@ -146,22 +145,21 @@ class MemberForm(forms.Form):
         label=_("Date of birth"), required=False, widget=forms.DateInput(attrs={"type": "date"})
     )
     emergency_contact_name = forms.CharField(
-        label=_("Emergency contact name"), max_length=150, required=False
+        label=_("Emergency contact"), max_length=150, required=False
     )
     emergency_contact_phone = forms.CharField(
-        label=_("Emergency contact phone"),
+        label=_("Emergency phone"),
         max_length=20,
         required=False,
         widget=forms.TextInput(attrs={"inputmode": "tel"}),
     )
     notes = forms.CharField(
-        label=_("Notes"), required=False, widget=forms.Textarea(attrs={"rows": 3})
+        label=_("Notes"), required=False, widget=forms.Textarea(attrs={"rows": 2})
     )
     joined_because = forms.ChoiceField(
         label=_("How did they hear about us?"),
         required=False,
         choices=[("", "—"), *JoinedBecause.choices],
-        help_text=_("One question at the desk. It is how the gym learns what is working."),
     )
     invited_by = forms.ModelChoiceField(
         label=_("Invited by"),

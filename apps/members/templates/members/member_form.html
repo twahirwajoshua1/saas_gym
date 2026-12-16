@@ -6,8 +6,7 @@
     <a class="back-link" href="{% url 'members:member_detail' member.public_id %}">← {{ member.full_name }}</a>
     <div class="page-head"><h1>{% translate "Edit member" %}</h1></div>
   {% else %}
-    <a class="back-link" href="{% url 'frontdesk:people' %}">← {% translate "Members" %}</a>
-    <div class="page-head"><h1>{% translate "Register member" %}</h1></div>
+    <div class="page-head"><h1>{% translate "Register member" %}</h1><a class="back-link" href="{% url 'frontdesk:people' %}">← {% translate "Members" %}</a></div>
   {% endif %}
 
   {% if existing_member %}
@@ -18,27 +17,27 @@
   {% endif %}
 
   <div class="card">
-    <form method="post" class="form" novalidate>
+    <form method="post" class="form form-compact" novalidate>
       {% csrf_token %}
       {% for error in form.non_field_errors %}
         <p class="notice notice-error" role="alert">{{ error }}</p>
       {% endfor %}
 
-      {% include "components/field.html" with field=form.full_name %}
-      {% if form.phone %}
-        {% include "components/field.html" with field=form.phone %}
-      {% else %}
-        <div class="field">
-          <span class="small muted">{% translate "Phone number" %}</span>
-          <span>{{ member.person.phone|phone }}</span>
-          <a class="small" href="{% url 'members:member_phone_change' member.public_id %}">{% translate "Change phone number" %}</a>
-        </div>
-      {% endif %}
-      {% if form.branch %}
-        {% include "components/field.html" with field=form.branch %}
-      {% endif %}
-
-      <p class="form-section">{% translate "More details" %}</p>
+      <div class="form-row">
+        {% include "components/field.html" with field=form.full_name %}
+        {% if form.phone %}
+          {% include "components/field.html" with field=form.phone %}
+        {% else %}
+          <div class="field">
+            <span class="small muted">{% translate "Phone number" %}</span>
+            <span>{{ member.person.phone|phone }} · <a class="small" href="{% url 'members:member_phone_change' member.public_id %}">{% translate "Change" %}</a></span>
+          </div>
+        {% endif %}
+      </div>
+      <div class="form-row">
+        {% if form.branch %}{% include "components/field.html" with field=form.branch %}{% endif %}
+        {% if form.joined_because %}{% include "components/field.html" with field=form.joined_because %}{% endif %}
+      </div>
       <div class="form-row">
         {% include "components/field.html" with field=form.gender %}
         {% include "components/field.html" with field=form.date_of_birth %}
@@ -47,22 +46,17 @@
         {% include "components/field.html" with field=form.emergency_contact_name %}
         {% include "components/field.html" with field=form.emergency_contact_phone %}
       </div>
-      {% include "components/field.html" with field=form.notes %}
-
       {% comment %}
         Asked once, when the member is written down. Without it the gym can
         count how many joined but never say what brought them.
       {% endcomment %}
       {% if form.joined_because %}
-        <fieldset class="stack">
-          <legend class="small muted">{% translate "Where they came from" %}</legend>
-          <div class="form-row">
-            {% include "components/field.html" with field=form.joined_because %}
-            {% include "components/field.html" with field=form.invited_by %}
-          </div>
+        <div class="form-row">
+          {% include "components/field.html" with field=form.invited_by %}
           {% include "components/field.html" with field=form.joined_note %}
-        </fieldset>
+        </div>
       {% endif %}
+      {% include "components/field.html" with field=form.notes %}
 
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{% if member %}{% translate "Save changes" %}{% else %}{% translate "Register member" %}{% endif %}</button>

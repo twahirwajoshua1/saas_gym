@@ -317,6 +317,207 @@ def timetable(gym: Gym, start: date, days: int = 7, branch: Branch | None = None
     return sessions
 
 
+# --- Changing a class on the timetable ----------------------------------------
+
+
+def booked_count(session: ClassSession) -> int:
+    """How many people hold a place in this class right now."""
+    return session.bookings.filter(cancelled_at__isnull=True).count()
+
+
+def is_locked(session: ClassSession) -> bool:
+    """
+    A class somebody has booked is a promise: its day, time, branch and coach
+    stay as published. A class nobody has booked can still be moved.
+    """
+    return booked_count(session) > 0
+
+
+def _slot_in_use(session: ClassSession, *, branch, held_on, starts_at) -> bool:
+    return (
+        ClassSession.objects.for_gym(session.gym)
+        .filter(branch=branch, class_type=session.class_type, held_on=held_on, starts_at=starts_at)
+        .exclude(pk=session.pk)
+        .exists()
+    )
+
+
+@dataclass
+class SessionChange:
+    changed: int  # classes that were updated
+    left_alone: int  # booked (or clashing) classes that kept what was published
+
+
+@transaction.atomic
+def change_session(
+    *,
+    by: StaffAssignment,
+    session: ClassSession,
+    trainer: TrainerProfile | None,
+    starts_at: time,
+    branch: Branch,
+    places: int,
+    this_and_later: bool = False,
+) -> SessionChange:
+    """
+    Change the coach, time, branch or places of a class. Managers only.
+
+    Nothing that somebody has booked is ever changed: a booked class keeps its
+    time, coach and branch, and only its places may be raised. With
+    `this_and_later`, the same change is made to every later week of the same
+    class (same weekday and time, same branch) that nobody has booked; booked
+    weeks are left exactly as published.
+    """
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, session)
+    _same_gym(by, branch)
+    if trainer is not None:
+        _same_gym(by, trainer)
+        if trainer.gives_massages:
+            raise InvalidDetails("trainer", "gives_massages")
+    if session.is_cancelled:
+        raise InvalidDetails("session", "called_off")
+    if starts(session) < timezone.now():
+        raise InvalidDetails("session", "already_held")
+    if not 1 <= places <= 500:
+        raise InvalidDetails("places", "out_of_range")
+
+    original_time, original_branch = session.starts_at, session.branch_id
+    targets = [session]
+    if this_and_later:
+        later = ClassSession.objects.for_gym(session.gym).filter(
+            class_type=session.class_type,
+            branch_id=original_branch,
+            starts_at=original_time,
+            held_on__gt=session.held_on,
+            cancelled_at__isnull=True,
+        )
+        targets += [
+            t for t in later.order_by("held_on") if t.held_on.weekday() == session.held_on.weekday()
+        ]
+
+    changed = left_alone = 0
+    for target in targets:
+        booked = booked_count(target)
+        moving = (
+            target.trainer_id != (trainer.pk if trainer else None)
+            or target.starts_at != starts_at
+            or target.branch_id != branch.pk
+        )
+        if booked and moving:
+            if target.pk == session.pk:
+                raise InvalidDetails("session", "locked")
+            left_alone += 1
+            continue
+        if booked and places < booked:
+            if target.pk == session.pk:
+                raise InvalidDetails("places", "below_booked")
+            left_alone += 1
+            continue
+        if (starts_at != target.starts_at or branch.pk != target.branch_id) and _slot_in_use(
+            target, branch=branch, held_on=target.held_on, starts_at=starts_at
+        ):
+            if target.pk == session.pk:
+                raise InvalidDetails("starts_at", "already_on")
+            left_alone += 1
+            continue
+        target.trainer = trainer
+        target.starts_at = starts_at
+        target.branch = branch
+        target.places = places
+        target.save(update_fields=["trainer", "starts_at", "branch", "places"])
+        changed += 1
+    audit.record(
+        action="class.changed",
+        summary=(
+            f"{session.class_type.name} on {session.held_on} changed"
+            + (f" (and {changed - 1} later week(s))" if changed > 1 else "")
+        ),
+        gym=by.gym,
+        actor=by.person,
+        target=session,
+        details={"changed": changed, "left_alone": left_alone},
+    )
+    return SessionChange(changed=changed, left_alone=left_alone)
+
+
+# --- The week as a calendar ------------------------------------------------------
+
+HOUR_HEIGHT = 58  # pixels for one hour on the calendar
+
+
+@dataclass
+class CalendarBlock:
+    session: ClassSession
+    top: int
+    height: int
+    left: float  # percent
+    width: float  # percent
+
+    @property
+    def locked(self) -> bool:
+        return getattr(self.session, "taken", 0) > 0
+
+
+def week_calendar(sessions, start: date, days: int = 7):
+    """
+    The classes laid out as a calendar: a column per day and the hours running
+    down. Classes at the same time sit side by side rather than on top of each
+    other. Returns the hours to label and, per day, the blocks to draw.
+    """
+    sessions = list(sessions)
+    if sessions:
+        first = min(s.starts_at.hour for s in sessions)
+        last = max(
+            (datetime.combine(date(2000, 1, 1), s.starts_at) + timedelta(minutes=s.minutes)).hour
+            + 1
+            for s in sessions
+        )
+    else:
+        first, last = 6, 21
+    first, last = max(0, min(first, 6)), min(24, max(last, 21))
+    columns = []
+    for offset in range(days):
+        day = start + timedelta(days=offset)
+        todays = sorted(
+            (s for s in sessions if s.held_on == day), key=lambda s: (s.starts_at, s.pk)
+        )
+        # Give each class a lane: the first one that is free when it starts.
+        lanes: list[datetime] = []
+        placed = []
+        for s in todays:
+            begins = datetime.combine(day, s.starts_at)
+            ends = begins + timedelta(minutes=s.minutes)
+            for index, busy_until in enumerate(lanes):
+                if busy_until <= begins:
+                    lanes[index] = ends
+                    lane = index
+                    break
+            else:
+                lanes.append(ends)
+                lane = len(lanes) - 1
+            placed.append((s, lane, begins))
+        count = max(len(lanes), 1)
+        blocks = []
+        for s, lane, begins in placed:
+            minutes_from_top = (begins.hour - first) * 60 + begins.minute
+            blocks.append(
+                CalendarBlock(
+                    session=s,
+                    top=round(minutes_from_top * HOUR_HEIGHT / 60),
+                    height=max(24, round(s.minutes * HOUR_HEIGHT / 60) - 2),
+                    left=round(lane * 100 / count, 2),
+                    width=round(100 / count, 2),
+                )
+            )
+        columns.append({"day": day, "blocks": blocks})
+    return {
+        "hours": list(range(first, last)),
+        "height": (last - first) * HOUR_HEIGHT,
+        "columns": columns,
+    }
+
+
 def places_left(session: ClassSession) -> int:
     taken = session.bookings.filter(cancelled_at__isnull=True).count()
     return max(0, session.places - taken)

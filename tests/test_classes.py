@@ -711,3 +711,187 @@ def test_a_bad_phone_number_is_refused_kindly(alpha, add_staff, sign_in, classes
 
     assert "valid phone number" in page
     assert not TrainerProfile.objects.exists()
+
+
+# --- Changing a class: nothing booked is ever moved ------------------------------
+
+
+def _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=3):
+    return services.add_to_timetable(
+        by=alpha.assignment,
+        class_type=aerobics,
+        branch=branch,
+        first_day=tomorrow,
+        at=TOMORROW_AT,
+        trainer=trainer,
+        repeat_weeks=weeks,
+    )
+
+
+def _change(alpha, session, **given):
+    values = {
+        "trainer": session.trainer,
+        "starts_at": session.starts_at,
+        "branch": session.branch,
+        "places": session.places,
+    }
+    values.update(given)
+    return services.change_session(by=alpha.assignment, session=session, **values)
+
+
+def test_a_class_nobody_booked_can_change_coach_time_and_places(
+    alpha, aerobics, branch, trainer, tomorrow
+):
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    result = _change(alpha, session, trainer=None, starts_at=time(7, 30), places=12)
+    session.refresh_from_db()
+    assert result.changed == 1 and result.left_alone == 0
+    assert session.trainer is None and session.starts_at == time(7, 30) and session.places == 12
+
+
+def test_a_booked_class_keeps_its_time_coach_and_branch(
+    alpha, aerobics, branch, trainer, tomorrow, monthly_member
+):
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    services.book(member=monthly_member, session=session)
+    assert services.is_locked(session)
+    with pytest.raises(InvalidDetails) as error:
+        _change(alpha, session, starts_at=time(19, 0))
+    assert (error.value.field, error.value.reason) == ("session", "locked")
+    with pytest.raises(InvalidDetails):
+        _change(alpha, session, trainer=None)
+    session.refresh_from_db()
+    assert session.starts_at == TOMORROW_AT and session.trainer == trainer
+
+
+def test_a_booked_class_may_still_get_more_places_but_never_fewer_than_booked(
+    alpha, aerobics, branch, trainer, tomorrow, monthly_member, make_member
+):
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    services.book(member=monthly_member, session=session)
+    _change(alpha, session, places=30)
+    session.refresh_from_db()
+    assert session.places == 30
+    with pytest.raises(InvalidDetails) as error:
+        _change(alpha, session, places=0)
+    assert error.value.field == "places"
+
+
+def test_every_later_week_changes_only_the_weeks_nobody_booked(
+    alpha, aerobics, branch, trainer, tomorrow, monthly_member
+):
+    first, second, third = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=3)
+    services.book(member=monthly_member, session=second)
+    result = _change(alpha, first, starts_at=time(19, 30), this_and_later=True)
+    assert result.changed == 2 and result.left_alone == 1
+    for s in (first, second, third):
+        s.refresh_from_db()
+    assert first.starts_at == time(19, 30) and third.starts_at == time(19, 30)
+    assert second.starts_at == TOMORROW_AT  # booked: stays as published
+
+
+def test_a_cancelled_or_past_class_cannot_be_changed(alpha, aerobics, branch, trainer, tomorrow):
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    services.cancel_session(by=alpha.assignment, session=session)
+    with pytest.raises(InvalidDetails):
+        _change(alpha, session, places=5)
+    past = ClassSession.objects.create(
+        gym=alpha.gym,
+        class_type=aerobics,
+        branch=branch,
+        held_on=timezone.localdate() - timedelta(days=2),
+        starts_at=time(9, 0),
+        minutes=60,
+        places=5,
+    )
+    with pytest.raises(InvalidDetails):
+        _change(alpha, past, places=6)
+
+
+def test_two_classes_cannot_land_on_the_same_time(alpha, aerobics, branch, trainer, tomorrow):
+    first = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    services.add_to_timetable(
+        by=alpha.assignment, class_type=aerobics, branch=branch, first_day=tomorrow, at=time(9, 0)
+    )
+    with pytest.raises(InvalidDetails) as error:
+        _change(alpha, first, starts_at=time(9, 0))
+    assert error.value.field == "starts_at"
+
+
+def test_a_massage_therapist_cannot_take_a_class(
+    alpha, aerobics, branch, trainer, tomorrow, add_staff
+):
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    staff = add_staff(alpha.gym, "0788000071", Role.TRAINER, "Aline Therapist")
+    therapist = services.save_trainer(by=alpha.assignment, staff=staff.assignment)
+    therapist = services.save_trainer(
+        by=alpha.assignment, staff=staff.assignment, gives_massages=True
+    )
+    with pytest.raises(InvalidDetails):
+        _change(alpha, session, trainer=therapist)
+
+
+def test_only_a_manager_changes_a_class(alpha, aerobics, branch, trainer, tomorrow, add_staff):
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    with pytest.raises(PermissionDenied):
+        services.change_session(
+            by=desk.assignment,
+            session=session,
+            trainer=trainer,
+            starts_at=time(7, 0),
+            branch=branch,
+            places=5,
+        )
+
+
+def test_the_week_calendar_puts_a_class_where_its_time_is(
+    alpha, aerobics, branch, trainer, tomorrow
+):
+    _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)
+    start = tomorrow - timedelta(days=tomorrow.weekday())
+    calendar = services.week_calendar(services.timetable(alpha.gym, start), start)
+    blocks = [b for col in calendar["columns"] for b in col["blocks"]]
+    assert len(blocks) == 1
+    assert blocks[0].top == (18 - calendar["hours"][0]) * services.HOUR_HEIGHT
+    assert blocks[0].width == 100
+
+
+def test_calendar_page_and_personal_training_tab(
+    alpha, aerobics, branch, trainer, tomorrow, sign_in, add_staff
+):
+    module_services.enable_module(gym=alpha.gym, code=TRAINING_CLASSES)
+    _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)
+    staff = add_staff(alpha.gym, "0788000072", Role.TRAINER, "Therese Masseuse")
+    services.save_trainer(by=alpha.assignment, staff=staff.assignment, gives_massages=True)
+    client = sign_in(alpha)
+    page = client.get(reverse("classes:timetable")).content.decode()
+    assert "cal-block" in page and "Aerobics" in page
+    personal = client.get(reverse("classes:trainers")).content.decode()
+    assert "Eric Habimana" in personal and "Therese Masseuse" not in personal
+    massage = client.get(reverse("massage:diary")).content.decode()
+    assert "Therese Masseuse" in massage and "Eric Habimana" not in massage
+
+
+def test_the_edit_screen_saves_and_explains_a_lock(
+    alpha, aerobics, branch, trainer, tomorrow, sign_in, monthly_member
+):
+    module_services.enable_module(gym=alpha.gym, code=TRAINING_CLASSES)
+    session = _weekly(alpha, aerobics, branch, trainer, tomorrow, weeks=1)[0]
+    client = sign_in(alpha)
+    url = reverse("classes:session_edit", args=[session.public_id])
+    body = {
+        "trainer": trainer.public_id,
+        "starts_at": "17:00",
+        "branch": branch.public_id,
+        "places": 9,
+        "apply_to": "one",
+    }
+    client.post(url, body)
+    session.refresh_from_db()
+    assert session.starts_at == time(17, 0)
+    services.book(member=monthly_member, session=session)
+    response = client.post(url, {**body, "starts_at": "20:00"}, follow=True)
+    assert "stay as published" in response.content.decode()
+    session.refresh_from_db()
+    assert session.starts_at == time(17, 0)

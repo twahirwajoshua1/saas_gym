@@ -19,6 +19,7 @@ from django.utils.dateparse import parse_date, parse_time
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.classes import services as class_services
 from apps.classes.models import TrainerProfile
 from apps.core import messaging
 from apps.corporate import services as corporate
@@ -152,6 +153,7 @@ def diary(request):
             "bookings": bookings,
             "waiting": services.waiting_for_the_gym(request.gym, branch),
             "types": services.types_for(request.gym),
+            "therapists": class_services.list_therapists(request.gym, listed_only=False),
         },
     )
 

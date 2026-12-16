@@ -5,83 +5,72 @@
   <div class="page-head">
     <div>
       <h1>{% translate "Sessions" %}</h1>
-      <p class="sub">{% if branch %}{{ branch.name }} · {% endif %}{% blocktranslate with a=week_start|date:"j M" b=week_start|date:"Y" %}Week of {{ a }} {{ b }}{% endblocktranslate %}</p>
+      <p class="sub">{% if branch %}{{ branch.name }}{% else %}{% translate "All branches" %}{% endif %} · {{ week_start|date:"j M" }} – {{ week_end|date:"j M Y" }}</p>
     </div>
     <div class="actions">
-      <a class="btn" href="{% url 'classes:trainers' %}">{% icon "users" %}{% translate "Trainers and therapists" %}</a>
       {% if is_manager %}
         <a class="btn" href="{% url 'classes:class_types' %}">{% translate "What we teach" %}</a>
-        <a class="btn btn-primary" href="{% url 'classes:schedule' %}">{% icon "plus" %}{% translate "Add to timetable" %}</a>
+        <a class="btn btn-primary" href="{% url 'classes:schedule' %}">{% icon "plus" 16 %}{% translate "Add a class" %}</a>
       {% endif %}
     </div>
   </div>
   {% include "components/session_tabs.html" with tab="group" %}
 
-  {% comment %}
-    What runs every week, read back from the timetable itself so the two can
-    never disagree. A one-off is left out: it is in the list below.
-  {% endcomment %}
-  {% if pattern %}
-    <section class="card stack">
-      <div class="card-head">
-        <div>
-          <h2>{% translate "Every week here" %}</h2>
-          <p class="sub">{% translate "The regular timetable. Anything one-off is in the days below." %}</p>
-        </div>
+  <div class="cal-bar">
+    <div class="row">
+      <a class="btn btn-small" href="?week={{ previous_week|date:'Y-m-d' }}{% if branch %}&branch={{ branch.public_id }}{% else %}&branch=all{% endif %}">← {% translate "Earlier" %}</a>
+      <a class="btn btn-small" href="{% url 'classes:timetable' %}{% if branch %}?branch={{ branch.public_id }}{% else %}?branch=all{% endif %}">{% translate "This week" %}</a>
+      <a class="btn btn-small" href="?week={{ next_week|date:'Y-m-d' }}{% if branch %}&branch={{ branch.public_id }}{% else %}&branch=all{% endif %}">{% translate "Later" %} →</a>
+    </div>
+    {% if branches|length > 1 %}
+      <div class="row">
+        <a class="btn btn-small {% if not branch %}btn-primary{% endif %}" href="?week={{ week_start|date:'Y-m-d' }}&branch=all">{% translate "All" %}</a>
+        {% for b in branches %}<a class="btn btn-small {% if b == branch %}btn-primary{% endif %}" href="?week={{ week_start|date:'Y-m-d' }}&branch={{ b.public_id }}">{{ b.name }}</a>{% endfor %}
       </div>
+    {% endif %}
+    <p class="small muted cal-key"><span class="key key-open"></span>{% translate "Open" %} <span class="key key-booked"></span>{% translate "Booked: locked" %} <span class="key key-full"></span>{% translate "Full" %}</p>
+  </div>
+
+  <div class="card card-flush cal-wrap">
+    <div class="cal" style="--hh: {{ hour_height }}px">
+      <div class="cal-corner"></div>
+      {% for col in calendar.columns %}
+        <div class="cal-dayhead {% if col.day == today %}is-today{% endif %}">
+          <span>{{ col.day|date:"D j" }}</span>
+          {% if is_manager and col.day >= today %}<a class="cal-add" href="{% url 'classes:schedule' %}?day={{ col.day|date:'Y-m-d' }}" title="{% translate 'Add a class on this day' %}" aria-label="{% translate 'Add a class on this day' %}">+</a>{% endif %}
+        </div>
+      {% endfor %}
+      <div class="cal-hours" style="height: {{ calendar.height }}px">
+        {% for h in calendar.hours %}<span style="top: calc({{ forloop.counter0 }} * var(--hh))">{{ h|stringformat:"02d" }}:00</span>{% endfor %}
+      </div>
+      {% for col in calendar.columns %}
+        <div class="cal-col {% if col.day == today %}is-today{% endif %}" style="height: {{ calendar.height }}px">
+          {% for b in col.blocks %}
+            {% with s=b.session %}
+              <a class="cal-block {% if s.cancelled_at %}is-off{% elif s.taken >= s.places %}is-full{% elif s.taken %}is-booked{% endif %}"
+                 href="{% url 'classes:session_detail' s.public_id %}"
+                 style="top: {{ b.top }}px; height: {{ b.height }}px; left: {{ b.left }}%; width: {{ b.width }}%"
+                 title="{{ s.class_type.name }} · {{ s.starts_at|time:'H:i' }}{% if not branch %} · {{ s.branch.name }}{% endif %}">
+                <strong>{{ s.starts_at|time:"H:i" }} {{ s.class_type.name }}</strong>
+                <span>{% if s.cancelled_at %}{% translate "Called off" %}{% else %}{% if s.trainer %}{{ s.trainer.full_name.split.0 }}{% else %}{% translate "No coach" %}{% endif %} · {{ s.taken }}/{{ s.places }}{% endif %}</span>
+              </a>
+            {% endwith %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+  <p class="small muted">{% translate "Click a class to see who booked it" %}{% if is_manager %}{% translate " and to change its coach, time or places. A class somebody has booked stays as published." %}{% endif %}</p>
+
+  {% if pattern %}
+    <details class="card stack">
+      <summary><strong>{% translate "Every week here" %}</strong></summary>
       <ul class="item-list">
         {% for slot in pattern %}
-          <li>
-            <div class="item-main">
-              <strong>{{ slot.class_name }}</strong>
-              <span class="small muted">
-                {% blocktranslate with days=slot.every_day_of a=slot.starts_at|time:"H:i" b=slot.ends_at|time:"H:i" %}every {{ days }}, {{ a }} to {{ b }}{% endblocktranslate %}
-                {% if not branch %} · {{ slot.branch_name }}{% endif %}
-                {% if slot.trainer_names %} · {{ slot.trainer_names|join:", " }}{% endif %}
-              </span>
-            </div>
-          </li>
+          <li><div class="item-main"><strong>{{ slot.class_name }}</strong>
+            <span class="small muted">{% blocktranslate with days=slot.every_day_of a=slot.starts_at|time:"H:i" b=slot.ends_at|time:"H:i" %}every {{ days }}, {{ a }} to {{ b }}{% endblocktranslate %}{% if not branch %} · {{ slot.branch_name }}{% endif %}{% if slot.trainer_names %} · {{ slot.trainer_names|join:", " }}{% endif %}</span></div></li>
         {% endfor %}
       </ul>
-    </section>
+    </details>
   {% endif %}
-
-  <div class="row" style="margin-bottom:16px">
-    <a class="btn btn-small" href="{% url 'classes:timetable' %}">{% translate "This week" %}</a>
-    <a class="btn btn-small" href="?week={{ next_week|date:'Y-m-d' }}">{% translate "Next week" %} →</a>
-  </div>
-
-  <div class="stack">
-    {% for row in days %}
-      <section class="card stack">
-        <div class="card-head">
-          <h2 {% if row.day == today %}class="strong"{% endif %}>{{ row.day|date:"l j F" }}{% if row.day == today %} · {% translate "today" %}{% endif %}</h2>
-        </div>
-        {% if row.sessions %}
-          <ul class="item-list">
-            {% for s in row.sessions %}
-              <li>
-                <div class="item-main">
-                  <strong>{{ s.starts_at|time:"H:i" }} · <a href="{% url 'classes:session_detail' s.public_id %}">{{ s.class_type.name }}</a></strong>
-                  <span class="small muted">
-                    {% if s.trainer %}{{ s.trainer.full_name }}{% else %}{% translate "Nobody yet" %}{% endif %}
-                    · {{ s.branch.name }} · {{ s.minutes }} {% translate "min" %}
-                  </span>
-                </div>
-                <div class="item-actions">
-                  {% if s.cancelled_at %}
-                    <span class="badge badge-danger">{% translate "Called off" %}</span>
-                  {% else %}
-                    <span class="badge {% if s.taken >= s.places %}badge-warn{% else %}badge-info{% endif %}">{% blocktranslate with t=s.taken p=s.places %}{{ t }} of {{ p }} places{% endblocktranslate %}</span>
-                  {% endif %}
-                </div>
-              </li>
-            {% endfor %}
-          </ul>
-        {% else %}
-          <p class="muted small">{% translate "Nothing on." %}</p>
-        {% endif %}
-      </section>
-    {% endfor %}
-  </div>
 {% endblock %}

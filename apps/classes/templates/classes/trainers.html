@@ -1,10 +1,10 @@
 {% extends "layouts/gym.html" %}
 {% load i18n %}
-{% block title %}{% translate "Trainers and therapists" %} · {{ gym.name }}{% endblock %}
+{% block title %}{% translate "Personal training" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
     <div><h1>{% translate "Sessions" %}</h1>
-      <p class="sub">{% translate "Trainers and massage therapists: what members see, and how members rate them." %}</p></div>
+      <p class="sub">{% translate "Trainers members can book one to one, and how members rate them. Massage therapists are under Massage." %}</p></div>
   </div>
   {% include "components/session_tabs.html" with tab="personal" %}
   <div class="form-actions" style="margin-bottom:12px">

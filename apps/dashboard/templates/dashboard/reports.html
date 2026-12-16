@@ -44,18 +44,18 @@
   {% if not show %}
     <div class="stat-grid">
       {% if report.has_money %}
-        <div class="card stat">
+        <div class="card stat tone-money">
           <span class="stat-label">{% translate "Collected" %}</span>
           <span class="stat-value amount">{{ report.collected_rwf|rwf }}</span>
         </div>
-        <div class="card stat">
+        <div class="card stat tone-people">
           <span class="stat-label">{% translate "Subscriptions sold" %}</span>
           <span class="stat-value">{{ report.sales_count }}</span>
           <span class="small muted">{{ report.sales_value|rwf }}</span>
         </div>
       {% endif %}
       {% if report.has_visits %}
-        <div class="card stat">
+        <div class="card stat tone-people">
           <span class="stat-label">{% translate "Check-ins" %}</span>
           <span class="stat-value">{{ report.visits_count }}</span>
         </div>

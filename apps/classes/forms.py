@@ -45,7 +45,7 @@ class ScheduleForm(forms.Form):
     )
     first_day = forms.DateField(
         label=_("First day"), widget=forms.DateInput(attrs={"type": "date"})
-    )
+    )  # prefilled from the calendar with ?day=
     at = forms.TimeField(label=_("Starts at"), widget=forms.TimeInput(attrs={"type": "time"}))
     repeat_weeks = forms.IntegerField(
         label=_("Repeat for how many weeks"),
@@ -65,6 +65,41 @@ class ScheduleForm(forms.Form):
         self.fields["trainer"].queryset = services.list_trainers(gym)
         if at_branch is not None and not self.is_bound:
             self.fields["branch"].initial = at_branch.public_id
+
+
+class SessionEditForm(forms.Form):
+    """Change one class on the timetable. The service decides what is allowed."""
+
+    trainer = forms.ModelChoiceField(
+        label=_("Coach"),
+        queryset=TrainerProfile.objects.none(),
+        to_field_name="public_id",
+        required=False,
+        empty_label=_("Nobody yet"),
+    )
+    starts_at = forms.TimeField(
+        label=_("Starts at"), widget=forms.TimeInput(attrs={"type": "time"})
+    )
+    branch = forms.ModelChoiceField(
+        label=_("Branch"), queryset=Branch.objects.none(), to_field_name="public_id"
+    )
+    places = forms.IntegerField(label=_("Places"), min_value=1, max_value=500)
+    apply_to = forms.ChoiceField(
+        label=_("Apply to"),
+        choices=[
+            ("one", _("This class only")),
+            ("later", _("This class and every later week nobody has booked")),
+        ],
+        widget=forms.RadioSelect,
+        initial="one",
+    )
+
+    def __init__(self, *args, gym, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.classes import services
+
+        self.fields["trainer"].queryset = services.list_trainers(gym)
+        self.fields["branch"].queryset = Branch.objects.for_gym(gym).filter(is_active=True)
 
 
 class TrainerForm(forms.Form):
