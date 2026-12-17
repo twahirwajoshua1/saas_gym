@@ -28,20 +28,34 @@
         <p class="small muted">{% translate "Untick something you do not have and it stops being sold, with its prices and tickets. Nobody who already bought it loses anything." %}</p>
         <div><button type="submit" class="btn btn-small btn-primary">{% translate "Save facilities" %}</button></div>
       </form>
-      <form method="post" action="{% url 'members:facility_add' %}" class="inline-add">
+      {# Add another facility, with its prices in the same row. Suggestions appear only once something is typed. #}
+      <form method="post" action="{% url 'members:facility_add' %}" class="add-facility">
         {% csrf_token %}
-        <span class="small strong">{% translate "Something missing?" %}</span>
-        <input name="name" list="facility-names" placeholder="{% translate 'Name, for example Sauna' %}" aria-label="{% translate 'Facility name' %}" maxlength="80" required>
-        <datalist id="facility-names">{% for n in suggested_names %}<option value="{{ n }}">{% endfor %}</datalist>
-        <input name="price_rwf" class="num-input" inputmode="numeric" data-number placeholder="{% translate 'One visit, RWF' %}" aria-label="{% translate 'Price for one visit' %}" required>
-        <button type="submit" class="btn btn-small">{% translate "Add" %}</button>
+        <p class="small strong">{% translate "Add another facility" %}</p>
+        <div class="add-facility-row">
+          <div class="field"><label for="new-facility">{% translate "Name" %}</label>
+            <input id="new-facility" name="name" data-suggest="facility-names" placeholder="{% translate 'Start typing, e.g. Bas…' %}" maxlength="80" autocomplete="off" required>
+            <datalist id="facility-names">{% for n in suggested_names %}<option value="{{ n }}">{% endfor %}</datalist></div>
+          <div class="field"><label for="new-price-visit">{% translate "One visit" %}</label><input id="new-price-visit" name="price_rwf" class="num-input" inputmode="numeric" data-number placeholder="RWF" required></div>
+          {% for key, label in grid_keys %}
+            <div class="field"><label for="new-price-{{ key }}">{{ label }} <span class="optional">({% translate "optional" %})</span></label><input id="new-price-{{ key }}" name="price_{{ key }}" class="num-input" inputmode="numeric" data-number placeholder="—"></div>
+          {% endfor %}
+          <div class="field"><label>&nbsp;</label><button type="submit" class="btn btn-primary">{% translate "Add" %}</button></div>
+        </div>
       </form>
     </details>
+
+    {% if 'training_classes' in modules_on %}
+      {# Massages belong to the massage module; their section is fetched and placed here. #}
+      <div hx-get="{% url 'massage:type_panel' %}" hx-trigger="load" hx-swap="outerHTML">
+        <p class="muted small"><a href="{% url 'massage:type_panel' %}">{% translate "Massages" %}</a></p>
+      </div>
+    {% endif %}
 
     {% if grid %}
       <details class="card fold" open>
         <summary><span><strong>{% translate "Prices" %}</strong>
-          <span class="sub">{% translate "One row per facility. Fill in what you sell and leave the rest empty. Whole francs only. Massages are priced under Massage types." %}</span></span></summary>
+          <span class="sub">{% translate "One row per facility. One visit is required; fill in what else you sell and leave the rest empty. Whole francs only." %}</span></span></summary>
         <form method="post" action="{% url 'members:price_grid_save' %}" class="stack">
           {% csrf_token %}
           <div class="table-wrap">

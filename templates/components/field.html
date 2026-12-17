@@ -2,9 +2,11 @@
 {% comment %}
   One form input with its label, hint and error messages. Use it like this:
   {% include "components/field.html" with field=form.full_name %}
+  Add  no_optional=True  where leaving it empty has its own meaning (for
+  example "All branches"), so "(optional)" would only confuse.
 {% endcomment %}
 <div class="field{% if field.errors %} has-error{% endif %}">
-  <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="optional">({% translate "optional" %})</span>{% endif %}</label>
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required and not no_optional %} <span class="optional">({% translate "optional" %})</span>{% endif %}</label>
   {{ field }}
   {% if field.help_text %}<p class="help">{{ field.help_text }}</p>{% endif %}
   {% for error in field.errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}

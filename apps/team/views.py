@@ -64,6 +64,35 @@ def staff_list(request):
 
 
 @gym_required(*OWNER_ONLY)
+def staff_detail(request, public_id):
+    """
+    One person: who they are, how they sign in, what they do here, and where.
+    The owner changes their role and branch, or removes them, from here.
+    Their name and phone are theirs: the gym reads them but does not edit them,
+    because the same person may work at another gym too.
+    """
+    assignment = _get_assignment(request, public_id)
+    form = StaffForm(
+        gym=request.gym,
+        editing=True,
+        initial={
+            "role": assignment.role,
+            "branch": assignment.branch.public_id if assignment.branch else None,
+        },
+    )
+    return render(
+        request,
+        "team/staff_detail.html",
+        {
+            "row": services.staff_member(request.gym, assignment),
+            "a": assignment,
+            "form": form,
+            "is_me": assignment.pk == request.assignment.pk,
+        },
+    )
+
+
+@gym_required(*OWNER_ONLY)
 def staff_add(request):
     form = StaffForm(request.POST or None, gym=request.gym)
     if request.method == "POST" and form.is_valid():
@@ -104,7 +133,7 @@ def staff_edit(request, public_id):
             form.add_error(None, _message(problem.reason))
         else:
             messages.success(request, _("Changes saved."))
-            return redirect("team:staff_list")
+            return redirect("team:staff_detail", public_id=assignment.person.public_id)
     return render(request, "team/staff_form.html", {"form": form, "assignment": assignment})
 
 

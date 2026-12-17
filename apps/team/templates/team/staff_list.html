@@ -42,21 +42,15 @@
           {% for row in rows %}
             {% with a=row.assignment %}
               <tr {% if not a.is_active %}class="is-off"{% endif %}>
-                <td><span class="pname"><span class="avatar avatar-sm">{{ a.person.full_name|initials }}</span><strong>{{ a.person.full_name }}</strong>{% if a.pk == assignment.pk %} <span class="small muted">({% translate "you" %})</span>{% endif %}</span></td>
+                <td><a class="pname" href="{% url 'team:staff_detail' a.person.public_id %}"><span class="avatar avatar-sm">{{ a.person.full_name|initials }}</span><strong>{{ a.person.full_name }}</strong>{% if a.pk == assignment.pk %} <span class="small muted">({% translate "you" %})</span>{% endif %}</a></td>
                 <td><span class="role role-{{ a.role }}">{{ a.get_role_display }}</span></td>
                 <td>{% if a.branch %}{{ a.branch.name }}{% else %}<span class="muted">{% translate "All branches" %}</span>{% endif %}</td>
                 <td>{% if row.username %}<code>{{ row.username }}</code>{% else %}<span class="muted">—</span>{% endif %}</td>
                 <td class="num">{{ a.person.phone|phone }}</td>
                 <td class="small">{% if not row.has_login %}<span class="muted">{% translate "No login" %}</span>{% elif row.last_login %}{{ row.last_login|date:"j M Y" }}{% else %}<span class="muted">{% translate "Not yet" %}</span>{% endif %}</td>
                 <td class="item-actions">
-                  {% if not a.is_active %}
-                    <span class="badge badge-off">{% translate "No access" %}</span>
-                  {% elif a.pk != assignment.pk %}
-                    <a class="btn btn-small" href="{% url 'team:staff_edit' a.person.public_id %}">{% translate "Change role" %}</a>
-                    <form method="post" action="{% url 'team:staff_remove' a.person.public_id %}" class="inline-form">
-                      {% csrf_token %}<button type="submit" class="btn btn-small btn-quiet">{% translate "Remove" %}</button>
-                    </form>
-                  {% endif %}
+                  {% if not a.is_active %}<span class="badge badge-off">{% translate "No access" %}</span>{% endif %}
+                  <a class="btn btn-small btn-quiet" href="{% url 'team:staff_detail' a.person.public_id %}">{% translate "Open" %} ›</a>
                 </td>
               </tr>
             {% endwith %}

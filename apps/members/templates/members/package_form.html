@@ -16,13 +16,14 @@
         {% include "components/field.html" with field=form.price_rwf %}
       </div>
       {% include "components/field.html" with field=form.services %}
-      {% include "components/field.html" with field=form.kind %}
-      <div class="form-row form-row-3">
-        {% include "components/field.html" with field=form.visit_count %}
-        {% include "components/field.html" with field=form.duration_count %}
-        {% include "components/field.html" with field=form.duration_unit %}
+      <div class="form-row">
+        {% include "components/field.html" with field=form.valid_for no_optional=True %}
       </div>
-      <p class="help muted small">{% translate "Lasts for: how long the membership runs, or for visits, how long until unused ones run out." %}</p>
+      {# Shown only when "A number of visits" is chosen (see app.css). #}
+      <div class="form-row visits-only">
+        {% include "components/field.html" with field=form.visit_count no_optional=True %}
+        {% include "components/field.html" with field=form.runs_out no_optional=True %}
+      </div>
       {% if package %}
         <p class="help muted small">{% translate "Changing a package affects future sales only. Nobody who already bought one is affected." %}</p>
       {% endif %}

@@ -82,6 +82,17 @@ def staff_of(gym: Gym, *, branch: Branch | None = None, role: str = "") -> list[
     ]
 
 
+def staff_member(gym: Gym, assignment: StaffAssignment) -> StaffRow:
+    """One person's row, for their own page: their login, username and last sign-in."""
+    user = User.objects.filter(person_id=assignment.person_id).first()
+    return StaffRow(
+        assignment=assignment,
+        has_login=user is not None,
+        username=user.username if user else "",
+        last_login=user.last_login if user else None,
+    )
+
+
 def _check_branch(by: StaffAssignment, role: str, branch: Branch | None) -> Branch | None:
     if role not in Role.values:
         raise StaffProblem("role_invalid")

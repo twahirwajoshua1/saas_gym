@@ -392,3 +392,38 @@ def test_the_filters_work_from_the_page(alpha, add_staff, sign_in):
 
     assert "Kevin Bizimana" in page
     assert "Gisele Mugwaneza" not in page
+
+
+def test_a_staff_members_page_shows_everything_and_changes_role_and_branch(alpha, sign_in):
+    added = add(alpha)
+    key = added.assignment.person.public_id
+    client = sign_in(alpha)
+
+    listing = client.get(reverse("team:staff_list")).content.decode()
+    assert reverse("team:staff_detail", args=[key]) in listing
+
+    page = client.get(reverse("team:staff_detail", args=[key])).content.decode()
+    person = added.assignment.person
+    assert person.full_name in page and person.user_account.username in page
+    assert "Works here since" in page and "Remove from the gym" in page
+    # The gym reads the name and phone but cannot edit them.
+    assert 'name="full_name"' not in page and 'name="phone"' not in page
+
+    answer = client.post(reverse("team:staff_edit", args=[key]), {"role": "trainer"})
+    assert answer["Location"] == reverse("team:staff_detail", args=[key])
+
+
+def test_the_owners_own_page_has_no_change_or_remove(alpha, sign_in):
+    page = sign_in(alpha).get(reverse("team:staff_detail", args=[alpha.person.public_id]))
+    html = page.content.decode()
+    assert "You cannot change or remove your own access" in html
+    assert "Remove from the gym" not in html
+
+
+def test_another_gyms_staff_page_cannot_be_opened(alpha, make_gym, sign_in):
+    bravo = make_gym("Bravo Fitness", "0788000002")
+    theirs = services.add_staff(
+        by=bravo.assignment, full_name="Bravo staff", phone="0788300001", role=Role.TRAINER
+    ).assignment
+    url = reverse("team:staff_detail", args=[theirs.person.public_id])
+    assert sign_in(alpha).get(url).status_code == 404

@@ -40,6 +40,7 @@ from apps.members.models import (
     Membership,
     MembershipFreeze,
     Package,
+    PackageKind,
     Service,
     SignUp,
     TicketUse,
@@ -265,6 +266,7 @@ def package_list(request):
             # Massages are priced on the Massage types page, per visit only.
             "price_rows": [row for row in grid if row.service.pk not in massages],
             "lengths": [label for _key, _count, _unit, label in services.GRID_LENGTHS],
+            "grid_keys": [(key, label) for key, _count, _unit, label in services.GRID_LENGTHS],
             # The grid already shows these, so the list below it holds only
             # what the grid cannot express: bundles across several services.
             "active_packages": [p for p in packages if p.is_active and p.pk not in from_grid],
@@ -413,16 +415,36 @@ def facilities_save(request):
 @gym_required(*OWNER_ONLY)
 @require_POST
 def facility_add(request):
-    """Add something the gym has that is not on the list yet."""
-    price = parse_rwf(request.POST.get("price_rwf"))
+    """
+    Add something the gym has that is not on the list yet, with its prices:
+    one visit (required) and, if it sells them, monthly, quarterly, annual.
+    A wrong number saves nothing, and the message says which box.
+    """
     name = request.POST.get("name", "")
+    price = parse_rwf(request.POST.get("price_rwf"))
     if not price:
         messages.error(
             request, _("Give the price for one visit as a whole number, for example 5000.")
         )
         return redirect("members:package_list")
+    lengths: dict[str, int | None] = {}
+    for key, _count, _unit, label in services.GRID_LENGTHS:
+        typed = (request.POST.get(f"price_{key}") or "").strip()
+        if not typed:
+            lengths[key] = None
+            continue
+        amount = parse_rwf(typed)
+        if not amount:
+            messages.error(
+                request,
+                _("%(box)s: write the price in whole francs, for example 30000.") % {"box": label},
+            )
+            return redirect("members:package_list")
+        lengths[key] = amount
     try:
-        service = services.create_service(by=request.assignment, name=name, price_rwf=price)
+        service = services.add_facility(
+            by=request.assignment, name=name, price_rwf=price, prices=lengths
+        )
     except services.InvalidDetails as error:
         messages.error(
             request,
@@ -464,6 +486,12 @@ def package_edit(request, public_id):
         "visit_count": package.visit_count,
         "duration_count": package.duration_count,
         "duration_unit": package.duration_unit,
+        "valid_for": "visits"
+        if package.kind == PackageKind.COUNT
+        else f"{package.duration_count}-{package.duration_unit}",
+        "runs_out": f"{package.duration_count}-{package.duration_unit}"
+        if package.kind == PackageKind.COUNT and package.duration_count
+        else "",
     }
     form = PackageForm(request.POST or None, initial=initial, gym=request.gym)
     if request.method == "POST" and form.is_valid():

@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% translate "Massage rules" %} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'massage:type_list' %}">← {% translate "Massage types" %}</a>
+  <a class="back-link" href="{% url 'members:package_list' %}#massages">← {% translate "Packages and services" %}</a>
   <div class="page-head"><h1>{% translate "Massage rules" %}</h1></div>
   <div class="card">
     <form method="post" class="form" novalidate>
@@ -12,7 +12,7 @@
       {% include "components/field.html" with field=form.reminder_minutes %}
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
-        <a class="btn" href="{% url 'massage:type_list' %}">{% translate "Cancel" %}</a>
+        <a class="btn" href="{% url 'members:package_list' %}#massages">{% translate "Cancel" %}</a>
       </div>
     </form>
   </div>

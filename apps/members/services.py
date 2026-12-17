@@ -1730,8 +1730,9 @@ def spend_ticket_at_tablet(
 
 # The lengths a gym sells a single service for. The order is the order the
 # columns appear in, shortest first, which is how an owner thinks about price.
+# There is no day pass: one visit (the service's own price) is the same thing
+# to the person paying, so a gym sets one price for it, not two.
 GRID_LENGTHS = (
-    ("day", 1, DurationUnit.DAY, "Day pass"),
     ("month", 1, DurationUnit.MONTH, "Monthly"),
     ("quarter", 3, DurationUnit.MONTH, "Quarterly"),
     ("year", 1, DurationUnit.YEAR, "Annual"),
@@ -1891,6 +1892,18 @@ def save_price_grid(*, by: StaffAssignment, prices: dict[tuple[int, str], int | 
             )
             changed += 1
     return changed
+
+
+@transaction.atomic
+def add_facility(
+    *, by: StaffAssignment, name: str, price_rwf: int, prices: dict[str, int | None]
+) -> Service:
+    """A new facility and, in the same step, whatever lengths it is sold for."""
+    service = create_service(by=by, name=name, price_rwf=price_rwf)
+    wanted = {(service.pk, key): price for key, price in prices.items() if price}
+    if wanted:
+        save_price_grid(by=by, prices=wanted)
+    return service
 
 
 def _unused_name(gym: Gym, wanted: str) -> str:

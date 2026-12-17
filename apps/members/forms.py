@@ -57,7 +57,6 @@ class PackageForm(forms.Form):
         min_value=1,
         max_value=999,
         required=False,
-        help_text=_("Only for a number of visits."),
     )
     duration_count = forms.IntegerField(
         label=_("Lasts for"), min_value=1, max_value=999, required=False
@@ -88,9 +87,31 @@ class PackageForm(forms.Form):
         ),
     )
 
+    # One question instead of four boxes: "How long is it valid?". Each answer
+    # stands for a rule (time or visits, and a length). The older fields above
+    # stay underneath, filled in from this answer.
+    valid_for = forms.ChoiceField(
+        label=_("How long is it valid?"),
+        choices=[],
+        required=False,
+    )
+    runs_out = forms.ChoiceField(
+        label=_("Unused visits run out after"),
+        choices=[
+            ("", _("Never")),
+            ("1-month", _("1 month")),
+            ("3-month", _("3 months")),
+            ("6-month", _("6 months")),
+            ("1-year", _("1 year")),
+        ],
+        required=False,
+    )
+
     field_order = [
         "name",
         "services",
+        "valid_for",
+        "runs_out",
         "kind",
         "visit_count",
         "duration_count",
@@ -99,8 +120,27 @@ class PackageForm(forms.Form):
         "is_trial",
     ]
 
+    LENGTHS = [
+        ("1-day", _("1 day")),
+        ("3-day", _("3 days")),
+        ("1-week", _("1 week")),
+        ("2-week", _("2 weeks")),
+        ("1-month", _("1 month")),
+        ("3-month", _("3 months")),
+        ("6-month", _("6 months")),
+        ("1-year", _("1 year")),
+    ]
+
     def __init__(self, *args, gym=None, **kwargs):
         super().__init__(*args, **kwargs)
+        choices = [*self.LENGTHS, ("visits", _("A number of visits (tickets)"))]
+        # A package saved with another length (say 2 months) keeps it as a choice.
+        current = self.initial.get("valid_for")
+        if current and current not in dict(choices):
+            count, unit = current.split("-")
+            choices.insert(0, (current, f"{count} {DurationUnit(unit).label.lower()}"))
+        self.fields["valid_for"].choices = choices
+        self.fields["valid_for"].initial = current or "1-month"
         if gym is None:
             return
         on_sale = Service.objects.for_gym(gym).filter(is_active=True)
@@ -110,6 +150,26 @@ class PackageForm(forms.Form):
 
     def clean_kind(self):
         return self.cleaned_data["kind"] or PackageKind.TIME
+
+    def clean(self):
+        cleaned = super().clean()
+        answer = cleaned.pop("valid_for", "")
+        runs_out = cleaned.pop("runs_out", "")
+        if answer == "visits":
+            if not cleaned.get("visit_count"):
+                self.add_error("visit_count", _("How many visits does it give?"))
+            cleaned["kind"] = PackageKind.COUNT
+            if runs_out:
+                count, unit = runs_out.split("-")
+                cleaned["duration_count"], cleaned["duration_unit"] = int(count), unit
+            else:
+                cleaned["duration_count"], cleaned["duration_unit"] = None, ""
+        elif answer:
+            count, unit = answer.split("-")
+            cleaned["kind"] = PackageKind.TIME
+            cleaned["duration_count"], cleaned["duration_unit"] = int(count), unit
+            cleaned["visit_count"] = None
+        return cleaned
 
     def clean_services(self):
         # Nothing ticked, because the gym lists no services: the package

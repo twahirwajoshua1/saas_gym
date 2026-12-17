@@ -1,0 +1,55 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money phones %}
+{% block title %}{{ a.person.full_name }} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'team:staff_list' %}">← {% translate "Staff" %}</a>
+  <div class="page-head">
+    <div class="who">
+      <span class="avatar avatar-lg">{{ a.person.full_name|initials }}</span>
+      <div>
+        <h1>{{ a.person.full_name }}{% if is_me %} <span class="muted small">({% translate "you" %})</span>{% endif %}</h1>
+        <p class="sub"><span class="role role-{{ a.role }}">{{ a.get_role_display }}</span> · {% if a.branch %}{{ a.branch.name }}{% else %}{% translate "All branches" %}{% endif %}{% if not a.is_active %} · <span class="badge badge-off">{% translate "No access" %}</span>{% endif %}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <section class="card stack">
+      <h2>{% translate "Details" %}</h2>
+      <dl class="detail-list">
+        <div><dt>{% translate "Full name" %}</dt><dd>{{ a.person.full_name }}</dd></div>
+        <div><dt>{% translate "Phone" %}</dt><dd>{% if a.person.phone %}<a href="tel:{{ a.person.phone }}">{{ a.person.phone|phone }}</a>{% else %}—{% endif %}</dd></div>
+        <div><dt>{% translate "Username" %}</dt><dd>{% if row.username %}<code>{{ row.username }}</code>{% else %}<span class="muted">{% translate "No login" %}</span>{% endif %}</dd></div>
+        <div><dt>{% translate "Last signed in" %}</dt><dd>{% if row.last_login %}{{ row.last_login|date:"j M Y, H:i" }}{% elif row.has_login %}<span class="muted">{% translate "Not yet" %}</span>{% else %}—{% endif %}</dd></div>
+        <div><dt>{% translate "Role" %}</dt><dd>{{ a.get_role_display }}</dd></div>
+        <div><dt>{% translate "Branch" %}</dt><dd>{% if a.branch %}{{ a.branch.name }}{% else %}{% translate "All branches" %}{% endif %}</dd></div>
+        <div><dt>{% translate "Works here since" %}</dt><dd>{{ a.created_at|date:"j M Y" }}</dd></div>
+      </dl>
+      <p class="small muted">{% translate "Their name and phone are their own. If they are wrong, the person changes them, or the platform team does, because the same person may work at another gym too." %}</p>
+    </section>
+
+    <section class="card stack">
+      <h2>{% translate "Role and branch" %}</h2>
+      {% if is_me %}
+        <p class="muted">{% translate "You cannot change or remove your own access. Another owner can." %}</p>
+      {% elif not a.is_active %}
+        <p class="muted">{% translate "This person no longer works here. To bring them back, add them again from the Staff page." %}</p>
+      {% else %}
+        <form method="post" action="{% url 'team:staff_edit' a.person.public_id %}" class="form" novalidate>
+          {% csrf_token %}
+          <div class="form-row">
+            {% include "components/field.html" with field=form.role %}
+            {% if form.branch %}{% include "components/field.html" with field=form.branch no_optional=True %}{% endif %}
+          </div>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Save" %}</button></div>
+        </form>
+        <hr style="border:0;border-top:1px solid var(--line);width:100%">
+        <form method="post" action="{% url 'team:staff_remove' a.person.public_id %}" class="spread">
+          {% csrf_token %}
+          <span class="small muted">{% translate "Removing takes away their access at once. Their past work stays in the records." %}</span>
+          <button type="submit" class="btn btn-danger">{% translate "Remove from the gym" %}</button>
+        </form>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

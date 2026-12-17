@@ -722,3 +722,14 @@ table.data tfoot th, table.data tfoot td { font-weight: 600; background: var(--s
 #desk-results fieldset.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #desk-results fieldset.choices legend { grid-column: 1 / -1; }
 #desk-results .option { min-height: 32px; padding: 5px 8px; gap: 7px; font-size: 0.8rem; line-height: 1.25; }
+
+/* Add another facility: name, then its prices, then Add, on one line. */
+.add-facility { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.add-facility-row { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(100px, 1fr)) auto; gap: 8px; align-items: end; }
+.add-facility-row .field label { font-size: 0.76rem; }
+.add-facility-row .num-input { text-align: right; }
+@media (max-width: 900px) { .add-facility-row { grid-template-columns: 1fr 1fr; } }
+
+/* Add or edit a package: the visits boxes appear only for "A number of visits". */
+.form .visits-only { display: none; }
+.form:has(select[name="valid_for"] option[value="visits"]:checked) .visits-only { display: grid; }

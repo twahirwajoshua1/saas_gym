@@ -19,6 +19,7 @@ urlpatterns = [
     path("my-day/numbers/", views.my_numbers, name="my_numbers"),
     # Settings (owner)
     path("massage/types/", views.type_list, name="type_list"),
+    path("massage/types/panel/", views.type_panel, name="type_panel"),
     path("massage/types/new/", views.type_new, name="type_new"),
     path("massage/types/<uuid:public_id>/", views.type_edit, name="type_edit"),
     path("massage/types/<uuid:public_id>/offered/", views.type_set_active, name="type_set_active"),

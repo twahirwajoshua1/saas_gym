@@ -16,7 +16,7 @@
       {% if form.full_name %}{% include "components/field.html" with field=form.full_name %}{% endif %}
       {% if form.phone %}{% include "components/field.html" with field=form.phone %}{% endif %}
       {% include "components/field.html" with field=form.role %}
-      {% if form.branch %}{% include "components/field.html" with field=form.branch %}{% endif %}
+      {% if form.branch %}{% include "components/field.html" with field=form.branch no_optional=True %}{% endif %}
       <details>
         <summary class="small">{% translate "What can each role do?" %}</summary>
         <ul class="small muted">

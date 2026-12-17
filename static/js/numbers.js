@@ -21,3 +21,18 @@
     }
   });
 })();
+
+/*
+  Suggestions that appear only once something is typed: an input with
+  data-suggest="<datalist id>" gets its list when it has a letter in it, so
+  clicking into the empty box does not open a long list.
+*/
+(function () {
+  function sync(input) {
+    if (input.value.trim()) input.setAttribute("list", input.getAttribute("data-suggest"));
+    else input.removeAttribute("list");
+  }
+  document.addEventListener("input", function (e) {
+    if (e.target.matches && e.target.matches("input[data-suggest]")) sync(e.target);
+  });
+})();

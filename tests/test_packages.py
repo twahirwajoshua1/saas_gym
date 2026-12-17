@@ -7,7 +7,7 @@ from django.urls import reverse
 from apps.audit.models import AuditEntry
 from apps.gyms.models import Role
 from apps.members import services
-from apps.members.models import Package
+from apps.members.models import Package, Service
 
 pytestmark = pytest.mark.django_db
 
@@ -273,15 +273,14 @@ def test_every_length_can_be_priced_at_once(alpha, swimming):
     changed = services.save_price_grid(
         by=alpha.assignment,
         prices={
-            (swimming.pk, "day"): 6000,
             (swimming.pk, "month"): 42000,
             (swimming.pk, "quarter"): 110000,
             (swimming.pk, "year"): 400000,
         },
     )
 
-    assert changed == 4
-    assert Package.objects.for_gym(alpha.gym).count() == 4
+    assert changed == 3
+    assert Package.objects.for_gym(alpha.gym).count() == 3
 
 
 def test_changing_a_box_changes_the_price_rather_than_adding_a_second_package(alpha, swimming):
@@ -309,7 +308,7 @@ def test_emptying_a_box_stops_selling_it_without_deleting_anything(alpha, swimmi
 def test_the_grid_shows_back_what_was_saved(alpha, swimming, sauna):
     services.save_price_grid(
         by=alpha.assignment,
-        prices={(swimming.pk, "month"): 42000, (sauna.pk, "day"): 7000},
+        prices={(swimming.pk, "month"): 42000, (sauna.pk, "year"): 300000},
     )
 
     grid = {
@@ -318,8 +317,10 @@ def test_the_grid_shows_back_what_was_saved(alpha, swimming, sauna):
     }
 
     assert grid["Swimming"]["month"] == 42000
-    assert grid["Swimming"]["day"] is None
-    assert grid["Sauna"]["day"] == 7000
+    assert grid["Swimming"]["year"] is None
+    assert grid["Sauna"]["year"] == 300000
+    # One visit is the facility's own price; there is no separate day pass box.
+    assert "day" not in grid["Sauna"]
 
 
 def test_the_grid_leaves_a_package_covering_several_services_alone(alpha, swimming, sauna):
@@ -532,3 +533,101 @@ def test_only_the_owner_sets_facilities(alpha, add_staff):
 def test_settings_pages_have_a_way_back(alpha, sign_in):
     page = sign_in(alpha).get(reverse("members:package_list")).content.decode()
     assert f'class="up-link" href="{reverse("gyms:settings")}"' in page
+
+
+def test_a_new_facility_comes_with_all_its_prices_in_one_step(alpha, sign_in):
+    owner = sign_in(alpha)
+    owner.post(
+        reverse("members:facility_add"),
+        {"name": "Karate", "price_rwf": "5,000", "price_month": "40000", "price_year": ""},
+    )
+    grid = {
+        row.name: (row.service.price_rwf, {cell.key: cell.price_rwf for cell in row.cells})
+        for row in services.price_grid(alpha.gym)
+    }
+    assert grid["Karate"] == (5000, {"month": 40000, "quarter": None, "year": None})
+
+
+def test_a_new_facility_with_a_wrong_price_saves_nothing(alpha, sign_in):
+    owner = sign_in(alpha)
+    page = owner.post(
+        reverse("members:facility_add"),
+        {"name": "Karate", "price_rwf": "5000", "price_quarter": "12ab"},
+        follow=True,
+    ).content.decode()
+    assert "Quarterly: write the price in whole francs" in page
+    assert not Service.objects.for_gym(alpha.gym).filter(name="Karate").exists()
+
+
+def test_the_facility_box_has_suggestions_only_once_typed(alpha, sign_in):
+    page = sign_in(alpha).get(reverse("members:package_list")).content.decode()
+    assert 'data-suggest="facility-names"' in page and "Add another facility" in page
+    assert 'list="facility-names"' not in page
+
+
+# --- "How long is it valid?" -------------------------------------------------
+
+
+def test_a_package_is_valid_for_the_length_chosen(alpha, swimming, sign_in):
+    sign_in(alpha).post(
+        reverse("members:package_create"),
+        {
+            "name": "Swimming, 3 months",
+            "price_rwf": "110,000",
+            "services": [str(swimming.public_id)],
+            "valid_for": "3-month",
+        },
+    )
+    package = Package.objects.for_gym(alpha.gym).get(name="Swimming, 3 months")
+    assert (package.kind, package.duration_count, package.duration_unit) == ("time", 3, "month")
+
+
+def test_a_number_of_visits_is_a_ticketbook(alpha, swimming, sign_in):
+    sign_in(alpha).post(
+        reverse("members:package_create"),
+        {
+            "name": "15 swims",
+            "price_rwf": "72000",
+            "services": [str(swimming.public_id)],
+            "valid_for": "visits",
+            "visit_count": "15",
+            "runs_out": "3-month",
+        },
+    )
+    package = Package.objects.for_gym(alpha.gym).get(name="15 swims")
+    assert (package.kind, package.visit_count) == ("count", 15)
+    assert (package.duration_count, package.duration_unit) == (3, "month")
+
+
+def test_the_form_asks_one_question_and_keeps_an_unusual_length(alpha, swimming, sign_in):
+    odd = services.create_package(
+        by=alpha.assignment,
+        name="Two months",
+        price_rwf=80000,
+        services=[swimming],
+        kind="time",
+        duration_count=2,
+        duration_unit="month",
+    )
+    page = sign_in(alpha).get(reverse("members:package_edit", args=[odd.public_id]))
+    html = page.content.decode()
+    assert "How long is it valid?" in html and "Lasts for" not in html
+    assert 'value="2-month" selected' in html
+
+
+def test_a_number_of_visits_needs_how_many(alpha, swimming, sign_in):
+    page = (
+        sign_in(alpha)
+        .post(
+            reverse("members:package_create"),
+            {
+                "name": "Some swims",
+                "price_rwf": "72000",
+                "services": [str(swimming.public_id)],
+                "valid_for": "visits",
+            },
+        )
+        .content.decode()
+    )
+    assert "How many visits does it give?" in page
+    assert not Package.objects.for_gym(alpha.gym).filter(name="Some swims").exists()

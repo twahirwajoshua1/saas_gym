@@ -76,6 +76,8 @@ SETTINGS_PAGES = {
     "members:package_list": _("Packages and services"),
     "members:join_link": _("Sign-up link"),
     "team:staff_list": _("Staff"),
+    "team:staff_detail": _("Staff"),
+    "team:staff_edit": _("Staff"),
     "gyms:branch_list": _("Branches"),
     "gyms:activity": _("Activity log"),
     "modules:list": _("Applications"),
@@ -83,7 +85,9 @@ SETTINGS_PAGES = {
     "memberapp:settings": _("Members' app"),
     "memberapp:places_admin": _("Places"),
     "frontdesk:tablets": _("Entrance tablets"),
-    "massage:type_list": _("Massage types"),
+    "massage:type_new": _("Packages and services"),
+    "massage:type_edit": _("Packages and services"),
+    "massage:rules": _("Packages and services"),
 }
 
 # The name of each part of the menu, for the top bar.

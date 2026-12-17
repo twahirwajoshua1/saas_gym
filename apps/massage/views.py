@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_time
 from django.utils.translation import gettext as _
@@ -567,9 +568,20 @@ def _my_day_url() -> str:
 @massage_page(*OWNER_ONLY)
 @masseuse_only
 def type_list(request):
+    """
+    Massage types now live on Packages and services, beside everything else
+    the gym sells. This address is kept for old links and opens that page.
+    """
+    return redirect(reverse("members:package_list") + "#massages")
+
+
+@massage_page(*OWNER_ONLY)
+@masseuse_only
+def type_panel(request):
+    """The massages section of Packages and services, fetched into that page."""
     return render(
         request,
-        "massage/type_list.html",
+        "massage/_type_panel.html",
         {
             "types": services.types_for(request.gym, active_only=False),
             "rules": services.rules_for(request.gym),
@@ -591,7 +603,7 @@ def type_new(request):
             )
         else:
             messages.success(request, _("Added."))
-            return redirect("massage:type_list")
+            return redirect(reverse("members:package_list") + "#massages")
     return render(request, "massage/type_form.html", {"form": form})
 
 
@@ -622,7 +634,7 @@ def type_edit(request, public_id):
             )
         else:
             messages.success(request, _("Changes saved."))
-            return redirect("massage:type_list")
+            return redirect(reverse("members:package_list") + "#massages")
     return render(request, "massage/type_form.html", {"form": form, "massage_type": massage_type})
 
 
@@ -635,7 +647,7 @@ def type_set_active(request, public_id):
         massage_type=massage_type,
         active=request.POST.get("active") == "yes",
     )
-    return redirect("massage:type_list")
+    return redirect(reverse("members:package_list") + "#massages")
 
 
 @massage_page(*OWNER_ONLY)
@@ -660,5 +672,5 @@ def rules(request):
             )
         else:
             messages.success(request, _("Saved."))
-            return redirect("massage:type_list")
+            return redirect(reverse("members:package_list") + "#massages")
     return render(request, "massage/rules.html", {"form": form})

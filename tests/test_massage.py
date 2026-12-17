@@ -743,3 +743,15 @@ def test_even_at_its_address_the_desk_shows_a_trainer_no_arrivals(gym, add_staff
 
     assert "Checked in today" not in page
     assert "Reach out today" not in page
+
+
+def test_massage_types_are_a_section_of_packages_and_services(gym, deep_tissue, sign_in):
+    owner = sign_in(gym)
+    packages = owner.get("/gym/packages/").content.decode()
+    assert "massage/types/panel/" in packages  # the section is fetched into the page
+    panel = owner.get("/gym/massage/types/panel/", HTTP_HX_REQUEST="true").content.decode()
+    assert 'id="massages"' in panel and deep_tissue.name in panel
+    # The old page opens Packages and services at the massages.
+    assert owner.get("/gym/massage/types/")["Location"] == "/gym/packages/#massages"
+    # And Settings no longer has a separate card for them.
+    assert "Massage types" not in owner.get("/gym/settings/").content.decode()

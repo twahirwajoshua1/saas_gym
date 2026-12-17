@@ -2,7 +2,7 @@
 {% load i18n %}
 {% block title %}{% if massage_type %}{% translate "Edit massage" %}{% else %}{% translate "Add a massage" %}{% endif %} · {{ gym.name }}{% endblock %}
 {% block content %}
-  <a class="back-link" href="{% url 'massage:type_list' %}">← {% translate "Massage types" %}</a>
+  <a class="back-link" href="{% url 'members:package_list' %}#massages">← {% translate "Packages and services" %}</a>
   <div class="page-head"><h1>{% if massage_type %}{% translate "Edit massage" %}{% else %}{% translate "Add a massage" %}{% endif %}</h1></div>
   <div class="card">
     <form method="post" class="form" novalidate>
@@ -14,7 +14,7 @@
       {% include "components/field.html" with field=form.what_to_expect %}
       <div class="form-actions">
         <button type="submit" class="btn btn-primary">{% if massage_type %}{% translate "Save changes" %}{% else %}{% translate "Add" %}{% endif %}</button>
-        <a class="btn" href="{% url 'massage:type_list' %}">{% translate "Cancel" %}</a>
+        <a class="btn" href="{% url 'members:package_list' %}#massages">{% translate "Cancel" %}</a>
       </div>
     </form>
   </div>

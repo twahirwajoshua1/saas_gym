@@ -1,0 +1,49 @@
+{% load i18n money %}
+{% comment %}
+  Massages, as a section of Packages and services: each kind with its length
+  and price, and the rules for calling off. Fetched into that page.
+{% endcomment %}
+<details class="card fold" id="massages" open>
+  <summary><span><strong>{% translate "Massages" %}</strong>
+    <span class="sub">{% blocktranslate count n=types|length %}{{ n }} kind, each with its length and price.{% plural %}{{ n }} kinds, each with its length and price.{% endblocktranslate %}</span></span>
+    <a class="btn btn-small btn-primary" href="{% url 'massage:type_new' %}">{% translate "Add a massage" %}</a></summary>
+  <div class="stack">
+    {% if types %}
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr><th>{% translate "Name" %}</th><th>{% translate "How long" %}</th><th class="num">{% translate "At the door" %}</th><th>{% translate "Offered" %}</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for one in types %}
+              <tr>
+                <td class="strong">{{ one.name }}</td>
+                <td>{% blocktranslate with n=one.minutes %}{{ n }} min{% endblocktranslate %}</td>
+                <td class="num">{{ one.price_rwf|rwf }}</td>
+                <td>{% if one.is_active %}<span class="badge badge-on">{% translate "Yes" %}</span>{% else %}<span class="badge badge-off">{% translate "Stopped" %}</span>{% endif %}</td>
+                <td class="item-actions">
+                  <a class="btn btn-small" href="{% url 'massage:type_edit' one.public_id %}">{% translate "Edit" %}</a>
+                  <form method="post" action="{% url 'massage:type_set_active' one.public_id %}" class="inline-form">
+                    {% csrf_token %}<input type="hidden" name="active" value="{% if one.is_active %}no{% else %}yes{% endif %}">
+                    <button type="submit" class="btn btn-small">{% if one.is_active %}{% translate "Stop offering" %}{% else %}{% translate "Offer again" %}{% endif %}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty">
+        <p><strong>{% translate "No massages yet" %}</strong></p>
+        <p class="muted">{% translate "Add the kinds you offer, each with its own length and price." %}</p>
+        <a class="btn btn-primary" href="{% url 'massage:type_new' %}">{% translate "Add a massage" %}</a>
+      </div>
+    {% endif %}
+    <p class="small muted">
+      {% blocktranslate with c=rules.cut_off_minutes g=rules.gap_minutes r=rules.reminder_minutes %}Free to call off until {{ c }} minutes before · {{ g }} minutes between massages · the desk is reminded {{ r }} minutes before.{% endblocktranslate %}
+      <a href="{% url 'massage:rules' %}">{% translate "Change the rules" %}</a> ·
+      {% blocktranslate count n=masseuses|length %}{{ n }} person gives massages{% plural %}{{ n }} people give massages{% endblocktranslate %} (<a href="{% url 'classes:trainers' %}">{% translate "staff" %}</a>)
+    </p>
+  </div>
+</details>
