@@ -333,3 +333,17 @@ def test_the_wall_card_is_for_the_owner_and_carries_a_qr_code(alpha, sign_in, ad
     assert page.status_code == 200 and "<svg" in page.content.decode()
     assert "Scan to check in" in page.content.decode()
     assert Member.objects.count() >= 0
+
+
+def test_offers_are_the_members_own_switch(member, token, client):
+    assert member.wants_offers is False
+    page = client.get(url("profile", token)).content.decode()
+    assert "Birthday greetings and offers" in page
+
+    client.post(url("profile", token), {"action": "offers", "offers": "on"})
+    member.refresh_from_db()
+    assert member.wants_offers is True
+
+    client.post(url("profile", token), {"action": "offers"})
+    member.refresh_from_db()
+    assert member.wants_offers is False

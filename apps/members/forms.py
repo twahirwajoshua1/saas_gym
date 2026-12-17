@@ -6,6 +6,8 @@ The business rules (is the name already used? is this phone already a member?)
 live in services.py.
 """
 
+from datetime import date
+
 from django import forms
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -291,79 +293,109 @@ class ServiceForm(forms.Form):
         return amount
 
 
+MONTHS = [
+    (1, _("January")), (2, _("February")), (3, _("March")), (4, _("April")),
+    (5, _("May")), (6, _("June")), (7, _("July")), (8, _("August")),
+    (9, _("September")), (10, _("October")), (11, _("November")), (12, _("December")),
+]  # fmt: skip
+
+
 class JoinForm(forms.Form):
     """
-    The gym's own sign-up page, filled in by the person on their phone.
+    The gym's own sign-up page, filled in by the person on their phone, in
+    three steps: about you, your choice, how you will pay.
 
-    Two agreements, kept apart on purpose: one is needed to run the
-    membership, the other is a choice about being sent greetings and offers.
+    The date of birth is three lists (day, month, year), which a phone shows as
+    scroll wheels, instead of a calendar that starts at today and makes people
+    page back twenty years. There is no branch question: a member may use any
+    branch. One agreement only, to the terms and privacy notice; offers are
+    the member's own switch in their app, never part of joining.
     """
 
-    full_name = forms.CharField(label=_("Full name"), max_length=150)
+    full_name = forms.CharField(
+        label=_("Full name"),
+        max_length=150,
+        widget=forms.TextInput(attrs={"autocomplete": "name"}),
+    )
     phone = forms.CharField(
         label=_("Phone number"),
         max_length=20,
-        help_text=_("For example 0788 123 456"),
-        widget=forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "tel"}),
+        widget=forms.TextInput(
+            attrs={"inputmode": "tel", "autocomplete": "tel", "placeholder": "07…"}
+        ),
     )
     gender = forms.ChoiceField(
         label=_("Gender"),
         choices=[("", _("Prefer not to say"))] + list(Gender.choices),
         required=False,
     )
-    date_of_birth = forms.DateField(
-        label=_("Date of birth"),
-        required=False,
-        widget=forms.DateInput(attrs={"type": "date"}),
+    dob_day = forms.TypedChoiceField(label=_("Day"), coerce=int, required=False, empty_value=None)
+    dob_month = forms.TypedChoiceField(
+        label=_("Month"), coerce=int, required=False, empty_value=None
     )
+    dob_year = forms.TypedChoiceField(label=_("Year"), coerce=int, required=False, empty_value=None)
     emergency_contact_name = forms.CharField(
         label=_("Emergency contact: name"), max_length=150, required=False
     )
     emergency_contact_phone = forms.CharField(
-        label=_("Emergency contact: phone"), max_length=20, required=False
-    )
-    branch = forms.ModelChoiceField(
-        label=_("Which one will you use?"),
-        queryset=Branch.objects.none(),
-        to_field_name="public_id",
+        label=_("Emergency contact: phone"),
+        max_length=20,
         required=False,
-        empty_label=None,
+        widget=forms.TextInput(attrs={"inputmode": "tel"}),
     )
     package = forms.ModelChoiceField(
-        label=_("Choose a package"),
+        label=_("Your choice"),
         queryset=Package.objects.none(),
         to_field_name="public_id",
         widget=forms.RadioSelect,
         empty_label=None,
+        error_messages={"required": _("Choose what you would like.")},
+    )
+    pay_method = forms.ChoiceField(
+        label=_("How will you pay?"),
+        choices=[],
+        widget=forms.RadioSelect,
+        error_messages={"required": _("Choose how you will pay.")},
     )
     agrees = forms.BooleanField(
-        label=_(
-            "I agree that my details are only kept by this gym, and only used for my membership."
-        ),
+        label=_("I agree to the terms and privacy notice"),
         required=True,
-    )
-    wants_messages = forms.BooleanField(
-        label=_("Send me birthday greetings and offers on WhatsApp or SMS."),
-        required=False,
+        error_messages={"required": _("Tick this to join.")},
     )
 
-    def __init__(self, *args, packages=None, branches=None, **kwargs):
+    def __init__(self, *args, packages=None, pay_methods=(), **kwargs):
         super().__init__(*args, **kwargs)
         if packages is not None:
             self.fields["package"].queryset = packages
-        if branches is not None:
-            self.fields["branch"].queryset = branches
-            # One place to train is not a question worth asking.
-            many = len(branches) > 1
-            self.fields["branch"].required = many
-            if not many:
-                del self.fields["branch"]
+        self.fields["pay_method"].choices = list(pay_methods)
+        if len(pay_methods) == 1:  # only one way to pay: nothing to choose
+            self.fields["pay_method"].initial = pay_methods[0][0]
+        today = timezone.localdate()
+        self.fields["dob_day"].choices = [("", _("Day"))] + [(d, d) for d in range(1, 32)]
+        self.fields["dob_month"].choices = [("", _("Month"))] + MONTHS
+        # Newest first, from about ten years old: a person scrolls a short way
+        # to their year rather than a long way back from today.
+        self.fields["dob_year"].choices = [("", _("Year"))] + [
+            (y, y) for y in range(today.year - 10, today.year - 100, -1)
+        ]
 
-    def clean_date_of_birth(self):
-        born = self.cleaned_data["date_of_birth"]
-        if born and born > timezone.localdate():
-            raise forms.ValidationError(_("The date of birth cannot be in the future."))
-        return born
+    def clean(self):
+        cleaned = super().clean()
+        parts = [cleaned.get("dob_day"), cleaned.get("dob_month"), cleaned.get("dob_year")]
+        cleaned["date_of_birth"] = None
+        if any(parts):
+            if not all(parts):
+                self.add_error("dob_year", _("Choose the day, the month and the year."))
+            else:
+                try:
+                    born = date(parts[2], parts[1], parts[0])
+                except ValueError:
+                    self.add_error("dob_day", _("That day does not exist in that month."))
+                else:
+                    if born > timezone.localdate():
+                        self.add_error("dob_year", _("The date of birth cannot be in the future."))
+                    cleaned["date_of_birth"] = born
+        return cleaned
 
 
 class PhoneChangeForm(forms.Form):

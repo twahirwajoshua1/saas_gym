@@ -40,3 +40,6 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     taps it. Should the company ever be billed for someone who already paid
     their own membership for that facility? Undecided; today it is the
     person's choice at the desk.
+16. **The default terms and privacy notice** (`apps/members/terms.py`) that
+    people agree to when joining on their phone. A plain starting point
+    written by us; a lawyer should check it before real gyms rely on it.

@@ -17,8 +17,10 @@
               <span class="avatar">{{ s.full_name|initials }}</span>
               <div class="grow">
                 <div class="row"><span class="strong">{{ s.full_name }}</span>
-                  <span class="badge badge-warn">{% translate "Waiting for payment" %}</span></div>
-                <div class="small muted">{% blocktranslate with t=s.created_at|time:"H:i" p=s.package_name a=s.price_rwf|rwf c=s.code %}Signed up on their phone at {{ t }} · {{ p }} · {{ a }} · code {{ c }}{% endblocktranslate %}</div>
+                  {% if s.says_paid_at %}<span class="badge badge-info">{% blocktranslate with m=s.get_pay_method_display %}Says paid by {{ m }}{% endblocktranslate %}</span>
+                  {% elif s.pay_method == "momo" or s.pay_method == "airtel" %}<span class="badge badge-warn">{% blocktranslate with m=s.get_pay_method_display %}Will pay by {{ m }}{% endblocktranslate %}</span>
+                  {% else %}<span class="badge badge-warn">{% translate "Pays at reception" %}</span>{% endif %}</div>
+                <div class="small muted">{% blocktranslate with t=s.created_at|time:"H:i" p=s.package_name a=s.price_rwf|rwf %}Joined on their phone at {{ t }} · {{ p }} · {{ a }}{% endblocktranslate %}{% if s.says_paid_at %} · {% translate "check the gym's mobile money messages before recording it" %}{% endif %}</div>
               </div>
               <div class="row">
                 <a class="btn btn-small btn-primary" href="{% url 'frontdesk:signup_accept' s.public_id %}">{% translate "Record payment" %}</a>

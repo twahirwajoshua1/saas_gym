@@ -410,7 +410,9 @@ def signup_accept(request, public_id):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            member = member_services.register_from_signup(by=request.assignment, signup=signup)
+            member = member_services.register_from_signup(
+                by=request.assignment, signup=signup, branch=_desk_branch(request)
+            )
             sale = billing.sell_package(
                 by=request.assignment,
                 member=member,

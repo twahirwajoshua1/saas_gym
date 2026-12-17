@@ -1,0 +1,8 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n %}
+{% block title %}{% translate "Terms and privacy" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <header class="j-hero"><p class="p-gym">{{ gym.name }}</p><h1>{% translate "Terms and privacy" %}</h1></header>
+  <section class="p-card"><div class="j-terms">{{ terms|linebreaks }}</div></section>
+  <a class="p-btn" href="{% url 'members:join' gym.public_id %}">{% translate "Back" %}</a>
+{% endblock %}

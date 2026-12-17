@@ -1,56 +1,151 @@
-{% extends "base.html" %}
-{% load i18n money %}
-{% block title %}{% translate "Join" %} · {{ gym.name }}{% endblock %}
-{% block body %}
-  <main class="plain" style="align-items:flex-start">
-    <div class="plain-card stack">
-      <div>
-        <p class="small muted">{{ gym.name }}</p>
-        <h1>{% translate "Join the gym" %}</h1>
-      </div>
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n money static %}
+{% block title %}{% blocktranslate with g=gym.name %}Join {{ g }}{% endblocktranslate %}{% endblock %}
+{% block content %}
+  {% comment %}
+    The gym's own page, opened from the QR poster. First what the gym offers,
+    with prices, so nobody fills in a form just to see a price. Tapping
+    something, or Join, opens three short steps (static/js/join.js). Without
+    a script, everything is simply shown on one page and still works.
+  {% endcomment %}
+  <header class="j-hero">
+    <p class="p-gym">{% translate "Welcome to" %}</p>
+    <h1>{{ gym.name }}</h1>
+    <p class="p-facts">
+      {% if rules.opening_hours %}<span>{{ rules.opening_hours }}</span>{% endif %}
+      {% if rules.contact_phone %}<a href="tel:{{ rules.contact_phone }}">{{ rules.contact_phone }}</a>{% endif %}
+    </p>
+    {% if invite %}<p class="p-chip">{% blocktranslate with n=invite.full_name.split.0 %}{{ n }} invited you.{% endblocktranslate %}</p>{% endif %}
+  </header>
 
-      {% if already %}
-        <div class="notice notice-error" role="alert">
-          <p><strong>{% translate "You are already a member here." %}</strong></p>
-          <p class="small">{% translate "Go to reception and they will help you." %}</p>
-        </div>
-      {% endif %}
-
-      {% if not packages %}
-        <p class="muted">{% translate "This gym has nothing on sale right now. Please ask at reception." %}</p>
-      {% else %}
-        <form method="post" class="form" novalidate>
-          {% csrf_token %}
-          {% if invite %}<input type="hidden" name="ref" value="{{ invite.referral_code }}"><p class="notice notice-info">{% blocktranslate with n=invite.full_name.split.0 %}{{ n }} invited you.{% endblocktranslate %}</p>{% endif %}
-          {% for error in form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
-          {% include "components/field.html" with field=form.full_name %}
-          {% include "components/field.html" with field=form.phone %}
-          {% include "components/field.html" with field=form.gender %}
-          {% include "components/field.html" with field=form.date_of_birth %}
-          {% include "components/field.html" with field=form.emergency_contact_name %}
-          {% include "components/field.html" with field=form.emergency_contact_phone %}
-          {% if form.branch %}{% include "components/field.html" with field=form.branch %}{% endif %}
-
-          <fieldset class="choices">
-            <legend>{% translate "Choose a package" %}</legend>
-            {% for radio in form.package %}
-              <label class="option">{{ radio.tag }} <span>{{ radio.choice_label }}</span></label>
-            {% endfor %}
-            {% for error in form.package.errors %}<p class="form-error" role="alert">{{ error }}</p>{% endfor %}
-          </fieldset>
-
-          <div class="card" style="background:var(--sunken)">
-            <p class="strong" style="margin:0">{% translate "How you pay" %}</p>
-            <p class="small" style="margin:4px 0 0">{% translate "Pay at the reception. Your membership starts when the receptionist confirms your payment." %}</p>
-          </div>
-
-          <label class="option">{{ form.agrees }} <span class="small">{{ form.agrees.label }}</span></label>
-          {% for error in form.agrees.errors %}<p class="form-error" role="alert">{{ error }}</p>{% endfor %}
-          <label class="option">{{ form.wants_messages }} <span class="small">{{ form.wants_messages.label }}</span></label>
-
-          <button type="submit" class="btn btn-primary" style="width:100%">{% translate "Send my sign-up" %}</button>
-        </form>
-      {% endif %}
+  {% if already %}
+    <div class="p-card p-note" role="alert">
+      <strong>{% translate "You are already a member here." %}</strong>
+      <span>{% translate "Open your member link, or ask at reception." %}</span>
     </div>
-  </main>
+  {% endif %}
+
+  {# --- What we offer ------------------------------------------------------ #}
+  <div class="j-offer" id="offer">
+    {% if offer.price_rows %}
+      <section class="p-card">
+        <h2>{% translate "Prices" %}</h2>
+        {% for row in offer.price_rows %}
+          <div class="j-facility">
+            <div class="p-row"><strong>{{ row.name }}</strong><span class="j-door">{% blocktranslate with p=row.service.price_rwf|thousands %}One visit {{ p }} RWF{% endblocktranslate %}</span></div>
+            {% if row.sold_for_a_length %}
+              <div class="j-picks">
+                {% for cell in row.cells %}{% if cell.package %}
+                  <button type="button" class="j-pick" data-pick="{{ cell.package.public_id }}"><span>{{ cell.label }}</span><b>{{ cell.price_rwf|thousands }}</b></button>
+                {% endif %}{% endfor %}
+              </div>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <p class="small muted">{% translate "Prices in Rwandan francs. One visit is paid at reception on the day." %}</p>
+      </section>
+    {% endif %}
+
+    {% if offer.bundle_rows %}
+      <section class="p-card">
+        <h2>{% translate "Tickets" %}</h2>
+        <p class="small muted">{% translate "Several visits paid at once, cheaper than paying each time. Each visit uses one ticket." %}</p>
+        {% for row in offer.bundle_rows %}{% for bundle in row.bundles %}
+          <button type="button" class="j-line" data-pick="{{ bundle.public_id }}">
+            <span><strong>{{ row.name }}</strong><small>{% blocktranslate with n=bundle.visit_count %}{{ n }} visits{% endblocktranslate %}{% if bundle.expires %} · {% blocktranslate with d=bundle.duration_label %}use within {{ d }}{% endblocktranslate %}{% endif %}</small></span>
+            <b>{{ bundle.price_rwf|thousands }} RWF</b>
+          </button>
+        {% endfor %}{% endfor %}
+      </section>
+    {% endif %}
+
+    {% if offer.packages %}
+      <section class="p-card">
+        <h2>{% translate "Packages" %}</h2>
+        <p class="small muted">{% translate "One price for several facilities." %}</p>
+        {% for package in offer.packages %}
+          <button type="button" class="j-line" data-pick="{{ package.public_id }}">
+            <span><strong>{{ package.name }}</strong><small>{% for s in package.included_services.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Everything the gym has" %}{% endfor %} · {{ package.rule_label }}</small></span>
+            <b>{{ package.price_rwf|thousands }} RWF</b>
+          </button>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if offer.massages %}
+      <section class="p-card">
+        <h2>{% translate "Massages" %}</h2>
+        <p class="small muted">{% translate "Book one in your member app once you have joined, or at reception." %}</p>
+        {% for m in offer.massages %}
+          <div class="j-line j-info"><span><strong>{{ m.name }}</strong><small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small></span><b>{{ m.price_rwf|thousands }} RWF</b></div>
+        {% endfor %}
+      </section>
+    {% endif %}
+  </div>
+
+  {# --- Joining: three short steps ------------------------------------------ #}
+  <form method="post" class="j-form" id="join-form" novalidate {% if open_steps %}data-open="1"{% endif %} data-picked="{{ picked }}">
+    {% csrf_token %}
+    {% if invite %}<input type="hidden" name="ref" value="{{ invite.referral_code }}">{% endif %}
+    <div class="j-progress" aria-live="polite">
+      <div class="p-row"><strong id="j-step-name">{% translate "About you" %}</strong><span class="small muted" id="j-step-count">{% translate "Step 1 of 3" %}</span></div>
+      <div class="p-bar"><i id="j-bar" style="width: 33%"></i></div>
+    </div>
+    {% for error in form.non_field_errors %}<p class="p-note" role="alert">{{ error }}</p>{% endfor %}
+
+    <fieldset class="j-step" data-step="1" data-name="{% translate 'About you' %}">
+      <legend class="visually-hidden">{% translate "About you" %}</legend>
+      <p class="j-choice-note" id="j-choice-note" hidden></p>
+      {% include "members/_join_field.html" with field=form.full_name required=True %}
+      {% include "members/_join_field.html" with field=form.phone required=True %}
+      {% include "members/_join_field.html" with field=form.gender %}
+      <div class="p-field">
+        <label>{% translate "Date of birth" %} <span class="j-opt">{% translate "optional" %}</span></label>
+        <div class="j-dob">{{ form.dob_day }}{{ form.dob_month }}{{ form.dob_year }}</div>
+        {% for e in form.dob_day.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+        {% for e in form.dob_year.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+      </div>
+      {% include "members/_join_field.html" with field=form.emergency_contact_name %}
+      {% include "members/_join_field.html" with field=form.emergency_contact_phone %}
+      <button type="button" class="p-btn p-btn-main" data-next>{% translate "Next" %}</button>
+    </fieldset>
+
+    <fieldset class="j-step" data-step="2" data-name="{% translate 'Your choice' %}">
+      <legend class="j-legend">{% translate "What would you like?" %}</legend>
+      {% for e in form.package.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+      {% with chosen=form.package.value|stringformat:"s" %}
+        {% for row in offer.price_rows %}{% for cell in row.cells %}{% if cell.package %}
+          <label class="j-radio"><input type="radio" name="package" value="{{ cell.package.public_id }}" {% if chosen == cell.package.public_id|stringformat:"s" %}checked{% endif %}>
+            <span><strong>{{ row.name }}, {{ cell.label|lower }}</strong></span><b>{{ cell.price_rwf|thousands }} RWF</b></label>
+        {% endif %}{% endfor %}{% endfor %}
+        {% for row in offer.bundle_rows %}{% for bundle in row.bundles %}
+          <label class="j-radio"><input type="radio" name="package" value="{{ bundle.public_id }}" {% if chosen == bundle.public_id|stringformat:"s" %}checked{% endif %}>
+            <span><strong>{{ row.name }}</strong><small>{% blocktranslate with n=bundle.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b>{{ bundle.price_rwf|thousands }} RWF</b></label>
+        {% endfor %}{% endfor %}
+        {% for package in offer.packages %}
+          <label class="j-radio"><input type="radio" name="package" value="{{ package.public_id }}" {% if chosen == package.public_id|stringformat:"s" %}checked{% endif %}>
+            <span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span><b>{{ package.price_rwf|thousands }} RWF</b></label>
+        {% endfor %}
+      {% endwith %}
+      <div class="j-nav"><button type="button" class="p-btn" data-back>{% translate "Back" %}</button><button type="button" class="p-btn p-btn-main" data-next>{% translate "Next" %}</button></div>
+    </fieldset>
+
+    <fieldset class="j-step" data-step="3" data-name="{% translate 'Payment' %}">
+      <legend class="j-legend">{% translate "How will you pay?" %}</legend>
+      {% for e in form.pay_method.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+      {% for value, label in form.fields.pay_method.choices %}
+        <label class="j-radio j-pay"><input type="radio" name="pay_method" value="{{ value }}" {% if form.pay_method.value == value %}checked{% endif %}>
+          <span><strong>{{ label }}</strong><small>{% if value == "desk" %}{% translate "Pay when you arrive; reception finishes your joining." %}{% else %}{% translate "We show you the code with the amount, to pay from your phone." %}{% endif %}</small></span></label>
+      {% endfor %}
+      <label class="j-agree"><input type="checkbox" name="agrees" {% if form.agrees.value %}checked{% endif %}>
+        <span>{% translate "I agree to the" %} <a href="{% url 'members:join_terms' gym.public_id %}" target="_blank" rel="noopener">{% translate "terms and privacy notice" %}</a></span></label>
+      {% for e in form.agrees.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+      <div class="j-nav"><button type="button" class="p-btn" data-back>{% translate "Back" %}</button><button type="submit" class="p-btn p-btn-main">{% translate "Join" %}</button></div>
+    </fieldset>
+  </form>
+
+  <div class="j-dock" id="j-dock">
+    <button type="button" class="p-btn p-btn-main" id="j-open">{% blocktranslate with g=gym.name %}Join {{ g }}{% endblocktranslate %}</button>
+  </div>
+  <script src="{% static 'js/join.js' %}" defer></script>
 {% endblock %}

@@ -196,6 +196,10 @@ class Member(GymOwnedModel):
     emergency_contact_name = models.CharField(max_length=150, blank=True)
     emergency_contact_phone = models.CharField(max_length=16, blank=True)
     notes = models.TextField(blank=True)
+    # The member's own choice, made in their app: birthday greetings and offers
+    # on WhatsApp or SMS. Off until they switch it on (consent must be specific,
+    # so it is never part of the terms they agree to when joining).
+    wants_offers = models.BooleanField(default=False)
 
     # The secret part of the member's card link (/card/<token>/). Anyone with
     # the link can see the card, so it is long and random, and can be renewed.
@@ -508,6 +512,14 @@ class MembershipFreeze(GymOwnedModel):
         return (self.end_date - self.start_date).days + 1
 
 
+class SignUpPay(models.TextChoices):
+    """How the person said they would pay when they joined on their phone."""
+
+    MOMO = "momo", "MTN MoMo"
+    AIRTEL = "airtel", "Airtel Money"
+    DESK = "desk", "At reception"
+
+
 class SignUpStatus(models.TextChoices):
     WAITING = "waiting", "Waiting for payment"
     JOINED = "joined", "Joined"
@@ -544,6 +556,11 @@ class SignUp(GymOwnedModel):
     # Ticked on the form: may the gym send greetings and offers? Birthday
     # messages and promotions only go to people who said yes.
     wants_messages = models.BooleanField(default=False)
+    # How they chose to pay, and when they said they had paid by mobile money.
+    # Saying so is not a payment: the receptionist checks the gym's own
+    # messages and only then takes the money in, as at the desk.
+    pay_method = models.CharField(max_length=6, choices=SignUpPay.choices, blank=True)
+    says_paid_at = models.DateTimeField(null=True, blank=True)
 
     # The member whose invite code was on the link this person opened.
     invited_by = models.ForeignKey(
@@ -630,6 +647,11 @@ class PortalSettings(GymOwnedModel):
     # The phone dial string that opens the payment, with {amount} where the amount goes.
     # The gym copies it from its own mobile money provider; we do not guess one.
     momo_dial = models.CharField(max_length=60, blank=True)
+    # The same for Airtel Money, typed by the gym; empty means no Airtel button.
+    airtel_dial = models.CharField(max_length=60, blank=True)
+    # The terms and privacy notice a person agrees to when joining. Empty means
+    # the short default (members.terms.DEFAULT_TERMS), which the gym can edit.
+    terms_text = models.TextField(blank=True)
 
     updated_by = models.ForeignKey(
         Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"

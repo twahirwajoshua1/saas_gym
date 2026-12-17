@@ -116,14 +116,18 @@ def update_settings(*, by: StaffAssignment, **given) -> PortalSettings:
         if field in given:
             setattr(row, field, " ".join(str(given[field] or "").split())[:size])
             changed.append(field)
-    if "momo_dial" in given:
-        dial = "".join(str(given["momo_dial"] or "").split())
-        if dial and not re.fullmatch(r"[0-9*#{}amount]+", dial):
-            raise InvalidDetails("momo_dial", "invalid")
-        if "{" in dial and dial.count("{amount}") != dial.count("{"):
-            raise InvalidDetails("momo_dial", "invalid")
-        row.momo_dial = dial[:60]
-        changed.append("momo_dial")
+    for field in ("momo_dial", "airtel_dial"):
+        if field in given:
+            dial = "".join(str(given[field] or "").split())
+            if dial and not re.fullmatch(r"[0-9*#{}amount]+", dial):
+                raise InvalidDetails(field, "invalid")
+            if "{" in dial and dial.count("{amount}") != dial.count("{"):
+                raise InvalidDetails(field, "invalid")
+            setattr(row, field, dial[:60])
+            changed.append(field)
+    if "terms_text" in given:
+        row.terms_text = str(given["terms_text"] or "").strip()[:8000]
+        changed.append("terms_text")
     if "radius_metres" in given:
         try:
             metres = int(given["radius_metres"])
@@ -432,6 +436,18 @@ def remove_goal(*, member: Member, goal_id) -> None:
 # --- The member's own details -------------------------------------------------------
 
 
+@transaction.atomic
+def set_own_offers(*, member: Member, wanted: bool) -> Member:
+    """
+    The member's own choice: birthday greetings and offers, yes or no. Only
+    they change it, from their app; it is never part of joining.
+    """
+    if member.wants_offers != wanted:
+        member.wants_offers = wanted
+        member.save(update_fields=["wants_offers"])
+    return member
+
+
 def update_own_details(
     *, member: Member, gender="", date_of_birth=None, emergency_name="", emergency_phone=""
 ) -> Member:
@@ -601,6 +617,28 @@ def remove_announcement(*, by: StaffAssignment, announcement: Announcement) -> N
         raise PermissionDenied("That belongs to a different gym.")
     announcement.removed_at = timezone.now()
     announcement.save(update_fields=["removed_at"])
+
+
+def pay_code(dial: str, amount_rwf: int) -> dict | None:
+    """
+    The gym's own mobile money string with the amount filled in, to copy, and
+    a phone link that opens the dialler with it (Android; iPhones do not let a
+    web page dial codes with * or #, so they copy it). None when the gym has
+    not given one.
+    """
+    if not dial:
+        return None
+    from urllib.parse import quote
+
+    text = dial.replace("{amount}", str(int(amount_rwf)))
+    return {"text": text, "link": "tel:" + quote(text, safe="*")}
+
+
+def terms_for(gym) -> str:
+    """The terms a person agrees to when joining: the gym's own, or the default."""
+    from apps.members.terms import DEFAULT_TERMS
+
+    return settings_for(gym).terms_text or DEFAULT_TERMS
 
 
 def dial_link(rules: PortalSettings, amount_rwf: int) -> str:

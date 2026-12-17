@@ -56,6 +56,15 @@
     </form>
   </section>
 
+  {# The member's own choice; never part of joining. #}
+  <section class="p-card">
+    <form method="post" class="p-row">{% csrf_token %}<input type="hidden" name="action" value="offers">
+      <label class="j-agree" style="flex:1"><input type="checkbox" name="offers" {% if card.member.wants_offers %}checked{% endif %} onchange="this.form.submit()">
+        <span><strong>{% translate "Birthday greetings and offers" %}</strong><br><small class="muted">{% translate "On WhatsApp or SMS from the gym. Switch off any time." %}</small></span></label>
+      <noscript><button class="p-btn" style="width:auto">{% translate "Save" %}</button></noscript>
+    </form>
+  </section>
+
   <section class="p-card">
     <h2>{% translate "Change my phone number" %}</h2>
     {% if pending_phone %}<p class="p-note">{% blocktranslate with n=pending_phone.new_phone %}Waiting for reception to confirm {{ n }}.{% endblocktranslate %}</p>{% endif %}

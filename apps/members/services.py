@@ -35,6 +35,7 @@ from apps.members.models import (
     PackageService,
     Service,
     SignUp,
+    SignUpPay,
     SignUpStatus,
     Ticketbook,
     TicketbookService,
@@ -460,7 +461,11 @@ class MemberDetails:
     joined_note: str = ""
 
 
-def _clean_member(gym: Gym, details: MemberDetails) -> dict:
+def _clean_member(gym: Gym, details: MemberDetails, branch_later: bool = False) -> dict:
+    """
+    Check a member's details. `branch_later`: a sign-up on a phone names no
+    branch; the desk that accepts it gives one.
+    """
     full_name = _clean_text(details.full_name)
     if not full_name:
         raise InvalidDetails("full_name", "required")
@@ -468,9 +473,10 @@ def _clean_member(gym: Gym, details: MemberDetails) -> dict:
     branch = details.branch
     if branch is None:
         branches = list(Branch.objects.for_gym(gym).filter(is_active=True)[:2])
-        if len(branches) != 1:
+        if len(branches) == 1:
+            branch = branches[0]
+        elif not branch_later:
             raise InvalidDetails("branch", "required")
-        branch = branches[0]
     elif branch.gym_id != gym.id:
         raise InvalidDetails("branch", "invalid")
 
@@ -1530,6 +1536,36 @@ class AlreadySignedUp(Exception):
         super().__init__(f"{signup.full_name} already signed up; the code is {signup.code}.")
 
 
+def what_we_offer(gym: Gym) -> dict:
+    """
+    Everything the gym sells, laid out the way the desk explains it: each
+    facility with its prices, then tickets, then packages across several
+    facilities, then massages (to read; they are booked after joining).
+    """
+    grid = price_grid(gym)
+    massage_services = list(
+        Service.objects.for_gym(gym)
+        .filter(is_active=True, massage_type__isnull=False)
+        .select_related("massage_type")
+        .order_by("name")
+    )
+    massage_ids = {s.pk for s in massage_services}
+    from_grid = {cell.package.pk for row in grid for cell in row.cells if cell.package} | {
+        bundle.pk for row in grid for bundle in row.bundles
+    }
+    return {
+        "lengths": [label for _key, _count, _unit, label in GRID_LENGTHS],
+        # Every facility, even one sold only per visit: people want to know it is there.
+        "price_rows": [row for row in grid if row.service.pk not in massage_ids],
+        "bundle_rows": [row for row in grid if row.bundles],
+        "packages": [p for p in packages_on_sale(gym) if p.pk not in from_grid],
+        "massages": [
+            {"name": s.name, "price_rwf": s.price_rwf, "minutes": s.massage_type.minutes}
+            for s in massage_services
+        ],
+    }
+
+
 def packages_on_sale(gym: Gym):
     return Package.objects.for_gym(gym).filter(is_active=True).prefetch_related("included_services")
 
@@ -1552,6 +1588,7 @@ def create_signup(
     branch=None,
     wants_messages: bool = False,
     invited_by: Member | None = None,
+    pay_method: str = "",
 ) -> SignUp:
     """
     Somebody fills in the gym's own sign-up page. Nobody is signed in.
@@ -1571,7 +1608,7 @@ def create_signup(
     )
     # The same checks as registering at the desk, minus the parts a person
     # filling in a form on their own phone cannot answer (branch, notes).
-    values = _clean_member(gym, details)
+    values = _clean_member(gym, details, branch_later=True)
     values = {
         field: value
         for field, value in values.items()
@@ -1592,6 +1629,8 @@ def create_signup(
 
     if package.gym_id != gym.pk or not package.is_active:
         raise InvalidDetails("package", "archived")
+    if pay_method and pay_method not in SignUpPay.values:
+        raise InvalidDetails("pay_method", "invalid")
 
     person = people_services.find_person_by_phone(phone)
     if person is not None:
@@ -1617,6 +1656,7 @@ def create_signup(
         package_name=package.name,
         price_rwf=package.price_rwf,
         wants_messages=wants_messages,
+        pay_method=pay_method,
         invited_by=invited_by if invited_by is not None and invited_by.gym_id == gym.id else None,
         **values,
     )
@@ -1631,9 +1671,39 @@ def create_signup(
 
 
 @transaction.atomic
-def register_from_signup(*, by: StaffAssignment, signup: SignUp) -> Member:
+def says_paid(signup: SignUp) -> SignUp:
+    """
+    The person tapped "I have paid" after paying by mobile money on their phone.
+
+    This is only what they say. No payment is recorded and nobody becomes a
+    member here: the desk sees "says paid by MoMo", checks the gym's own
+    messages, and takes the money in as usual (no pretend integration).
+    """
+    if signup.status != SignUpStatus.WAITING:
+        return signup
+    if signup.pay_method not in (SignUpPay.MOMO, SignUpPay.AIRTEL):
+        raise InvalidDetails("pay_method", "invalid")
+    if signup.says_paid_at is None:
+        signup.says_paid_at = timezone.now()
+        signup.save(update_fields=["says_paid_at"])
+        audit.record(
+            action="signup.says_paid",
+            summary=f"{signup.full_name} says they paid by {signup.get_pay_method_display()}",
+            gym=signup.gym,
+            actor=None,
+            target=signup,
+        )
+    return signup
+
+
+@transaction.atomic
+def register_from_signup(*, by: StaffAssignment, signup: SignUp, branch=None) -> Member:
     """
     Turn a sign-up into a member once they are at the desk. Front-desk roles.
+
+    The sign-up page no longer asks which branch (a member may use any), so
+    the member is registered at the branch whose desk accepts them: `branch`,
+    or the receptionist's own. A branch named on an older sign-up still wins.
 
     Selling them the package and taking the money is the billing module's work;
     this only creates the member and marks the sign-up handled.
@@ -1652,7 +1722,7 @@ def register_from_signup(*, by: StaffAssignment, signup: SignUp) -> Member:
             date_of_birth=signup.date_of_birth,
             emergency_contact_name=signup.emergency_contact_name,
             emergency_contact_phone=signup.emergency_contact_phone,
-            branch=signup.branch,
+            branch=signup.branch or branch or by.branch,
             invited_by=signup.invited_by,
         ),
     )
@@ -1768,6 +1838,11 @@ class GridRow:
     @property
     def name(self) -> str:
         return self.service.name
+
+    @property
+    def sold_for_a_length(self) -> bool:
+        """Sold monthly, quarterly or yearly, not only per visit."""
+        return any(cell.package for cell in self.cells)
 
 
 def _single_service_packages(gym: Gym) -> dict[tuple[int, str], Package]:

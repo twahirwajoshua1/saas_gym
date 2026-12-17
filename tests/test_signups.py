@@ -1,10 +1,11 @@
 """
 Signing up on your own phone.
 
-Nothing is a membership until somebody pays. The page puts a person on the
-desk's list with a short code; the receptionist takes the money and the
-membership starts then. That is the honest order while the system cannot take
-money by itself.
+Nothing is a membership until somebody pays. The page shows what the gym
+offers, then three steps; the person is put on the desk's list, saying how
+they will pay. "I have paid" (mobile money) is only what they say: the
+receptionist checks the money arrived and takes it in, and the membership
+starts then. That is the honest order while the system cannot take money.
 """
 
 import pytest
@@ -56,10 +57,13 @@ def join_form(monthly, **extra):
         "full_name": "Grace Kamanzi",
         "phone": "0788123456",
         "gender": "female",
-        "date_of_birth": "1996-03-14",
+        "dob_day": "14",
+        "dob_month": "3",
+        "dob_year": "1996",
         "emergency_contact_name": "Jeanne Kamanzi",
         "emergency_contact_phone": "0788765432",
         "package": str(monthly.public_id),
+        "pay_method": "desk",
         "agrees": "on",
     }
     form.update(extra)
@@ -72,13 +76,16 @@ def join_form(monthly, **extra):
 def test_the_sign_up_page_is_open_to_anybody_and_lists_what_is_on_sale(gym, monthly, client):
     page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
 
-    assert "Join the gym" in page
-    assert "Gym, monthly" in page
-    assert "only used for my membership" in page
-    assert "Pay at the reception" in page
+    # What the gym offers comes first, with prices; then the steps.
+    assert "Join Umucyo Wellness" in page
+    assert "50,000" in page and "Monthly" in page
+    assert "Step 1 of 3" in page and "How will you pay?" in page
+    # One agreement, no offers box, no branch question.
+    assert "terms and privacy notice" in page
+    assert "wants_messages" not in page and "Which one will you use?" not in page
 
 
-def test_filling_it_in_gives_a_code_and_makes_nobody_a_member(gym, monthly, client):
+def test_filling_it_in_makes_nobody_a_member(gym, monthly, client):
     response = client.post(
         reverse("members:join", args=[gym.gym.public_id]), join_form(monthly), follow=True
     )
@@ -86,21 +93,31 @@ def test_filling_it_in_gives_a_code_and_makes_nobody_a_member(gym, monthly, clie
     page = response.content.decode()
     signup = SignUp.objects.get()
     assert signup.status == SignUpStatus.WAITING
-    assert signup.code in page and len(signup.code) == 4
+    assert "give your name" in page and signup.code not in page  # no code to remember
     assert signup.phone == "+250788123456"
+    assert str(signup.date_of_birth) == "1996-03-14"
     assert signup.package_name == "Gym, monthly" and signup.price_rwf == 50000
     assert signup.wants_messages is False  # it was not ticked
     assert not Member.objects.exists()
     assert not Membership.objects.exists()
 
 
-def test_the_offers_box_is_a_separate_choice(gym, monthly, client):
+def test_offers_cannot_be_agreed_to_when_joining(gym, monthly, client):
+    """Consent to offers is the member's own switch in their app, never part of joining."""
     client.post(
         reverse("members:join", args=[gym.gym.public_id]),
         join_form(monthly, wants_messages="on"),
     )
 
-    assert SignUp.objects.get().wants_messages is True
+    assert SignUp.objects.get().wants_messages is False
+
+
+def test_a_date_that_does_not_exist_is_refused(gym, monthly, client):
+    page = client.post(
+        reverse("members:join", args=[gym.gym.public_id]),
+        join_form(monthly, dob_day="31", dob_month="2"),
+    ).content.decode()
+    assert "does not exist" in page and not SignUp.objects.exists()
 
 
 def test_the_needed_agreement_cannot_be_skipped(gym, monthly, client):
@@ -184,8 +201,8 @@ def test_the_desk_sees_who_is_waiting_to_pay(gym, monthly, desk, sign_in):
 
     page = sign_in(desk).get(reverse("frontdesk:desk")).content.decode()
 
-    assert "Waiting for payment" in page
-    assert "Grace Kamanzi" in page and signup.code in page
+    assert "Pays at reception" in page
+    assert "Grace Kamanzi" in page and signup.code not in page
     assert "Record payment" in page
 
 
@@ -254,19 +271,26 @@ def test_another_gym_never_sees_the_sign_up(gym, monthly, make_gym, sign_in):
     assert "Grace Kamanzi" not in page
 
 
-def test_a_gym_with_several_branches_asks_which_one(gym, monthly, client):
-    """One place to train is not worth asking about; a choice of three is."""
+def test_with_several_branches_the_member_joins_at_the_desk_that_takes_the_money(
+    gym, monthly, sign_in, add_staff
+):
+    """Nobody is asked which branch: they may use any. The desk's branch is recorded."""
     from apps.gyms import services as gym_services
 
     kacyiru = gym_services.create_branch(by=gym.assignment, name="Kacyiru")
-    url = reverse("members:join", args=[gym.gym.public_id])
+    there = add_staff(gym.gym, "0788000071", Role.RECEPTIONIST, "Desk Kacyiru", branch=kacyiru)
+    signup = waiting_signup(gym, monthly)
 
-    page = client.get(url).content.decode()
-    assert "Which one will you use?" in page
+    sign_in(there).post(
+        reverse("frontdesk:signup_accept", args=[signup.public_id]),
+        {
+            "pay_now": "full",
+            "method": "cash",
+            "idempotency_key": "44444444-4444-4444-8444-444444444444",
+        },
+    )
 
-    client.post(url, join_form(monthly, branch=str(kacyiru.public_id)))
-
-    assert SignUp.objects.get().branch_id == kacyiru.pk
+    assert Member.objects.get().branch_id == kacyiru.pk
 
 
 def test_the_branch_they_picked_is_where_they_are_registered(gym, monthly, desk, sign_in):
@@ -291,3 +315,57 @@ def test_the_branch_they_picked_is_where_they_are_registered(gym, monthly, desk,
     )
 
     assert Member.objects.get().branch_id == kacyiru.pk
+
+
+# --- Paying by mobile money ---------------------------------------------------
+
+
+def test_mobile_money_shows_the_gyms_code_with_the_amount(gym, monthly, client):
+    from apps.members import portal
+
+    portal.update_settings(by=gym.assignment, momo_dial="*182*8*1*123456*{amount}#")
+    page = client.post(
+        reverse("members:join", args=[gym.gym.public_id]),
+        join_form(monthly, pay_method="momo"),
+        follow=True,
+    ).content.decode()
+    assert "*182*8*1*123456*50000#" in page and "I have paid" in page
+
+
+def test_airtel_is_only_offered_when_the_gym_gave_its_code(gym, monthly, client):
+    from apps.members import portal
+
+    url = reverse("members:join", args=[gym.gym.public_id])
+    assert 'value="airtel"' not in client.get(url).content.decode()
+    portal.update_settings(by=gym.assignment, airtel_dial="*500*1*777*{amount}#")
+    assert 'value="airtel"' in client.get(url).content.decode()
+
+
+def test_i_have_paid_records_no_payment_and_makes_nobody_a_member(
+    gym, monthly, client, desk, sign_in
+):
+    from apps.members import portal
+
+    portal.update_settings(by=gym.assignment, momo_dial="*182*8*1*123456*{amount}#")
+    client.post(
+        reverse("members:join", args=[gym.gym.public_id]), join_form(monthly, pay_method="momo")
+    )
+    signup = SignUp.objects.get()
+    joined = reverse("members:joined", args=[gym.gym.public_id, signup.public_id])
+
+    page = client.post(joined, {"paid": "yes"}, follow=True).content.decode()
+
+    signup.refresh_from_db()
+    assert signup.says_paid_at is not None and "checking your payment" in page
+    assert not Payment.objects.exists() and not Member.objects.exists()
+    desk_page = sign_in(desk).get(reverse("frontdesk:desk")).content.decode()
+    assert "Says paid by MTN MoMo" in desk_page
+
+
+def test_the_terms_page_shows_the_default_or_the_gyms_own(gym, client):
+    from apps.members import portal
+
+    url = reverse("members:join_terms", args=[gym.gym.public_id])
+    assert "Your personal data" in client.get(url).content.decode()
+    portal.update_settings(by=gym.assignment, terms_text="Our own rules.")
+    assert "Our own rules." in client.get(url).content.decode()

@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}One field on the sign-up page, in the member app's look.{% endcomment %}
+<div class="p-field{% if field.errors %} has-error{% endif %}">
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if not required %} <span class="j-opt">{% translate "optional" %}</span>{% endif %}</label>
+  {{ field }}
+  {% for e in field.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+</div>

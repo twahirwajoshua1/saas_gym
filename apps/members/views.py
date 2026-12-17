@@ -19,7 +19,7 @@ from django.views.decorators.http import require_POST
 
 from apps.core import tenant_db
 from apps.core.amounts import parse_rwf
-from apps.gyms.models import Branch, Gym
+from apps.gyms.models import Gym
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY
 from apps.gyms.session import desk_branch
 from apps.gyms.tenancy import gym_required
@@ -43,6 +43,7 @@ from apps.members.models import (
     PackageKind,
     Service,
     SignUp,
+    SignUpPay,
     TicketUse,
 )
 
@@ -655,21 +656,48 @@ def _gym_for_join(public_id):
     return gym
 
 
+def _pay_methods(rules):
+    """The ways to pay this gym offers on its sign-up page."""
+    methods = []
+    if rules.momo_dial or rules.momo_code:
+        methods.append((SignUpPay.MOMO, _("MTN MoMo")))
+    if rules.airtel_dial:
+        methods.append((SignUpPay.AIRTEL, _("Airtel Money")))
+    methods.append((SignUpPay.DESK, _("At reception")))
+    return methods
+
+
 def join(request, public_id):
-    """The gym's own sign-up page, reached by a QR poster. No sign-in."""
+    """
+    The gym's own page, reached by the QR poster. No sign-in.
+
+    It opens on what the gym offers, with prices, so nobody has to fill in a
+    form to see a price. "Join" (or "Join with this" on something tapped)
+    opens three short steps: about you, your choice, how you will pay.
+    """
     gym = _gym_for_join(public_id)
+    rules = member_portal.settings_for(gym)
     packages = services.packages_on_sale(gym)
-    branches = Branch.objects.for_gym(gym).filter(is_active=True)
-    form = JoinForm(request.POST or None, packages=packages, branches=branches)
+    methods = _pay_methods(rules)
+    form = JoinForm(request.POST or None, packages=packages, pay_methods=methods)
     already = None
     invite = member_portal.member_for_code(gym, request.POST.get("ref") or request.GET.get("ref"))
 
     if request.method == "POST" and form.is_valid():
-        data = dict(form.cleaned_data)
-        data.pop("agrees")
-        data["invited_by"] = member_portal.member_for_code(gym, request.POST.get("ref", ""))
+        data = form.cleaned_data
         try:
-            signup = services.create_signup(gym, **data)
+            signup = services.create_signup(
+                gym,
+                full_name=data["full_name"],
+                phone=data["phone"],
+                package=data["package"],
+                gender=data["gender"],
+                date_of_birth=data["date_of_birth"],
+                emergency_contact_name=data["emergency_contact_name"],
+                emergency_contact_phone=data["emergency_contact_phone"],
+                pay_method=data["pay_method"],
+                invited_by=member_portal.member_for_code(gym, request.POST.get("ref", "")),
+            )
         except services.AlreadyMember as problem:
             already = problem.member
         except services.AlreadySignedUp as problem:
@@ -684,13 +712,25 @@ def join(request, public_id):
     return render(
         request,
         "members/join.html",
-        {"gym": gym, "form": form, "packages": packages, "already": already, "invite": invite},
+        {
+            "gym": gym,
+            "rules": rules,
+            "form": form,
+            "offer": services.what_we_offer(gym),
+            "already": already,
+            "invite": invite,
+            # Coming back with mistakes opens the steps again, at the first one wrong.
+            "open_steps": request.method == "POST",
+            "picked": request.GET.get("pick", ""),
+        },
     )
 
 
 def joined(request, gym_id, public_id):
     """
-    What to do next: go to the desk and say this code.
+    What happens next. Paying by mobile money: the gym's code with the amount
+    filled in, to copy (or dial on Android), then "I have paid". Paying at
+    reception: give your name there. Nothing here records a payment.
 
     The link carries the gym as well as the sign-up, because nobody is signed
     in: the database has to be told which gym this page is for before the
@@ -698,7 +738,36 @@ def joined(request, gym_id, public_id):
     """
     gym = _gym_for_join(gym_id)
     signup = get_object_or_404(SignUp.objects.for_gym(gym), public_id=public_id)
-    return render(request, "members/joined.html", {"gym": gym, "signup": signup})
+    if request.method == "POST" and request.POST.get("paid") == "yes":
+        try:
+            services.says_paid(signup)
+        except services.InvalidDetails:
+            pass
+        return redirect("members:joined", gym_id=gym.public_id, public_id=signup.public_id)
+    rules = member_portal.settings_for(gym)
+    dial = {SignUpPay.MOMO: rules.momo_dial, SignUpPay.AIRTEL: rules.airtel_dial}.get(
+        signup.pay_method, ""
+    )
+    return render(
+        request,
+        "members/joined.html",
+        {
+            "gym": gym,
+            "signup": signup,
+            "rules": rules,
+            "code": member_portal.pay_code(dial, signup.price_rwf),
+        },
+    )
+
+
+def join_terms(request, public_id):
+    """The terms and privacy notice a person agrees to when joining."""
+    gym = _gym_for_join(public_id)
+    return render(
+        request,
+        "members/join_terms.html",
+        {"gym": gym, "terms": member_portal.terms_for(gym)},
+    )
 
 
 @gym_required(*MANAGER_ROLES)

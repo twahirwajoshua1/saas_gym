@@ -623,6 +623,9 @@ def profile(request, token):
                     emergency_phone=data.get("emergency_phone", ""),
                 )
                 messages.success(request, _("Saved."))
+            elif action == "offers":
+                member_portal.set_own_offers(member=member, wanted=data.get("offers") == "on")
+                messages.success(request, _("Saved."))
             elif action == "phone":
                 member_portal.request_phone_change(member=member, new_phone=data.get("phone", ""))
                 messages.success(request, _("Sent. Reception will confirm your new number."))
@@ -906,6 +909,7 @@ SETTING_ERRORS = {
     ("radius_metres", "out_of_range"): "The distance must be between 50 and 2000 metres.",
     ("gym_latitude", "both_needed"): "Give both the latitude and the longitude, or neither.",
     ("momo_dial", "invalid"): "The dial string can only hold digits, * and #, and {amount}.",
+    ("airtel_dial", "invalid"): "The dial string can only hold digits, * and #, and {amount}.",
 }
 
 
@@ -933,6 +937,8 @@ def settings(request):
                 opening_hours=data.get("opening_hours", ""),
                 momo_code=data.get("momo_code", ""),
                 momo_dial=data.get("momo_dial", ""),
+                airtel_dial=data.get("airtel_dial", ""),
+                terms_text=data.get("terms_text", rules.terms_text),
             )
         except members.InvalidDetails as problem:
             text = SETTING_ERRORS.get(

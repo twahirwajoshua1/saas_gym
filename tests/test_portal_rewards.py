@@ -92,6 +92,7 @@ def test_the_join_page_remembers_who_invited_and_the_desk_keeps_it(alpha, invite
             "full_name": "Joy Uwase",
             "phone": "0788111333",
             "package": pack.public_id,
+            "pay_method": "desk",
             "agrees": "on",
         },
     )

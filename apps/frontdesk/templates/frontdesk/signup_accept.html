@@ -6,7 +6,7 @@
   <div class="page-head">
     <div>
       <h1>{% translate "Record payment" %}</h1>
-      <p class="muted">{% blocktranslate with c=signup.code %}Code {{ c }}{% endblocktranslate %}</p>
+      {% if signup.says_paid_at %}<p class="notice notice-info">{% blocktranslate with m=signup.get_pay_method_display t=signup.says_paid_at|time:"H:i" %}They say they paid by {{ m }} at {{ t }}. Check the gym's {{ m }} messages that the money arrived, then record it here as {{ m }}.{% endblocktranslate %}</p>{% endif %}
     </div>
   </div>
 

@@ -71,7 +71,13 @@
         <div class="field"><label for="mc">{% translate "Pay to (shown to members)" %}</label><input id="mc" name="momo_code" value="{{ rules.momo_code }}" placeholder="MTN MoMo code 123456"></div>
         <div class="field"><label for="md">{% translate "Dial string with {amount} (optional)" %}</label><input id="md" name="momo_dial" value="{{ rules.momo_dial }}" placeholder="*182*8*1*123456*{amount}#"></div>
       </div>
-      <p class="small muted">{% translate "Copy the dial string from your mobile money provider. We do not guess one: if it is empty, members are told where to pay and the Pay button is not shown." %}</p>
+      <div class="form-row">
+        <div class="field"><label for="ad">{% translate "Airtel Money dial string with {amount} (optional)" %}</label><input id="ad" name="airtel_dial" value="{{ rules.airtel_dial }}" placeholder="{% translate 'Your Airtel Money merchant code, with {amount}' %}"></div>
+      </div>
+      <p class="small muted">{% translate "Copy the dial strings from your mobile money providers. We do not guess them: if one is empty, that way of paying is not offered. People joining on their phone see the code with the amount filled in." %}</p>
+      <div class="field"><label for="tt">{% translate "Terms and privacy notice (people agree to it when joining)" %}</label>
+        <textarea id="tt" name="terms_text" rows="10" placeholder="{% translate 'Leave empty to use the short default.' %}">{{ rules.terms_text }}</textarea>
+        <p class="help">{% translate "Empty uses the platform's short default. A lawyer should check whichever text you use." %}</p></div>
     </div></details>
     <button type="submit" class="btn btn-primary">{% translate "Save" %}</button>
   </form>

@@ -7,6 +7,7 @@ app_name = "members"
 urlpatterns = [
     # The gym's own sign-up page, reached by a QR poster. No sign-in.
     path("join/<uuid:public_id>/", views.join, name="join"),
+    path("join/<uuid:public_id>/terms/", views.join_terms, name="join_terms"),
     path("joined/<uuid:gym_id>/<uuid:public_id>/", views.joined, name="joined"),
     path("members/register/", views.member_register, name="member_register"),
     path("members/<uuid:public_id>/", views.member_detail, name="member_detail"),

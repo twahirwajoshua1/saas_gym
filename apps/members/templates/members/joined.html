@@ -1,19 +1,86 @@
-{% extends "base.html" %}
+{% extends "memberapp/portal_base_plain.html" %}
 {% load i18n money phones %}
 {% block title %}{% translate "Thank you" %} · {{ gym.name }}{% endblock %}
-{% block body %}
-  <main class="plain" style="align-items:flex-start">
-    <div class="plain-card stack">
-      <div>
-        <p class="small muted">{{ gym.name }}</p>
-        <h1>{% blocktranslate with name=signup.full_name.split.0 %}Thank you, {{ name }}{% endblocktranslate %}</h1>
-      </div>
-      <div class="card stack">
-        <p style="margin:0">{% translate "Go to the reception and say your code:" %}</p>
-        <p style="font-size:44px;font-weight:700;letter-spacing:6px;margin:0;text-align:center">{{ signup.code }}</p>
-        <p class="small muted" style="margin:0;text-align:center">{{ signup.package_name }} · {{ signup.price_rwf|rwf }} {% translate "to pay at the desk" %}</p>
-      </div>
-      <p class="small muted">{% blocktranslate with phone=signup.phone|phone %}After you pay, the gym sends your member card to {{ phone }}. It holds the QR code you show at the entrance.{% endblocktranslate %}</p>
-    </div>
-  </main>
+{% block content %}
+  {% comment %}
+    After joining on the phone. Nothing here records a payment: "I have paid"
+    only tells reception to look for the money in the gym's own messages.
+  {% endcomment %}
+  <header class="j-hero">
+    <p class="p-gym">{{ gym.name }}</p>
+  </header>
+
+  <section class="p-card j-done">
+    <span class="j-tick" aria-hidden="true">✓</span>
+    <h1>{% blocktranslate with name=signup.full_name.split.0 %}Thank you, {{ name }}{% endblocktranslate %}</h1>
+    <p class="muted">{{ signup.package_name }} · <strong>{{ signup.price_rwf|thousands }} RWF</strong></p>
+  </section>
+
+  {% if signup.status == "joined" %}
+    <section class="p-card"><h2>{% translate "You are a member" %}</h2>
+      <p class="muted">{% blocktranslate with phone=signup.phone|phone %}Your member card was sent to {{ phone }}. Open it and show the QR code at the entrance.{% endblocktranslate %}</p></section>
+
+  {% elif signup.pay_method == "desk" or not signup.pay_method %}
+    <section class="p-card">
+      <h2>{% translate "Next: pay at reception" %}</h2>
+      <ol class="j-steps-list">
+        <li>{% blocktranslate with name=signup.full_name %}Go to reception and give your name: <strong>{{ name }}</strong>.{% endblocktranslate %}</li>
+        <li>{% blocktranslate with a=signup.price_rwf|thousands %}Pay {{ a }} RWF.{% endblocktranslate %}</li>
+        <li>{% blocktranslate with phone=signup.phone|phone %}Your member card comes to {{ phone }}, with the QR code you show at the entrance.{% endblocktranslate %}</li>
+      </ol>
+    </section>
+
+  {% elif signup.says_paid_at %}
+    <section class="p-card">
+      <h2>{% translate "We are checking your payment" %}</h2>
+      <p class="muted">{% blocktranslate with phone=signup.phone|phone %}Reception checks that the money has arrived, then your membership starts and your member card comes to {{ phone }}. If you are at the gym, give your name at reception.{% endblocktranslate %}</p>
+    </section>
+
+  {% else %}
+    <section class="p-card">
+      <h2>{% blocktranslate with m=signup.get_pay_method_display a=signup.price_rwf|thousands %}Pay {{ a }} RWF with {{ m }}{% endblocktranslate %}</h2>
+      {% if code %}
+        <ol class="j-steps-list">
+          <li>{% translate "Copy this code and dial it on your phone (the amount is already in it):" %}</li>
+        </ol>
+        <p class="j-code" id="pay-code">{{ code.text }}</p>
+        <div class="p-split">
+          <button type="button" class="p-btn" id="copy-code" data-done="{% translate 'Copied' %}">{% translate "Copy code" %}</button>
+          <a class="p-btn p-btn-main" href="{{ code.link }}" id="dial-code">{% translate "Open the dialler" %}</a>
+        </div>
+        <p class="small muted" id="iphone-note" hidden>{% translate "On iPhone: copy the code, open Phone, paste it and call." %}</p>
+        <ol class="j-steps-list" start="2">
+          <li>{% translate "Confirm with your PIN when the network asks." %}</li>
+          <li>{% translate "Come back here and tap “I have paid”." %}</li>
+        </ol>
+      {% elif rules.momo_code and signup.pay_method == "momo" %}
+        <p>{% blocktranslate with c=rules.momo_code a=signup.price_rwf|thousands %}Pay {{ a }} RWF to: <strong>{{ c }}</strong>, then tap “I have paid”.{% endblocktranslate %}</p>
+      {% else %}
+        <p class="muted">{% translate "The gym has not given its code yet. Please pay at reception." %}</p>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit" name="paid" value="yes" class="p-btn p-btn-main">{% translate "I have paid" %}</button>
+      </form>
+      <p class="small muted">{% translate "Reception checks the money has arrived before your membership starts." %}</p>
+    </section>
+    <script>
+      (function () {
+        var copy = document.getElementById("copy-code");
+        if (copy) copy.addEventListener("click", function () {
+          var text = document.getElementById("pay-code").textContent.trim();
+          (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+            copy.textContent = copy.getAttribute("data-done");
+          }, function () { window.getSelection().selectAllChildren(document.getElementById("pay-code")); });
+        });
+        // iPhones do not let a page dial codes with * or #: show the copy route instead.
+        if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+          var dial = document.getElementById("dial-code");
+          if (dial) dial.hidden = true;
+          var note = document.getElementById("iphone-note");
+          if (note) note.hidden = false;
+        }
+      })();
+    </script>
+  {% endif %}
 {% endblock %}
