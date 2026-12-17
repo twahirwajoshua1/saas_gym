@@ -21,17 +21,20 @@
     return Array.prototype.slice.call(form.querySelectorAll('input[name="' + name + '"]'));
   }
 
-  // A package and a day pass are one choice: ticking one unticks the other.
-  ["package", "service"].forEach(function (name) {
+  // A package, a day pass and "decide at reception" are one choice: ticking one unticks the others.
+  var GROUPS = ["package", "service", "later"];
+  GROUPS.forEach(function (name) {
     radios(name).forEach(function (r) {
       r.addEventListener("change", function () {
-        radios(name === "package" ? "service" : "package").forEach(function (o) { o.checked = false; });
+        GROUPS.filter(function (g) { return g !== name; }).forEach(function (g) {
+          radios(g).forEach(function (o) { o.checked = false; });
+        });
       });
     });
   });
 
   function checkedChoice() {
-    return form.querySelector('input[name="package"]:checked, input[name="service"]:checked');
+    return form.querySelector('input[name="package"]:checked, input[name="service"]:checked, input[name="later"]:checked');
   }
 
   function describeChoice() {
@@ -48,8 +51,9 @@
 
   function open(kind, value) {
     if (value) {
-      var other = kind === "package" ? "service" : "package";
-      radios(other).forEach(function (r) { r.checked = false; });
+      GROUPS.filter(function (g) { return g !== kind; }).forEach(function (g) {
+        radios(g).forEach(function (r) { r.checked = false; });
+      });
       radios(kind).forEach(function (r) { r.checked = r.value === value; });
     }
     form.classList.add("is-open");

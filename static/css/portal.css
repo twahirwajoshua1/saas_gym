@@ -375,3 +375,5 @@ button.j-price:active { transform: scale(.96); }
 .j-radio.is-full { opacity: .55; }
 a.j-price { border: 1px solid var(--p-line); background: var(--p-raised); color: var(--p-text); text-decoration: none; cursor: pointer; }
 a.j-line { text-decoration: none; }
+.j-welcome { margin: 0 0 6px; font-size: 1.05rem; font-weight: 600; }
+.j-welcome a { font-weight: 400; margin-left: 6px; }

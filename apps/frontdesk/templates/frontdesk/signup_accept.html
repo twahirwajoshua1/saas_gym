@@ -16,12 +16,19 @@
       <div><dt>{% translate "Phone" %}</dt><dd>{{ signup.phone|phone }}</dd></div>
       {% if signup.date_of_birth %}<div><dt>{% translate "Date of birth" %}</dt><dd>{{ signup.date_of_birth|date:"j M Y" }}</dd></div>{% endif %}
       {% if signup.emergency_contact_name %}<div><dt>{% translate "Emergency contact" %}</dt><dd>{{ signup.emergency_contact_name }} · {{ signup.emergency_contact_phone|phone }}</dd></div>{% endif %}
-      <div><dt>{% if signup.kind == "package" %}{% translate "Package" %}{% else %}{% translate "Wants" %}{% endif %}</dt><dd>{{ signup.package_name }} · {{ signup.price_rwf|rwf }}</dd></div>
+      <div><dt>{% if signup.kind == "package" %}{% translate "Package" %}{% else %}{% translate "Wants" %}{% endif %}</dt><dd>{{ signup.package_name }}{% if signup.price_rwf %} · {{ signup.price_rwf|rwf }}{% endif %}</dd></div>
       <div><dt>{% translate "Greetings and offers" %}</dt><dd>{% if signup.wants_messages %}{% translate "Yes, they agreed" %}{% else %}{% translate "No" %}{% endif %}</dd></div>
     </dl>
     <p class="small muted">{% if signup.kind == "package" %}{% translate "Saving this registers them as a member, sells the package and records the money, all at once." %}{% else %}{% translate "Saving this takes the money in full and gives them their receipt. If they are already a member here, it goes on their own record." %}{% endif %}</p>
 
     <form method="post" class="form" novalidate>
+      {% if choices %}
+        <div class="field"><label for="decide-package">{% translate "They chose to decide here. Which package?" %}</label>
+          <select id="decide-package" name="package" required>
+            <option value="">—</option>
+            {% for p in choices %}<option value="{{ p.public_id }}">{{ p.name }} · {{ p.price_rwf|rwf }}</option>{% endfor %}
+          </select></div>
+      {% endif %}
       {% csrf_token %}
       {{ form.idempotency_key }}
       {% for error in form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}

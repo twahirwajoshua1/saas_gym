@@ -1,0 +1,271 @@
+"""
+A member on their own phone is welcomed by name and does not retype their
+details (decision 0046); somebody unsure can "decide at reception", and the
+desk chooses the package with them.
+"""
+
+import uuid
+
+import pytest
+from django.urls import reverse
+
+from apps.frontdesk import services as frontdesk
+from apps.gyms.models import Role
+from apps.members import services
+from apps.members.models import SignUpKind
+from apps.members.services import AlreadyMember, InvalidDetails, MemberDetails
+from apps.modules import services as module_services
+from apps.modules.catalog import ATTENDANCE_ACCESS, PAYMENTS_FINANCE
+
+pytestmark = pytest.mark.django_db
+
+COOKIE = "gymos_member"
+
+
+@pytest.fixture
+def alpha(make_gym):
+    staff = make_gym("Alpha Fitness", "0788000001", "Aline Uwase")
+    for code in (PAYMENTS_FINANCE, ATTENDANCE_ACCESS):
+        module_services.enable_module(gym=staff.gym, code=code)
+    return staff
+
+
+@pytest.fixture
+def desk(alpha, add_staff):
+    return add_staff(alpha.gym, "0788000007", Role.RECEPTIONIST, "Gisele Mugwaneza")
+
+
+@pytest.fixture
+def pool(alpha):
+    return services.create_service(by=alpha.assignment, name="Swimming", price_rwf=3000)
+
+
+@pytest.fixture
+def monthly(alpha, pool):
+    return services.create_package(
+        by=alpha.assignment,
+        name="Swim monthly",
+        price_rwf=20000,
+        services=[pool],
+        duration_count=1,
+        duration_unit="month",
+    )
+
+
+@pytest.fixture
+def clarisse(alpha):
+    return services.register_member(
+        by=alpha.assignment, phone="0788111111", details=MemberDetails(full_name="Clarisse Mbabazi")
+    )
+
+
+def join_url(alpha):
+    return reverse("members:join", args=[alpha.gym.public_id])
+
+
+# --- Welcome back --------------------------------------------------------------------
+
+
+def test_a_member_on_their_own_phone_is_welcomed_by_name(alpha, clarisse, client):
+    client.cookies[COOKIE] = clarisse.card_token
+
+    page = client.get(join_url(alpha)).content.decode()
+
+    assert "Welcome back, Clarisse." in page and 'name="full_name"' not in page
+
+
+def test_a_stranger_sees_no_welcome_and_the_form_asks_for_details(alpha, clarisse, client):
+    page = client.get(join_url(alpha)).content.decode()
+
+    assert "Welcome back" not in page and 'name="full_name"' in page
+
+
+def test_typing_somebodys_phone_number_never_welcomes_or_reveals_them(alpha, clarisse, client):
+    page = client.get(join_url(alpha), {"phone": "0788111111", "full_name": "x"}).content.decode()
+
+    assert "Clarisse" not in page
+
+
+def test_a_card_from_another_gym_is_not_recognised_here(alpha, make_gym, clarisse, client):
+    bravo = make_gym("Bravo Fitness", "0788000002", "Bosco Kamanzi")
+    client.cookies[COOKIE] = clarisse.card_token
+
+    page = client.get(reverse("members:join", args=[bravo.gym.public_id])).content.decode()
+
+    assert "Welcome back" not in page and "Clarisse" not in page
+
+
+def test_not_you_forgets_the_phone(alpha, clarisse, client):
+    client.cookies[COOKIE] = clarisse.card_token
+
+    answer = client.get(join_url(alpha), {"not_me": "1"})
+
+    assert answer.status_code == 302
+    assert not client.cookies[COOKIE].value
+
+
+def test_a_member_buys_a_day_pass_without_typing_and_it_goes_on_their_own_record(
+    alpha, desk, pool, clarisse, client
+):
+    client.cookies[COOKIE] = clarisse.card_token
+
+    client.post(
+        join_url(alpha),
+        {
+            "service": str(pool.public_id),
+            "pay_method": "desk",
+            "agrees": "on",
+            "full_name": "Somebody Else",
+            "phone": "0788999999",
+        },
+    )
+
+    signup = services.waiting_signups(alpha.gym).get()
+    assert signup.full_name == "Clarisse Mbabazi" and signup.phone == clarisse.person.phone
+
+
+def test_a_known_member_choosing_a_package_is_sent_to_their_own_renewal(
+    alpha, monthly, clarisse, client
+):
+    client.cookies[COOKIE] = clarisse.card_token
+
+    answer = client.post(
+        join_url(alpha), {"package": str(monthly.public_id), "pay_method": "desk", "agrees": "on"}
+    )
+
+    assert answer.status_code == 302 and "renew" in answer.url
+    assert not services.waiting_signups(alpha.gym).exists()
+
+
+# --- Decide at reception ---------------------------------------------------------------
+
+
+def test_deciding_at_reception_signs_somebody_up_with_no_price_yet(alpha, monthly, client):
+    client.post(
+        join_url(alpha),
+        {
+            "later": "1",
+            "full_name": "Grace Kamanzi",
+            "phone": "0788222222",
+            "pay_method": "desk",
+            "agrees": "on",
+        },
+    )
+
+    signup = services.waiting_signups(alpha.gym).get()
+    assert signup.kind == SignUpKind.PACKAGE and signup.package is None and signup.price_rwf == 0
+
+
+def test_deciding_later_cannot_be_paid_by_mobile_money(alpha):
+    with pytest.raises(InvalidDetails):
+        services.create_signup(
+            alpha.gym,
+            full_name="Grace Kamanzi",
+            phone="0788222222",
+            decide_later=True,
+            pay_method="momo",
+        )
+
+
+def test_it_is_one_choice_not_two(alpha, monthly, client):
+    client.post(
+        join_url(alpha),
+        {
+            "later": "1",
+            "package": str(monthly.public_id),
+            "full_name": "Grace Kamanzi",
+            "phone": "0788222222",
+            "pay_method": "desk",
+            "agrees": "on",
+        },
+    )
+
+    assert not services.waiting_signups(alpha.gym).exists()
+
+
+def accept(desk, signup, package_ref=None):
+    return frontdesk.accept_signup(
+        by=desk.assignment,
+        signup=signup,
+        branch=None,
+        method="cash",
+        amount_rwf=None,
+        idempotency_key=uuid.uuid4(),
+        package_ref=package_ref,
+    )
+
+
+def test_the_desk_chooses_the_package_and_takes_the_money(alpha, desk, monthly):
+    signup = services.create_signup(
+        alpha.gym,
+        full_name="Grace Kamanzi",
+        phone="0788222222",
+        decide_later=True,
+        pay_method="desk",
+    )
+
+    done = accept(desk, signup, monthly.public_id)
+
+    assert done.payment.amount_rwf == 20000 and done.label == "Swim monthly"
+    assert services.current_membership(done.member) is not None
+
+
+def test_the_desk_cannot_accept_without_choosing(alpha, desk, monthly):
+    signup = services.create_signup(
+        alpha.gym,
+        full_name="Grace Kamanzi",
+        phone="0788222222",
+        decide_later=True,
+    )
+
+    with pytest.raises(InvalidDetails):
+        accept(desk, signup)
+
+
+def test_a_package_from_another_gym_cannot_be_chosen_at_the_desk(alpha, desk, make_gym):
+    bravo = make_gym("Bravo Fitness", "0788000002", "Bosco Kamanzi")
+    theirs = services.create_package(
+        by=bravo.assignment,
+        name="Theirs",
+        price_rwf=1000,
+        duration_count=1,
+        duration_unit="month",
+    )
+    signup = services.create_signup(
+        alpha.gym,
+        full_name="Grace Kamanzi",
+        phone="0788222222",
+        decide_later=True,
+    )
+
+    with pytest.raises(InvalidDetails):
+        accept(desk, signup, theirs.public_id)
+
+
+def test_the_desk_screen_asks_which_package_for_an_undecided_sign_up(alpha, desk, monthly, sign_in):
+    signup = services.create_signup(
+        alpha.gym,
+        full_name="Grace Kamanzi",
+        phone="0788222222",
+        decide_later=True,
+    )
+    client = sign_in(desk)
+
+    page = client.get(reverse("frontdesk:signup_accept", args=[signup.public_id])).content.decode()
+
+    assert (
+        "Which package?" in page
+        and "Swim monthly" in page
+        and "Swim monthly · 20,000 RWF" in page
+        and "To be chosen at reception · 0" not in page
+    )
+
+
+def test_somebody_already_a_member_cannot_decide_later_as_a_new_sign_up(alpha, clarisse):
+    with pytest.raises(AlreadyMember):
+        services.create_signup(
+            alpha.gym,
+            full_name="Clarisse Mbabazi",
+            phone="0788111111",
+            decide_later=True,
+        )

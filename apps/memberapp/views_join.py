@@ -19,6 +19,7 @@ from apps.gyms.models import Branch, Gym
 from apps.massage import services as massage
 from apps.massage.models import MassageType
 from apps.memberapp.forms import PhoneBookingForm
+from apps.memberapp.views import _member_from_cookie
 from apps.members import portal as member_portal
 from apps.members import services as members
 from apps.members import views as join_views
@@ -50,9 +51,28 @@ def _time(text):
         return None
 
 
+def _known(request, gym):
+    """The member this phone belongs to at this gym, if it is their own phone."""
+    if request.GET.get("not_me"):
+        return None
+    member = _member_from_cookie(request)
+    return member if member is not None and member.gym_id == gym.pk else None
+
+
+def _filled(request, known):
+    """The posted form, with the details of a recognised member filled in as theirs."""
+    if known is None or request.method != "POST":
+        return request.POST or None
+    posted = request.POST.copy()
+    posted["full_name"] = known.full_name
+    posted["phone"] = known.person.phone
+    return posted
+
+
 def _page(request, gym, form, **extra):
     context = {
         "gym": gym,
+        "known": _known(request, gym),
         "form": form,
         "brand": member_portal.brand_for(gym),
         "rules": member_portal.settings_for(gym),
@@ -104,7 +124,8 @@ def join_massage(request, gym_id, type_id):
                 day, slots = later, found
                 break
     form = PhoneBookingForm(
-        request.POST or None, pay_methods=join_views._pay_methods(member_portal.settings_for(gym))
+        _filled(request, _known(request, gym)),
+        pay_methods=join_views._pay_methods(member_portal.settings_for(gym)),
     )
     if request.method == "POST" and form.is_valid():
         at = _time(request.POST.get("at"))
@@ -164,7 +185,8 @@ def join_class(request, gym_id, service_id):
         if not closed:
             rows.append({"session": s, "left": left})
     form = PhoneBookingForm(
-        request.POST or None, pay_methods=join_views._pay_methods(member_portal.settings_for(gym))
+        _filled(request, _known(request, gym)),
+        pay_methods=join_views._pay_methods(member_portal.settings_for(gym)),
     )
     if request.method == "POST" and form.is_valid():
         chosen = next(

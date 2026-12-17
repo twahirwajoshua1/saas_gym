@@ -43,10 +43,15 @@
           {% empty %}<p class="muted">{% translate "No classes to book in the next few days." %}</p>{% endfor %}
         {% endif %}
 
-        <p class="j-legend">{% translate "Your details" %}</p>
-        <p class="small muted j-why">{% translate "Your name and phone number are for your receipt." %}</p>
-        {% include "members/_join_field.html" with field=form.full_name required=True %}
-        {% include "members/_join_field.html" with field=form.phone required=True %}
+        {% if known %}
+          <p class="j-welcome">{% blocktranslate with name=known.full_name.split.0 %}Welcome back, {{ name }}.{% endblocktranslate %}
+            <a class="small" href="?not_me=1">{% translate "Not you?" %}</a></p>
+        {% else %}
+          <p class="j-legend">{% translate "Your details" %}</p>
+          <p class="small muted j-why">{% translate "Your name and phone number are for your receipt." %}</p>
+          {% include "members/_join_field.html" with field=form.full_name required=True %}
+          {% include "members/_join_field.html" with field=form.phone required=True %}
+        {% endif %}
         <p class="j-legend">{% translate "How will you pay?" %}</p>
         {% for e in form.pay_method.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
         {% for value, label in form.fields.pay_method.choices %}

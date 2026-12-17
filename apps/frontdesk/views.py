@@ -34,7 +34,7 @@ from apps.massage import services as massage
 from apps.massage.models import MassageType
 from apps.members import portal as member_portal
 from apps.members import services as member_services
-from apps.members.models import Member, SignUp, SignUpStatus
+from apps.members.models import Member, SignUp, SignUpKind, SignUpStatus
 from apps.modules import services as module_services
 from apps.modules.catalog import (
     ATTENDANCE_ACCESS,
@@ -417,6 +417,7 @@ def signup_accept(request, public_id):
                 method=data["method"],
                 amount_rwf=None if data["pay_now"] == PayNow.FULL else data["amount_rwf"],
                 idempotency_key=data["idempotency_key"],
+                package_ref=request.POST.get("package") or None,
             )
         except member_services.AlreadyMember:
             messages.error(request, _("This phone is already a member here."))
@@ -433,7 +434,16 @@ def signup_accept(request, public_id):
                 return redirect("billing:receipt", public_id=done.payment.public_id)
             return redirect("members:member_detail", public_id=done.member.public_id)
 
-    return render(request, "frontdesk/signup_accept.html", {"signup": signup, "form": form})
+    undecided = signup.kind == SignUpKind.PACKAGE and signup.package_id is None
+    return render(
+        request,
+        "frontdesk/signup_accept.html",
+        {
+            "signup": signup,
+            "form": form,
+            "choices": member_services.packages_on_sale(request.gym) if undecided else None,
+        },
+    )
 
 
 @gym_required(*FRONT_DESK_ROLES)

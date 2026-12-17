@@ -1783,6 +1783,18 @@ def _most_popular(gym: Gym) -> int | None:
     return top["package_id"] if top and top["sold"] >= POPULAR_MIN_SALES else None
 
 
+def known_visitor(gym: Gym, token: str) -> Member | None:
+    """
+    The member this phone belongs to, if it belongs to one of this gym's members.
+
+    The token is the secret card link the member's own phone remembers, so
+    only that phone can be recognised: typing somebody's number never is.
+    """
+    if not token or gym_id_for_card(token) != gym.pk:
+        return None
+    return Member.objects.for_gym(gym).filter(card_token=token).select_related("person").first()
+
+
 def day_pass_services(gym: Gym):
     """
     What a day pass can be bought for on the joining page: an active facility
@@ -2102,6 +2114,7 @@ def create_signup(
     package: Package | None = None,
     service: Service | None = None,
     reserved: "Reserved | None" = None,
+    decide_later: bool = False,
     gender: str = "",
     date_of_birth=None,
     emergency_contact_name: str = "",
@@ -2153,8 +2166,11 @@ def create_signup(
     except InvalidPhoneNumber as error:
         raise InvalidDetails("phone", "invalid") from error
 
-    if sum(x is not None for x in (package, service, reserved)) != 1:
+    if sum(bool(x) for x in (package, service, reserved, decide_later)) != 1:
         raise InvalidDetails("package", "required")
+    if decide_later and pay_method not in ("", SignUpPay.DESK):
+        # No price yet, so there is nothing to pay by mobile money: it is settled at reception.
+        raise InvalidDetails("pay_method", "needs_reception")
     if package is not None and (package.gym_id != gym.pk or not package.is_active):
         raise InvalidDetails("package", "archived")
     if service is not None and (
@@ -2165,7 +2181,7 @@ def create_signup(
         raise InvalidDetails("pay_method", "invalid")
 
     person = people_services.find_person_by_phone(phone)
-    if person is not None and package is not None:
+    if person is not None and (package is not None or decide_later):
         existing = Member.objects.for_gym(gym).filter(person=person).first()
         if existing is not None:
             raise AlreadyMember(existing)
@@ -2194,6 +2210,8 @@ def create_signup(
             "service": reserved.service,
         }
         service = reserved.service
+    elif decide_later:
+        price, what, name, kind = 0, None, "To be chosen at reception", SignUpKind.PACKAGE
     elif package is not None:
         package.refresh_from_db(fields=["price_rwf"])
         price = promotion_for(gym, package, new_joiner=True).price_rwf

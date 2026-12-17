@@ -365,6 +365,9 @@ class JoinForm(forms.Form):
         empty_label=None,
         required=False,
     )
+    # "I'll decide at reception": the receptionist helps them choose and takes
+    # the money. Only paid at reception, as there is no price yet.
+    later = forms.BooleanField(required=False)
     pay_method = forms.ChoiceField(
         label=_("How will you pay?"),
         choices=[],
@@ -397,9 +400,11 @@ class JoinForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if bool(cleaned.get("package")) == bool(cleaned.get("service")):
-            if not self.errors.get("package"):
-                self.add_error("package", _("Choose what you would like."))
+        chosen = [bool(cleaned.get(name)) for name in ("package", "service", "later")]
+        if sum(chosen) != 1 and not self.errors.get("package"):
+            self.add_error("package", _("Choose what you would like."))
+        if cleaned.get("later") and cleaned.get("pay_method") not in ("", None, "desk"):
+            self.add_error("pay_method", _("Choosing at reception means paying at reception."))
         parts = [cleaned.get("dob_day"), cleaned.get("dob_month"), cleaned.get("dob_year")]
         cleaned["date_of_birth"] = None
         if any(parts):

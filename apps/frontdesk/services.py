@@ -1051,6 +1051,7 @@ def accept_signup(
     method: str,
     amount_rwf: int | None,
     idempotency_key,
+    package_ref=None,
 ) -> AcceptedSignUp:
     """
     The receptionist has the money. Front-desk roles.
@@ -1062,13 +1063,19 @@ def accept_signup(
     payment); a day pass, a massage or a class place is always paid in full.
     """
     require_role(by, FRONT_DESK_ROLES)
+    chosen = signup.package
+    if signup.kind == SignUpKind.PACKAGE and chosen is None:
+        # They chose "decide at reception": the receptionist picks with them.
+        chosen = member_services.packages_on_sale(by.gym).filter(public_id=package_ref).first()
+        if chosen is None:
+            raise InvalidDetails("package", "required")
     already = Member.objects.for_gym(by.gym).filter(person__phone=signup.phone).exists()
     member = member_services.register_from_signup(by=by, signup=signup, branch=branch)
     if signup.kind == SignUpKind.PACKAGE:
         sale = billing.sell_package(
             by=by,
             member=member,
-            package=signup.package,
+            package=chosen,
             start_date=timezone.localdate(),
             idempotency_key=idempotency_key,
             payment=billing.PaymentInput(method=method, amount_rwf=amount_rwf),

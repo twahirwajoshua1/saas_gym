@@ -116,9 +116,14 @@
     <fieldset class="j-step">
       <legend class="j-legend">{% translate "Sign up" %}</legend>
       <p class="j-choice-note" id="j-choice-note" hidden><span></span> <button type="button" class="j-change" data-back>{% translate "Change" %}</button></p>
-      <p class="small muted j-why">{% translate "Your name and phone number are for your receipt and your card." %}</p>
-      {% include "members/_join_field.html" with field=form.full_name required=True %}
-      {% include "members/_join_field.html" with field=form.phone required=True %}
+      {% if known %}
+        <p class="j-welcome">{% blocktranslate with name=known.full_name.split.0 %}Welcome back, {{ name }}.{% endblocktranslate %}
+          <a class="small" href="?not_me=1">{% translate "Not you?" %}</a></p>
+      {% else %}
+        <p class="small muted j-why">{% translate "Your name and phone number are for your receipt and your card." %}</p>
+        {% include "members/_join_field.html" with field=form.full_name required=True %}
+        {% include "members/_join_field.html" with field=form.phone required=True %}
+      {% endif %}
 
       <div class="j-chooser" id="j-chooser">
         <p class="j-legend">{% translate "What would you like?" %}</p>
@@ -141,6 +146,10 @@
                 <span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong><small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b>{% if ticket.offer.promotion %}<s>{{ ticket.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ ticket.offer.price_rwf|thousands }} RWF</span></b></label>
             {% endfor %}
         {% endwith %}
+        {% if not known %}
+          <label class="j-radio"><input type="radio" name="later" value="1" {% if form.later.value %}checked{% endif %}>
+            <span><strong>{% translate "I'll decide at reception" %}</strong><small>{% translate "Reception helps you choose and you pay there." %}</small></span></label>
+        {% endif %}
         {% with chosen_day=form.service.value|stringformat:"s" %}
           {% for s in day_services %}
             <label class="j-radio"><input type="radio" name="service" value="{{ s.public_id }}" {% if chosen_day == s.public_id|stringformat:"s" %}checked{% endif %}>

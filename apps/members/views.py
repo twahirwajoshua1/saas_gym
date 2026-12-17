@@ -788,6 +788,10 @@ def _pay_methods(rules):
     return methods
 
 
+# The cookie the member app sets on a member's own phone (see memberapp.views.COOKIE).
+MEMBER_COOKIE = "gymos_member"
+
+
 def join(request, public_id):
     """
     The gym's own page, reached by the QR poster. No sign-in.
@@ -800,8 +804,24 @@ def join(request, public_id):
     rules = member_portal.settings_for(gym)
     packages = services.packages_on_sale(gym)
     methods = _pay_methods(rules)
+    # A member who opens this page on their own phone is welcomed by name and
+    # does not type their details again. Only their own phone is recognised.
+    known = None
+    if request.GET.get("not_me"):
+        response = redirect("members:join", public_id=public_id)
+        response.delete_cookie(MEMBER_COOKIE)
+        return response
+    known = services.known_visitor(gym, request.COOKIES.get(MEMBER_COOKIE, ""))
+    posted = request.POST or None
+    if known is not None and posted is not None:
+        posted = posted.copy()
+        posted["full_name"] = known.full_name
+        posted["phone"] = known.person.phone
+        if not posted.get("service"):
+            # Joining or renewing a package is done in their own app, not here.
+            return redirect("memberapp:card_renew", token=known.card_token)
     form = JoinForm(
-        request.POST or None,
+        posted,
         packages=packages,
         day_services=services.day_pass_services(gym),
         pay_methods=methods,
@@ -818,6 +838,7 @@ def join(request, public_id):
                 phone=data["phone"],
                 package=data["package"],
                 service=data["service"],
+                decide_later=data["later"],
                 gender=data["gender"],
                 date_of_birth=data["date_of_birth"],
                 emergency_contact_name=data["emergency_contact_name"],
@@ -852,6 +873,7 @@ def join(request, public_id):
             "open_steps": request.method == "POST",
             "picked": request.GET.get("pick", ""),
             "day_services": services.day_pass_services(gym),
+            "known": known,
         },
     )
 
