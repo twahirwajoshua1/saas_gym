@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.memberapp import views, views_train
+from apps.memberapp import views, views_join, views_train
 
 app_name = "memberapp"
 
@@ -9,6 +9,14 @@ app_name = "memberapp"
 members_only = views.for_active_members
 
 urlpatterns = [
+    path(
+        "gym/join/<uuid:gym_id>/massage/<uuid:type_id>/",
+        views_join.join_massage,
+        name="join_massage",
+    ),
+    path(
+        "gym/join/<uuid:gym_id>/class/<uuid:service_id>/", views_join.join_class, name="join_class"
+    ),
     path("card/<str:token>/", views.card, name="card"),
     path("api/v1/card/<str:token>/", views.card_api, name="card_api"),
     path("card/<str:token>/manifest.webmanifest", views.manifest, name="manifest"),

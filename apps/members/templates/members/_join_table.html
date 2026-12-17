@@ -16,6 +16,8 @@
             <td>
               {% if cell.can_pick %}
                 <button type="button" class="j-price{% if cell.popular %} is-popular{% endif %}" data-pick="{{ cell.package.public_id }}">{% if cell.popular %}<em>{% translate "Most popular" %}</em>{% endif %}{% if cell.was_rwf %}<s>{{ cell.was_rwf|thousands }}</s>{% endif %}<span class="j-now">{{ cell.price_rwf|thousands }}</span></button>
+              {% elif cell.can_pick_day and cell.has_timetable %}
+                <a class="j-price" href="{% url 'memberapp:join_class' gym.public_id cell.service.public_id %}"><span class="j-now">{{ cell.price_rwf|thousands }}</span></a>
               {% elif cell.can_pick_day %}
                 <button type="button" class="j-price" data-pick-service="{{ cell.service.public_id }}"><span class="j-now">{{ cell.price_rwf|thousands }}</span></button>
               {% else %}
@@ -36,6 +38,8 @@
         {% for cell in row.cells %}
           {% if cell.can_pick %}
             <button type="button" class="j-price{% if cell.popular %} is-popular{% endif %}" data-pick="{{ cell.package.public_id }}"><small>{% translate cell.label %}</small>{% if cell.popular %}<em>{% translate "Most popular" %}</em>{% endif %}{% if cell.was_rwf %}<s>{{ cell.was_rwf|thousands }}</s>{% endif %}<span class="j-now">{{ cell.price_rwf|thousands }}</span></button>
+          {% elif cell.can_pick_day and cell.has_timetable %}
+            <a class="j-price" href="{% url 'memberapp:join_class' gym.public_id cell.service.public_id %}"><small>{% translate cell.label %}</small><span class="j-now">{{ cell.price_rwf|thousands }}</span></a>
           {% elif cell.can_pick_day %}
             <button type="button" class="j-price" data-pick-service="{{ cell.service.public_id }}"><small>{% translate cell.label %}</small><span class="j-now">{{ cell.price_rwf|thousands }}</span></button>
           {% endif %}

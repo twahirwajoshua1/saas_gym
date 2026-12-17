@@ -28,7 +28,7 @@ from apps.corporate.services import agreed_price
 from apps.gyms.models import Branch, Gym, Role, StaffAssignment
 from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, OWNER_ONLY, require_role
 from apps.massage.models import BookingStatus, MassageBooking, MassageRule, MassageType
-from apps.members.models import Member, Service
+from apps.members.models import Member, Service, SignUp, SignUpKind, SignUpStatus
 from apps.members.services import InvalidDetails
 from apps.people.models import Person
 
@@ -263,9 +263,32 @@ def _working_windows(masseuse: TrainerProfile, branch: Branch, day: date):
     return [(row.starts_at, row.ends_at) for row in hours.order_by("starts_at")]
 
 
-def _taken(gym: Gym, branch: Branch, day: date, gap: int):
-    """Busy stretches per masseuse on a day, each widened by the gap between massages."""
+def _taken(gym: Gym, branch: Branch, day: date, gap: int, ignore: SignUp | None = None):
+    """
+    Busy stretches per masseuse on a day, each widened by the gap between massages.
+
+    A massage somebody asked for on their phone holds its time until reception
+    accepts them or takes them off the list, so two people cannot be promised
+    the same hour. `ignore` is the sign-up being accepted: it must not block itself.
+    """
     busy: dict[int, list[tuple[datetime, datetime]]] = {}
+    waiting = SignUp.objects.for_gym(gym).filter(
+        kind=SignUpKind.MASSAGE, status=SignUpStatus.WAITING, branch=branch, held_on=day
+    )
+    if ignore is not None:
+        waiting = waiting.exclude(pk=ignore.pk)
+    if waiting:
+        masseuses = {
+            m.public_id: m.pk
+            for m in TrainerProfile.objects.for_gym(gym).filter(gives_massages=True)
+        }
+        lengths = {t.public_id: t.minutes for t in MassageType.objects.for_gym(gym)}
+        for hold in waiting:
+            who, minutes = masseuses.get(hold.who_ref), lengths.get(hold.what_ref)
+            if who is None or minutes is None:
+                continue
+            start = datetime.combine(day, hold.starts_at)
+            busy.setdefault(who, []).append((start, start + timedelta(minutes=minutes + gap)))
     booked = MassageBooking.objects.for_gym(gym).filter(
         branch=branch,
         held_on=day,
@@ -297,6 +320,7 @@ def free_slots(
     massage_type: MassageType,
     day: date,
     masseuse: TrainerProfile | None = None,
+    ignore_signup: SignUp | None = None,
 ) -> list[FreeSlot]:
     """
     The times somebody can still be booked in on a day.
@@ -306,7 +330,7 @@ def free_slots(
     massage before her. Times already gone today are not offered.
     """
     rule = rules_for(gym)
-    busy = _taken(gym, branch, day, rule.gap_minutes)
+    busy = _taken(gym, branch, day, rule.gap_minutes, ignore_signup)
     now = timezone.localtime()
     candidates = [masseuse] if masseuse is not None else list(masseuses_for(gym, branch))
 
@@ -370,8 +394,16 @@ def _check_slot(
     masseuse: TrainerProfile,
     day: date,
     at: time,
+    ignore_signup: SignUp | None = None,
 ) -> None:
-    offered = free_slots(gym, branch=branch, massage_type=massage_type, day=day, masseuse=masseuse)
+    offered = free_slots(
+        gym,
+        branch=branch,
+        massage_type=massage_type,
+        day=day,
+        masseuse=masseuse,
+        ignore_signup=ignore_signup,
+    )
     if not any(slot.at == at for slot in offered):
         raise InvalidDetails("starts_at", "taken")
 
@@ -389,6 +421,7 @@ def book(
     member: Member | None = None,
     employee: Employee | None = None,
     accepted: bool = True,
+    ignore_signup: SignUp | None = None,
 ) -> MassageBooking:
     """
     Put somebody in a slot. Front-desk roles.
@@ -410,7 +443,13 @@ def book(
         raise InvalidDetails("held_on", "out_of_range")
     if accepted:
         _check_slot(
-            by.gym, branch=branch, massage_type=massage_type, masseuse=masseuse, day=day, at=at
+            by.gym,
+            branch=branch,
+            massage_type=massage_type,
+            masseuse=masseuse,
+            day=day,
+            at=at,
+            ignore_signup=ignore_signup,
         )
 
     price, paid_by = _price_for(by.gym, massage_type, branch, employee)
@@ -1008,6 +1047,69 @@ def refuse_if_massages_booked(profile, gives_massages: bool) -> None:
 
 
 @transaction.atomic
+def sign_up_for(
+    gym: Gym,
+    *,
+    massage_type: MassageType,
+    branch: Branch,
+    day: date,
+    at: time,
+    full_name: str,
+    phone: str,
+    pay_method: str = "",
+    gender: str = "",
+    invited_by: Member | None = None,
+) -> SignUp:
+    """
+    Somebody on the gym's public page picks a massage and a time and signs up.
+
+    The time is held for them straight away (first to ask keeps it) and the
+    desk sees them waiting. If they never come, reception takes them off the
+    list and the time is free again. Nobody is charged until reception accepts.
+    """
+    from apps.members.services import Reserved, create_signup
+
+    for thing in (massage_type, branch):
+        if thing.gym_id != gym.pk:
+            raise InvalidDetails("gym", "other_gym")
+    if not massage_type.is_active:
+        raise InvalidDetails("massage_type", "not_offered")
+    today = timezone.localdate()
+    if not isinstance(day, date) or not today <= day <= today + timedelta(days=DAYS_AHEAD):
+        raise InvalidDetails("held_on", "out_of_range")
+    chosen = next(
+        (
+            slot
+            for slot in free_slots(gym, branch=branch, massage_type=massage_type, day=day)
+            if slot.at == at
+        ),
+        None,
+    )
+    if chosen is None:
+        raise InvalidDetails("starts_at", "taken")
+    service = service_of(massage_type)
+    signup = create_signup(
+        gym,
+        full_name=full_name,
+        phone=phone,
+        reserved=Reserved(
+            kind=SignUpKind.MASSAGE,
+            label=f"{massage_type.name}, {day:%a %d %b} at {at:%H:%M}",
+            price_rwf=massage_type.price_rwf,
+            service=service,
+            what_ref=massage_type.public_id,
+            who_ref=chosen.masseuse.public_id,
+            held_on=day,
+            starts_at=at,
+        ),
+        branch=branch,
+        gender=gender,
+        pay_method=pay_method,
+        invited_by=invited_by,
+    )
+    return signup
+
+
 def request_as_member(
     *,
     member: Member,

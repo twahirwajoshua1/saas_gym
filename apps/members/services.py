@@ -1575,7 +1575,12 @@ def what_we_offer(gym: Gym) -> dict:
         "bundle_rows": [row for row in grid if row.bundles],
         "packages": [p for p in packages_on_sale(gym) if p.pk not in from_grid],
         "massages": [
-            {"name": s.name, "price_rwf": s.price_rwf, "minutes": s.massage_type.minutes}
+            {
+                "name": s.name,
+                "price_rwf": s.price_rwf,
+                "minutes": s.massage_type.minutes,
+                "type_id": s.massage_type.public_id,
+            }
             for s in massage_services
         ],
     }
@@ -1610,6 +1615,9 @@ class JoinCell:
     def can_pick(self) -> bool:
         return self.package is not None and self.key != "day"
 
+    # A facility with a timetable (a class): its day price is booked by picking a session.
+    has_timetable: bool = False
+
     @property
     def can_pick_day(self) -> bool:
         return self.key == "day" and self.service is not None and bool(self.price_rwf)
@@ -1639,6 +1647,11 @@ def join_page(gym: Gym) -> dict:
         .order_by("name")
     )
     massage_ids = {s.pk for s in massages}
+    timetabled = set(
+        Service.objects.for_gym(gym)
+        .filter(is_active=True, class_types__is_active=True)
+        .values_list("pk", flat=True)
+    )
     # A plain facility called "Massage" is a massage too (as on company bills):
     # massages stay out of the tables and are listed under them.
     plain_massage = [s for s in services_on if s.name.strip().lower() == "massage"]
@@ -1679,7 +1692,11 @@ def join_page(gym: Gym) -> dict:
             continue
         cells = [
             JoinCell(
-                key="day", price_rwf=service.price_rwf or None, label=labels["day"], service=service
+                key="day",
+                price_rwf=service.price_rwf or None,
+                label=labels["day"],
+                service=service,
+                has_timetable=service.pk in timetabled,
             )
         ]
         cells += [cell(key, owned.get((service.pk, key))) for key, *_rest in GRID_LENGTHS]
@@ -1737,7 +1754,12 @@ def join_page(gym: Gym) -> dict:
             if s.price_rwf and not massages
         ]
         + [
-            {"name": s.name, "price_rwf": s.price_rwf, "minutes": s.massage_type.minutes}
+            {
+                "name": s.name,
+                "price_rwf": s.price_rwf,
+                "minutes": s.massage_type.minutes,
+                "type_id": s.massage_type.public_id,
+            }
             for s in massages
         ],
     }
@@ -2052,6 +2074,26 @@ def waiting_signups(gym: Gym):
 
 
 @transaction.atomic
+@dataclass(frozen=True)
+class Reserved:
+    """
+    A massage at a chosen time, or a place in a class, asked for from the phone.
+
+    Built by the massage and classes modules (they know the times and the
+    places) and handed to `create_signup`, which keeps the person's details and
+    holds the time until reception accepts them or takes them off the list.
+    """
+
+    kind: str
+    label: str
+    price_rwf: int
+    service: Service | None
+    what_ref: object
+    who_ref: object = None
+    held_on: date | None = None
+    starts_at: object = None
+
+
 def create_signup(
     gym: Gym,
     *,
@@ -2059,6 +2101,7 @@ def create_signup(
     phone: str,
     package: Package | None = None,
     service: Service | None = None,
+    reserved: "Reserved | None" = None,
     gender: str = "",
     date_of_birth=None,
     emergency_contact_name: str = "",
@@ -2110,7 +2153,7 @@ def create_signup(
     except InvalidPhoneNumber as error:
         raise InvalidDetails("phone", "invalid") from error
 
-    if (package is None) == (service is None):
+    if sum(x is not None for x in (package, service, reserved)) != 1:
         raise InvalidDetails("package", "required")
     if package is not None and (package.gym_id != gym.pk or not package.is_active):
         raise InvalidDetails("package", "archived")
@@ -2140,7 +2183,18 @@ def create_signup(
     # Somebody with no membership here is a new joiner: an offer for them
     # lowers what they are shown and what the mobile money code asks for.
     apply_due_price_changes(gym)
-    if package is not None:
+    held = {}
+    if reserved is not None:
+        price, what, name, kind = reserved.price_rwf, None, reserved.label, reserved.kind
+        held = {
+            "what_ref": reserved.what_ref,
+            "who_ref": reserved.who_ref,
+            "held_on": reserved.held_on,
+            "starts_at": reserved.starts_at,
+            "service": reserved.service,
+        }
+        service = reserved.service
+    elif package is not None:
         package.refresh_from_db(fields=["price_rwf"])
         price = promotion_for(gym, package, new_joiner=True).price_rwf
         what, name, kind = package, package.name, SignUpKind.PACKAGE
@@ -2153,12 +2207,12 @@ def create_signup(
         phone=phone,
         kind=kind,
         package=what,
-        service=service,
         package_name=name,
         price_rwf=price,
         wants_messages=wants_messages,
         pay_method=pay_method,
         invited_by=invited_by if invited_by is not None and invited_by.gym_id == gym.id else None,
+        **{"service": service, **held},
         **values,
     )
     audit.record(

@@ -95,9 +95,13 @@
     {% if offer.massages %}
       <section class="p-card">
         <h2>{% translate "Massages" %}</h2>
-        <p class="small muted">{% translate "Book one in your member app once you have joined, or at reception." %}</p>
+        <p class="small muted">{% translate "Pick a time, give your name and phone, and your time is held for you." %}</p>
         {% for m in offer.massages %}
-          <div class="j-line j-info"><span><strong>{{ m.name }}</strong>{% if m.minutes %}<small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small>{% endif %}</span><b>{{ m.price_rwf|thousands }}</b></div>
+          {% if m.type_id %}
+            <a class="j-line" href="{% url 'memberapp:join_massage' gym.public_id m.type_id %}"><span><strong>{{ m.name }}</strong>{% if m.minutes %}<small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small>{% endif %}</span><b>{{ m.price_rwf|thousands }}</b></a>
+          {% else %}
+            <div class="j-line j-info"><span><strong>{{ m.name }}</strong></span><b>{{ m.price_rwf|thousands }}</b></div>
+          {% endif %}
         {% endfor %}
       </section>
     {% endif %}

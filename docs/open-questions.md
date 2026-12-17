@@ -57,3 +57,6 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     needs WhatsApp's paid business service, set up for each gym. Decide with
     the co-founders whether to buy it. Until then, Accept shows a "Send receipt
     on WhatsApp" button that opens the gym's own WhatsApp with the message written.
+23. **What a class costs for somebody without a package.** Today it is the day
+    price of the facility with the same name (Aerobics class, Aerobics day
+    price). Should the owner set the price on the class itself instead?

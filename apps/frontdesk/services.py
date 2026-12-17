@@ -23,6 +23,8 @@ from apps.attendance import services as attendance
 from apps.attendance.models import CheckIn, CheckInMethod
 from apps.audit import services as audit
 from apps.billing import services as billing
+from apps.classes import services as classes
+from apps.classes.models import ClassSession, TrainerProfile
 from apps.core import streaks, tenant_db
 from apps.corporate import services as corporate
 from apps.corporate.models import CorporateVisit, Employee, VisitMethod
@@ -35,6 +37,7 @@ from apps.gyms.permissions import (
     require_role,
 )
 from apps.massage import services as massage
+from apps.massage.models import MassageType
 from apps.members import portal as member_portal
 from apps.members import services as member_services
 from apps.members.models import Member, Membership, Service, SignUp, SignUpKind
@@ -1094,6 +1097,61 @@ def accept_signup(
             payment=sold.payment,
             label=signup.package_name,
             is_new_member=not already,
+        )
+    if signup.kind == SignUpKind.MASSAGE:
+        kind = MassageType.objects.for_gym(by.gym).filter(public_id=signup.what_ref).first()
+        masseuse = TrainerProfile.objects.for_gym(by.gym).filter(public_id=signup.who_ref).first()
+        if kind is None or masseuse is None or signup.branch is None:
+            raise InvalidDetails("signup", "massage_gone")
+        booking = massage.book(
+            by=by,
+            massage_type=kind,
+            masseuse=masseuse,
+            branch=signup.branch,
+            day=signup.held_on,
+            at=signup.starts_at,
+            person=member.person,
+            member=member,
+            ignore_signup=signup,
+        )
+        sold = billing.sell_sessions(
+            by=by,
+            member=member,
+            service=massage.service_of(kind),
+            quantity=1,
+            idempotency_key=idempotency_key,
+            payment=billing.PaymentInput(method=method),
+        )
+        return AcceptedSignUp(
+            member=member,
+            invoice=sold.invoice,
+            payment=sold.payment,
+            label=signup.package_name,
+            is_new_member=not already,
+            booking=booking,
+        )
+    if signup.kind == SignUpKind.CLASS_PLACE:
+        session = ClassSession.objects.for_gym(by.gym).filter(public_id=signup.what_ref).first()
+        if session is None or signup.service is None:
+            raise InvalidDetails("signup", "class_gone")
+        sold = billing.sell_sessions(
+            by=by,
+            member=member,
+            service=signup.service,
+            quantity=1,
+            idempotency_key=idempotency_key,
+            payment=billing.PaymentInput(method=method),
+        )
+        # They paid for this place: it is theirs even if the class filled up
+        # meanwhile (reception can always let in somebody who has come).
+        booking = classes.add_at_the_door(by=by, member=member, session=session)
+        return AcceptedSignUp(
+            member=member,
+            invoice=sold.invoice,
+            payment=sold.payment,
+            label=signup.package_name,
+            is_new_member=not already,
+            booking=booking,
         )
     raise InvalidDetails("signup", "unknown_kind")
 

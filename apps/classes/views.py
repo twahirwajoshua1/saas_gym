@@ -27,7 +27,7 @@ from apps.classes.forms import (
 from apps.classes.models import ClassSession, ClassType, Review, TrainerProfile
 from apps.core.messaging import whatsapp_url
 from apps.gyms.models import Branch, Role, StaffAssignment
-from apps.gyms.permissions import CHECK_IN_ROLES, MANAGER_ROLES
+from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, MANAGER_ROLES
 from apps.gyms.session import desk_branch
 from apps.gyms.tenancy import gym_required
 from apps.members.services import InvalidDetails
@@ -256,6 +256,32 @@ def mark_came(request, public_id):
     session = get_object_or_404(ClassSession.objects.for_gym(request.gym), public_id=public_id)
     booking = get_object_or_404(session.bookings, public_id=request.POST.get("booking", ""))
     services.mark_came(by=request.assignment, booking=booking, came=not booking.came_at)
+    return redirect("classes:session_detail", public_id=public_id)
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(TRAINING_CLASSES)
+@require_POST
+def add_at_door(request, public_id):
+    """
+    Let in somebody who is standing at the door, even when every place is taken.
+    Somebody still at home is told the class is full; somebody who has come gets
+    an arrangement.
+    """
+    session = get_object_or_404(ClassSession.objects.for_gym(request.gym), public_id=public_id)
+    try:
+        services.add_at_the_door_by_phone(
+            by=request.assignment, session=session, phone=request.POST.get("phone", "")
+        )
+    except InvalidDetails as problem:
+        text = {
+            ("phone", "invalid"): _("That phone number does not look right."),
+            ("phone", "unknown"): _("No member here has that number. Sell them a day pass first."),
+            ("session", "cancelled"): _("This class was called off."),
+        }.get((problem.field, problem.reason), _("Please check the number."))
+        messages.error(request, text)
+    else:
+        messages.success(request, _("They are in."))
     return redirect("classes:session_detail", public_id=public_id)
 
 

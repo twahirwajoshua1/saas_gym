@@ -85,6 +85,16 @@ class ClassType(GymOwnedModel):
     minutes = models.PositiveSmallIntegerField(default=60)
     places = models.PositiveSmallIntegerField(default=20)
     is_active = models.BooleanField(default=True)
+    # What somebody pays for a place when they are not on a package that covers
+    # it: the day price of the facility this class belongs to. Matched by name
+    # when the class is saved (open question 23); empty when no such price exists.
+    service = models.ForeignKey(
+        "members.Service",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="class_types",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -159,6 +169,8 @@ class Booking(GymOwnedModel):
     booked_at = models.DateTimeField(default=timezone.now)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     came_at = models.DateTimeField(null=True, blank=True)
+    # Reception let them in beyond the limit, or after booking closed.
+    added_at_door = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["booked_at", "id"]

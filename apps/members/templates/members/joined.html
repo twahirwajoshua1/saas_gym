@@ -14,6 +14,7 @@
     <span class="j-tick" aria-hidden="true">✓</span>
     <h1>{% blocktranslate with name=signup.full_name.split.0 %}Thank you, {{ name }}{% endblocktranslate %}</h1>
     <p class="muted">{{ signup.package_name }} · <strong>{{ signup.price_rwf|thousands }} RWF</strong></p>
+    {% if signup.kind == "massage" or signup.kind == "class" %}<p class="small muted">{% translate "Your time is held for you until reception has your payment." %}</p>{% endif %}
   </section>
 
   {% if signup.status == "joined" %}

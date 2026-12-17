@@ -57,7 +57,7 @@
           {% for booking in coming %}
             <li>
               <span class="avatar">{{ booking.member.full_name|initials }}</span>
-              <div class="grow"><strong>{{ booking.member.full_name }}</strong><span class="muted">{{ booking.member.person.phone|phone }}</span></div>
+              <div class="grow"><strong>{{ booking.member.full_name }}</strong><span class="muted">{{ booking.member.person.phone|phone }}{% if booking.added_at_door %} · {% translate "added at the door" %}{% endif %}</span></div>
               <form method="post" action="{% url 'classes:mark_came' session.public_id %}" class="inline-form">
                 {% csrf_token %}<input type="hidden" name="booking" value="{{ booking.public_id }}">
                 <button type="submit" class="btn btn-small {% if booking.came_at %}btn-primary{% endif %}">{% if booking.came_at %}{% translate "Came" %}{% else %}{% translate "Mark came" %}{% endif %}</button>
@@ -67,6 +67,15 @@
         </ol>
       {% else %}
         <p class="muted">{% translate "Nobody has booked yet." %}</p>
+      {% endif %}
+      {% if not session.cancelled_at %}
+        <form method="post" action="{% url 'classes:add_at_door' session.public_id %}" class="inline-form">
+          {% csrf_token %}
+          <label class="visually-hidden" for="door-phone">{% translate "Member's phone" %}</label>
+          <input id="door-phone" name="phone" inputmode="tel" placeholder="{% translate "Member's phone, standing at the door" %}" required>
+          <button type="submit" class="btn btn-small">{% translate "Let in" %}</button>
+        </form>
+        {% if places_left == 0 %}<p class="small muted">{% translate "Full for people at home. You can still let in somebody who has come." %}</p>{% endif %}
       {% endif %}
     </section>
   </div>

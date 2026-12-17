@@ -28,7 +28,7 @@ from apps.classes.models import (
 from apps.gyms.models import Branch, Gym, Role, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, require_role
 from apps.members import services as members
-from apps.members.models import Member
+from apps.members.models import Member, Service, SignUp, SignUpKind, SignUpStatus
 from apps.members.services import InvalidDetails
 
 # How far ahead a gym may put classes on the timetable in one go.
@@ -214,6 +214,11 @@ def save_class_type(
     class_type.what_to_expect = what_to_expect.strip()
     class_type.minutes = minutes
     class_type.places = places
+    # The facility with the same name is what a place costs for somebody who
+    # signs up on their phone (open question 23).
+    class_type.service = (
+        Service.objects.for_gym(by.gym).filter(name__iexact=name, is_active=True).first()
+    )
     class_type.save()
     audit.record(
         action="class.type_saved",
@@ -518,9 +523,26 @@ def week_calendar(sessions, start: date, days: int = 7):
     }
 
 
+def held_counts(gym: Gym) -> dict:
+    """
+    Places held for people who signed up on their phone and have not yet been
+    accepted at the desk, per class session (by its public id). First to ask
+    keeps the place: if they never come, reception takes them off the list and
+    the place is free again.
+    """
+    held: dict = {}
+    waiting = SignUp.objects.for_gym(gym).filter(
+        kind=SignUpKind.CLASS_PLACE, status=SignUpStatus.WAITING
+    )
+    for ref in waiting.values_list("what_ref", flat=True):
+        held[ref] = held.get(ref, 0) + 1
+    return held
+
+
 def places_left(session: ClassSession) -> int:
     taken = session.bookings.filter(cancelled_at__isnull=True).count()
-    return max(0, session.places - taken)
+    held = held_counts(session.gym).get(session.public_id, 0)
+    return max(0, session.places - taken - held)
 
 
 @transaction.atomic
@@ -589,6 +611,111 @@ def book(*, member: Member, session: ClassSession) -> Booking:
         booking.booked_at = timezone.now()
         booking.save(update_fields=["cancelled_at", "booked_at"])
     return booking
+
+
+@transaction.atomic
+def sign_up_for(
+    gym: Gym,
+    *,
+    session: ClassSession,
+    full_name: str,
+    phone: str,
+    pay_method: str = "",
+    gender: str = "",
+    invited_by: Member | None = None,
+) -> SignUp:
+    """
+    Somebody on the gym's public page picks a class and signs up for a place.
+
+    The place is held for them at once (first to ask keeps it). Raises ClassFull
+    when no place is left: somebody still at home is told it is full, while
+    reception can always let in somebody who is standing at the door. Nobody is
+    charged until reception accepts.
+    """
+    from apps.members.services import Reserved, create_signup
+
+    if session.gym_id != gym.pk:
+        raise InvalidDetails("session", "different_gym")
+    if not _is_open_for_booking(session):
+        raise TooLate("Booking for this class has closed.")
+    kind = session.class_type
+    if kind.service is None or not kind.service.is_active or not kind.service.price_rwf:
+        raise InvalidDetails("service", "not_offered")
+    locked = ClassSession.objects.select_for_update().get(pk=session.pk)
+    if places_left(locked) < 1:
+        raise ClassFull("This class is full.")
+    return create_signup(
+        gym,
+        full_name=full_name,
+        phone=phone,
+        reserved=Reserved(
+            kind=SignUpKind.CLASS_PLACE,
+            label=f"{kind.name}, {session.held_on:%a %d %b} at {session.starts_at:%H:%M}",
+            price_rwf=kind.service.price_rwf,
+            service=kind.service,
+            what_ref=session.public_id,
+            held_on=session.held_on,
+            starts_at=session.starts_at,
+        ),
+        branch=session.branch,
+        gender=gender,
+        pay_method=pay_method,
+        invited_by=invited_by,
+    )
+
+
+@transaction.atomic
+def add_at_the_door(*, by: StaffAssignment, member: Member, session: ClassSession) -> Booking:
+    """
+    Let somebody in who is standing at the door. Front-desk roles.
+
+    Allowed even when every place is taken and even after booking has closed:
+    people do not turn up, and sometimes a crowd does. The place is marked as
+    added at the door, so the owner can see how often a class overflows. This is
+    for people who are at the gym; somebody still at home is told it is full.
+    """
+    require_role(by, (Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST))
+    _same_gym(by, session)
+    _same_gym(by, member)
+    if session.is_cancelled:
+        raise InvalidDetails("session", "cancelled")
+    booking = Booking.objects.for_gym(by.gym).filter(session=session, member=member).first()
+    if booking is not None and booking.is_open:
+        return booking
+    over = places_left(session) < 1
+    if booking is None:
+        booking = Booking.objects.create(
+            gym=by.gym, session=session, member=member, added_at_door=over
+        )
+    else:
+        booking.cancelled_at = None
+        booking.booked_at = timezone.now()
+        booking.added_at_door = over
+        booking.save(update_fields=["cancelled_at", "booked_at", "added_at_door"])
+    audit.record(
+        action="class.added_at_door",
+        summary=f"{member.full_name} was let into {session.class_type.name}"
+        + (" beyond its places" if over else ""),
+        gym=by.gym,
+        actor=by.person,
+        target=booking,
+    )
+    return booking
+
+
+def add_at_the_door_by_phone(*, by: StaffAssignment, session: ClassSession, phone: str) -> Booking:
+    """Find the member by the phone number they give at the desk, and let them in."""
+    from apps.people.phones import InvalidPhoneNumber, normalize_phone
+
+    require_role(by, (Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST))
+    try:
+        standard = normalize_phone(phone)
+    except InvalidPhoneNumber:
+        raise InvalidDetails("phone", "invalid") from None
+    member = Member.objects.for_gym(by.gym).filter(person__phone=standard).first()
+    if member is None:
+        raise InvalidDetails("phone", "unknown")
+    return add_at_the_door(by=by, member=member, session=session)
 
 
 @transaction.atomic

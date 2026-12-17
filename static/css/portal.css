@@ -364,3 +364,14 @@ button.j-price:active { transform: scale(.96); }
 .j-card:not(:has(.j-price:nth-child(2))) > strong { margin: 0; flex: 1; }
 .j-card:not(:has(.j-price:nth-child(2))) .j-card-prices { flex: 0 0 46%; }
 .j-card:not(:has(.j-price:nth-child(2))) .j-card-prices .j-price { flex: 1 1 100%; }
+
+/* Times and places on the booking pages */
+.j-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.j-slot input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.j-slot span { display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 11px; border: 1px solid var(--p-line); background: var(--p-raised); font-weight: 600; cursor: pointer; }
+.j-slot input:checked + span { background: var(--j-brand); border-color: var(--j-brand); color: #fff; }
+.j-slot input:focus-visible + span { outline: 2px solid var(--j-brand-2); outline-offset: 2px; }
+.j-day { font-size: 1rem; margin: 6px 0 0; }
+.j-radio.is-full { opacity: .55; }
+a.j-price { border: 1px solid var(--p-line); background: var(--p-raised); color: var(--p-text); text-decoration: none; cursor: pointer; }
+a.j-line { text-decoration: none; }

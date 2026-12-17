@@ -1,0 +1,64 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n money assets %}
+{% block title %}{{ title }} · {{ gym.name }}{% endblock %}
+{% block content %}
+  {% comment %}
+    A massage time or a class place, asked for from the gym's public page. Pick
+    when, give a name and phone, say how you will pay. The time is held for you
+    until reception has your payment.
+  {% endcomment %}
+  <div class="j-scope" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};">
+    <p><a class="p-link small" href="{% url 'members:join' gym.public_id %}">‹ {{ gym.name }}</a></p>
+    <h1>{{ title }}</h1>
+    <p class="muted small">{{ subtitle }}</p>
+    {% if kind.what_to_expect %}<p class="small">{{ kind.what_to_expect }}</p>{% endif %}
+
+    <form method="post" class="j-form is-open" novalidate>
+      {% csrf_token %}
+      {% for error in form.non_field_errors %}<p class="p-note" role="alert">{{ error }}</p>{% endfor %}
+
+      <fieldset class="j-step">
+        {% if what == "massage" %}
+          <legend class="j-legend">{% translate "Pick a time" %}</legend>
+          {% if branches %}
+            <div class="p-tabs-in p-chips">{% for b in branches %}<a href="?branch={{ b.public_id }}&day={{ day|date:'Y-m-d' }}" {% if b == branch %}class="on"{% endif %}>{{ b.name }}</a>{% endfor %}</div>
+          {% endif %}
+          <div class="p-tabs-in p-chips">{% for d in days %}<a href="?day={{ d|date:'Y-m-d' }}{% if branch %}&branch={{ branch.public_id }}{% endif %}" {% if d == day %}class="on"{% endif %}>{{ d|date:"D j" }}</a>{% endfor %}</div>
+          <input type="hidden" name="day" value="{{ day|date:'Y-m-d' }}">
+          {% if branch %}<input type="hidden" name="branch" value="{{ branch.public_id }}">{% endif %}
+          <h2 class="j-day">{{ day|date:"l j F" }}</h2>
+          {% if slots %}
+            <div class="j-slots">
+              {% for s in slots %}<label class="j-slot"><input type="radio" name="at" value="{{ s.label }}" {% if picked == s.label %}checked{% endif %}><span>{{ s.label }}</span></label>{% endfor %}
+            </div>
+          {% else %}<p class="muted">{% translate "Nothing free on this day. Try another day." %}</p>{% endif %}
+        {% else %}
+          <legend class="j-legend">{% translate "Pick a class" %}</legend>
+          {% for row in rows %}
+            <label class="j-radio{% if not row.left %} is-full{% endif %}">
+              <input type="radio" name="session" value="{{ row.session.public_id }}" {% if not row.left %}disabled{% endif %} {% if picked == row.session.public_id|stringformat:"s" %}checked{% endif %}>
+              <span><strong>{{ row.session.held_on|date:"D j M" }} · {{ row.session.starts_at|time:"H:i" }}</strong><small>{{ row.session.minutes }} {% translate "minutes" %}{% if row.session.trainer %} · {{ row.session.trainer.staff.person.full_name }}{% endif %}</small></span>
+              <b>{% if row.left %}{% blocktranslate count n=row.left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}{% else %}{% translate "Full" %}{% endif %}</b>
+            </label>
+          {% empty %}<p class="muted">{% translate "No classes to book in the next few days." %}</p>{% endfor %}
+        {% endif %}
+
+        <p class="j-legend">{% translate "Your details" %}</p>
+        <p class="small muted j-why">{% translate "Your name and phone number are for your receipt." %}</p>
+        {% include "members/_join_field.html" with field=form.full_name required=True %}
+        {% include "members/_join_field.html" with field=form.phone required=True %}
+        <p class="j-legend">{% translate "How will you pay?" %}</p>
+        {% for e in form.pay_method.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+        {% for value, label in form.fields.pay_method.choices %}
+          <label class="j-radio j-pay"><input type="radio" name="pay_method" value="{{ value }}" {% if form.pay_method.value == value %}checked{% endif %}>
+            <span><strong>{{ label }}</strong><small>{% if value == "desk" %}{% translate "Pay when you arrive; reception finishes it for you." %}{% else %}{% translate "We show you the code with the amount, to pay from your phone." %}{% endif %}</small></span></label>
+        {% endfor %}
+        <label class="j-agree"><input type="checkbox" name="agrees" {% if form.agrees.value %}checked{% endif %}>
+          <span>{% translate "I agree to the" %} <a href="{% url 'members:join_terms' gym.public_id %}" target="_blank" rel="noopener">{% translate "terms and privacy notice" %}</a></span></label>
+        {% for e in form.agrees.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+        <p class="small muted">{% translate "Your place is held for you until reception has your payment." %}</p>
+        <div class="j-nav"><button type="submit" class="p-btn p-btn-main">{% translate "Continue" %}</button></div>
+      </fieldset>
+    </form>
+  </div>
+{% endblock %}
