@@ -753,3 +753,6 @@ table.data tfoot th, table.data tfoot td { font-weight: 600; background: var(--s
 /* "Massage" in a report: one line; click it to see each kind. */
 details.kinds > summary { cursor: pointer; font-weight: 600; }
 details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color: var(--muted); font-size: 0.84rem; }
+
+/* A line in a list with a button at the end (offers on the Discounts page). */
+.row-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }

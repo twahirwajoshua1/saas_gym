@@ -252,6 +252,21 @@ def _months_of(membership) -> int:
     return 0
 
 
+def _best_discount(member, membership, *, was_new_joiner, day=None):
+    """
+    What takes money off this sale: a promotion or a reward, never both. The
+    one that takes more off wins; a reward that is not used stays for later.
+    Returns (reward, promo_price, discount).
+    """
+    reward, reward_off = _reward_on_sale(member, membership)
+    promo = member_services.promotion_for(
+        member.gym, membership.package, day=day, new_joiner=was_new_joiner
+    )
+    if promo.promotion is not None and promo.discount_rwf > reward_off:
+        return None, promo, promo.discount_rwf
+    return reward, None, reward_off
+
+
 def _reward_on_sale(member: Member, membership):
     """The reward this sale will use, and what it takes off. (None, 0) when there is none."""
     months = _months_of(membership)
@@ -298,10 +313,15 @@ def sell_membership(
     start_date: date,
     idempotency_key,
     payment: PaymentInput | None = None,
+    promotion_day: date | None = None,
 ) -> Sale:
     """
     Sell a package to a member: create the membership and its invoice, and
     record a payment if one is given (`payment=None` means "pay later").
+
+    A promotion running today (or on `promotion_day`, for somebody who signed
+    up on their phone while it was on) takes money off, unless a reward would
+    take off more.
 
     If the same form arrives twice, the first sale is returned and nothing new
     is recorded. Raises InvalidDetails for wrong values.
@@ -320,10 +340,15 @@ def sell_membership(
         )
         return Sale(membership=line.membership, invoice=earlier, payment=first_payment)
 
+    member_services.apply_due_price_changes(by.gym)
+    package.refresh_from_db(fields=["price_rwf"])
+    was_new_joiner = member_services.is_new_joiner(member)
     membership = member_services.create_membership(
         by=by, member=member, package=package, start_date=start_date
     )
-    reward, discount = _reward_on_sale(member, membership)
+    reward, promo, discount = _best_discount(
+        member, membership, was_new_joiner=was_new_joiner, day=promotion_day
+    )
     charged = membership.price_rwf - discount
     invoice = Invoice.objects.create(
         gym=by.gym,
@@ -340,9 +365,16 @@ def sell_membership(
             f"{membership.package_name}, {membership.start_date:%d %b %Y} "
             f"to {membership.end_date:%d %b %Y}"
             + (f" ({reward.percent}% reward, {discount:,} RWF off)" if reward else "")
+            + (
+                f" ({promo.promotion.value_label}: {promo.promotion.name}, {discount:,} RWF off)"
+                if promo
+                else ""
+            )
         ),
         amount_rwf=charged,
         membership=membership,
+        promotion=promo.promotion if promo else None,
+        promotion_discount_rwf=discount if promo else 0,
     )
     if reward is not None:
         _spend_reward(by=by, reward=reward, invoice=invoice, discount=discount)
@@ -436,6 +468,7 @@ def sell_ticketbook(
     package: Package,
     idempotency_key,
     payment: PaymentInput | None = None,
+    promotion_day: date | None = None,
 ) -> Sale:
     """
     Sell a package counted in visits, for example 15 swimming tickets: create
@@ -458,21 +491,38 @@ def sell_ticketbook(
         )
         return Sale(ticketbook=line.ticketbook, invoice=earlier, payment=first_payment)
 
+    member_services.apply_due_price_changes(by.gym)
+    package.refresh_from_db(fields=["price_rwf"])
+    was_new_joiner = member_services.is_new_joiner(member)
     book = member_services.create_ticketbook(by=by, member=member, package=package)
+    promo = member_services.promotion_for(
+        by.gym, package, day=promotion_day, new_joiner=was_new_joiner
+    )
+    charged = book.price_rwf - promo.discount_rwf
     invoice = Invoice.objects.create(
         gym=by.gym,
         number=_lock_and_next_number(by.gym, "invoice"),
         member=member,
-        total_rwf=book.price_rwf,
+        total_rwf=charged,
         idempotency_key=idempotency_key,
         created_by=by.person,
     )
     InvoiceLine.objects.create(
         gym=by.gym,
         invoice=invoice,
-        description=f"{book.package_name}: {book.visits_allowed} visits, {book.expiry_label}",
-        amount_rwf=book.price_rwf,
+        description=(
+            f"{book.package_name}: {book.visits_allowed} visits, {book.expiry_label}"
+            + (
+                f" ({promo.promotion.value_label}: {promo.promotion.name}, "
+                f"{promo.discount_rwf:,} RWF off)"
+                if promo.promotion
+                else ""
+            )
+        ),
+        amount_rwf=charged,
         ticketbook=book,
+        promotion=promo.promotion,
+        promotion_discount_rwf=promo.discount_rwf,
     )
     LedgerEntry.objects.create(
         gym=by.gym,
@@ -509,6 +559,7 @@ def sell_package(
     start_date: date,
     idempotency_key,
     payment: PaymentInput | None = None,
+    promotion_day: date | None = None,
 ) -> Sale:
     """
     Sell any package. Which kind it is decides what the member gets: a
@@ -521,6 +572,7 @@ def sell_package(
             package=package,
             idempotency_key=idempotency_key,
             payment=payment,
+            promotion_day=promotion_day,
         )
     return sell_membership(
         by=by,
@@ -529,6 +581,7 @@ def sell_package(
         start_date=start_date,
         idempotency_key=idempotency_key,
         payment=payment,
+        promotion_day=promotion_day,
     )
 
 

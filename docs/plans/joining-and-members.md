@@ -84,4 +84,8 @@ one, because many people have no smartphone.
 3. Brand settings.
 4. Partner perks. Content after that.
 
+Progress (2026-12-17): step 1, discounts, brand, partner deals, the lock for
+people who are not members, and the age reminder are built. Health content
+is not built and is not advertised. English only; the page is ready to translate.
+
 Still open: questions 17–19 in `docs/open-questions.md`.

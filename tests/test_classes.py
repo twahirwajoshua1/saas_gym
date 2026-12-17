@@ -412,9 +412,9 @@ def test_the_owner_builds_a_timetable_and_the_desk_sees_it(
 
 
 def test_a_member_books_from_their_card_and_the_desk_sees_who_is_coming(
-    classes_on, session, make_member, add_staff, sign_in, client
+    classes_on, session, monthly_member, add_staff, sign_in, client
 ):
-    member = make_member()
+    member = monthly_member
     token = _card(member, classes_on)
 
     page = client.get(reverse("memberapp:card_classes", args=[token])).content.decode()
@@ -437,8 +437,10 @@ def test_a_member_books_from_their_card_and_the_desk_sees_who_is_coming(
     assert services.places_left(session) == 2
 
 
-def test_a_member_books_a_trainer_from_their_card(classes_on, trainer, branch, make_member, client):
-    member = make_member()
+def test_a_member_books_a_trainer_from_their_card(
+    classes_on, trainer, branch, monthly_member, client
+):
+    member = monthly_member
     token = _card(member, classes_on)
     weekday = (timezone.localdate() + timedelta(days=2)).weekday()
     services.set_trainer_hours(
@@ -486,9 +488,9 @@ def test_a_member_reviews_the_trainer_from_their_card_and_the_gym_sees_it(
 
 
 def test_the_card_shows_no_classes_when_the_gym_has_not_bought_the_module(
-    alpha, make_member, client
+    alpha, monthly_member, client
 ):
-    member = make_member()
+    member = monthly_member
     token = _card(member, alpha)
     card = client.get(reverse("memberapp:sessions", args=[token])).content.decode()
     assert "See the timetable" not in card
@@ -499,8 +501,25 @@ def test_another_gyms_card_cannot_book_this_gyms_class(
     classes_on, session, make_gym, add_staff, client
 ):
     bravo = make_gym("Bravo Fitness", "0788000002")
+    for code in (PAYMENTS_FINANCE, ATTENDANCE_ACCESS, TRAINING_CLASSES):
+        module_services.enable_module(gym=bravo.gym, code=code)
     theirs = members.register_member(
         by=bravo.assignment, phone="0788999111", details=MemberDetails(full_name="Outsider")
+    )
+    package = members.create_package(
+        by=bravo.assignment,
+        name="Monthly",
+        price_rwf=30000,
+        duration_count=1,
+        duration_unit="month",
+    )
+    billing.sell_membership(
+        by=bravo.assignment,
+        member=theirs,
+        package=package,
+        start_date=timezone.localdate(),
+        idempotency_key=uuid.uuid4(),
+        payment=PaymentInput(method="cash"),
     )
     token = members.create_card_link(by=bravo.assignment, member=theirs)
     answer = client.post(reverse("memberapp:card_book", args=[token, session.public_id]))

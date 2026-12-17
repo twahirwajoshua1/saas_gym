@@ -176,7 +176,7 @@ def notices_for(member: Member) -> list[dict]:
         if status.allowed and status.expiring_soon:
             add("expiry", f"Your membership ends on {end:%d %b}. Renew to keep coming.", now)
         elif status.reason == "expired":
-            add("expiry", f"Your membership ended on {end:%d %b}.", datetime.combine(end, time(8)))
+            add("expiry", f"Your membership ended on {end:%d %b}.", end)
     if status.owes_rwf > 0:
         add("payment", f"You still owe {status.owes_rwf:,} RWF.", now - timedelta(minutes=1))
 

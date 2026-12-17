@@ -11,6 +11,7 @@
         <p class="muted">{% translate "What the gym sells and what it costs. The owner sets these prices." %}</p>
       {% endif %}
     </div>
+    {% if role_is_owner %}<a class="btn" href="{% url 'members:discounts' %}">{% translate "Discounts" %}</a>{% endif %}
   </div>
 
 

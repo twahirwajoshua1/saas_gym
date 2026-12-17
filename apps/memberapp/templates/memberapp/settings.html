@@ -5,6 +5,69 @@
   <div class="page-head"><div><h1>{% translate "Members' app" %}</h1>
     <p class="sub">{% translate "How members check in, and the numbers behind streaks and invites. The starting values are only starting values: change them to what your gym wants to give." %}</p></div></div>
   {% include "components/messages.html" %}
+  <details class="card fold" {% if brand.is_default %}open{% endif %}>
+    <summary><span><strong>{% translate "How your gym looks" %}</strong>
+      <span class="sub">{% translate "Your colour, logo and photos on the page people open from your QR code, and on members' cards." %}</span></span></summary>
+    <div class="stack">
+      <form method="post" action="{% url 'memberapp:brand_colour_save' %}" class="stack">
+        {% csrf_token %}
+        <div class="field"><label for="bc">{% translate "Your colour" %}</label>
+          <input id="bc" type="color" name="brand_colour" value="{{ brand.colour }}" style="width:64px;height:40px;padding:2px">
+          <p class="help muted small">{% translate "Pick a dark colour, so white writing can be read on it. A colour that is too light is refused." %}</p></div>
+        <div class="form-actions"><button class="btn btn-small btn-primary" type="submit">{% translate "Save colour" %}</button>
+          {% if not brand.is_default %}<button class="btn btn-small" type="submit" name="reset" value="1">{% translate "Use the starting colour" %}</button>{% endif %}</div>
+      </form>
+      <form method="post" action="{% url 'memberapp:brand_logo_save' %}" enctype="multipart/form-data" class="stack">
+        {% csrf_token %}
+        <div class="field"><label for="lg">{% translate "Your logo" %}</label>
+          {% if brand.has_logo %}<img src="{% url 'members:join_logo' gym.public_id %}" alt="" style="height:56px;display:block;margin-bottom:8px;border-radius:8px">{% endif %}
+          <input id="lg" type="file" name="logo" accept="image/*"></div>
+        <div class="form-actions"><button class="btn btn-small" type="submit">{% translate "Save logo" %}</button>
+          {% if brand.has_logo %}<button class="btn btn-small" type="submit" name="remove" value="1">{% translate "Remove logo" %}</button>{% endif %}</div>
+      </form>
+      <div class="field"><label>{% blocktranslate with n=max_photos %}Photos of your gym (up to {{ n }}){% endblocktranslate %}</label>
+        <p class="help muted small">{% translate "The first is the big picture at the top. Use real photos of your own floor, taken in daylight: three or four are plenty. People trust what they will really see." %}</p>
+        <div class="fac-grid">
+          {% for photo in brand.photos %}
+            <form method="post" action="{% url 'memberapp:gym_photo_remove' photo %}">{% csrf_token %}
+              <img src="{% url 'members:join_photo' gym.public_id photo %}" alt="" style="width:140px;height:80px;object-fit:cover;border-radius:8px;display:block">
+              <button class="btn btn-small" type="submit">{% translate "Remove" %}</button></form>
+          {% endfor %}
+        </div>
+      </div>
+      {% if brand.photos|length < max_photos %}
+        <form method="post" action="{% url 'memberapp:gym_photo_add' %}" enctype="multipart/form-data" class="stack">
+          {% csrf_token %}
+          <div class="field"><input type="file" name="photo" accept="image/*" aria-label="{% translate 'Add a photo' %}"></div>
+          <div class="form-actions"><button class="btn btn-small" type="submit">{% translate "Add photo" %}</button></div>
+        </form>
+      {% endif %}
+    </div>
+  </details>
+  <details class="card fold">
+    <summary><span><strong>{% translate "Deals from partners" %}</strong>
+      <span class="sub">{% translate "A fair price on chicken, a discount at a shop: agree it with the partner, write it here, and members with an active membership see it in their app." %}</span></span></summary>
+    <div class="stack">
+      {% for deal in deals %}
+        <form method="post" action="{% url 'memberapp:deal_stop' deal.public_id %}" class="row-line">{% csrf_token %}
+          <div><strong>{{ deal.partner }}: {{ deal.title }}</strong>
+            <div class="small muted">{% if deal.code %}{% translate "Code" %} {{ deal.code }} · {% endif %}{% if deal.valid_until %}{% blocktranslate with day=deal.valid_until|date:"j M Y" %}until {{ day }}{% endblocktranslate %}{% else %}{% translate "no end date" %}{% endif %}</div></div>
+          <button class="btn btn-small" type="submit">{% translate "Stop" %}</button></form>
+      {% endfor %}
+      <form method="post" action="{% url 'memberapp:deal_add' %}" class="stack">
+        {% csrf_token %}
+        <div class="field"><label for="dp">{% translate "Who is it from" %}</label><input id="dp" name="partner" maxlength="80" required placeholder="{% translate 'Fresh Poultry Ltd' %}"></div>
+        <div class="field"><label for="dt">{% translate "What members get" %}</label><input id="dt" name="title" maxlength="100" required placeholder="{% translate '15% off a whole chicken' %}"></div>
+        <div class="field"><label for="dd">{% translate "Details (optional)" %}</label><input id="dd" name="details" maxlength="300"></div>
+        <div class="form-row">
+          <div class="field"><label for="dc">{% translate "Code to show (optional)" %}</label><input id="dc" name="code" maxlength="30"></div>
+          <div class="field"><label for="du">{% translate "Last day (optional)" %}</label><input id="du" name="valid_until" type="date"></div>
+        </div>
+        <div class="form-actions"><button class="btn btn-small btn-primary" type="submit">{% translate "Add the deal" %}</button></div>
+      </form>
+      <p class="small muted">{% translate "The system does not talk to the partner or check the code. Members show it, the partner decides." %}</p>
+    </div>
+  </details>
   <details class="card fold">
     <summary><span><strong>{% translate "Places and the invite picture" %}</strong></span></summary>
     <div class="stack">

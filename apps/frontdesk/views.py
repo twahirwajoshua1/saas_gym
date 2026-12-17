@@ -423,6 +423,8 @@ def signup_accept(request, public_id):
                     method=data["method"],
                     amount_rwf=None if data["pay_now"] == PayNow.FULL else data["amount_rwf"],
                 ),
+                # An offer that was on when they signed up still counts at the desk.
+                promotion_day=timezone.localtime(signup.created_at).date(),
             )
         except member_services.AlreadyMember:
             messages.error(request, _("This phone is already a member here."))

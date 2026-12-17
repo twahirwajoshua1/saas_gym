@@ -1,0 +1,30 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% comment %}
+  What somebody sees on a members-only page when they have not paid, or their
+  package has ended. Their history is still theirs; renewing is one tap.
+{% endcomment %}
+{% block page_title %}{% translate "Members only" %} · {{ gym_name }}{% endblock %}
+{% block content %}
+  <div class="stack">
+    <section class="p-card j-done">
+      <span class="j-tick" aria-hidden="true">🔒</span>
+      {% if had_one %}
+        <h1>{% translate "Your membership has ended" %}</h1>
+        <p class="muted">{% translate "Renew to book classes, train with the app and invite friends. Everything you did here is kept." %}</p>
+      {% else %}
+        <h1>{% translate "Waiting for your first membership" %}</h1>
+        <p class="muted">{% translate "This opens once reception has confirmed your payment. Until then your card and your history are here." %}</p>
+      {% endif %}
+      {% if can_renew %}
+        <a class="p-btn p-btn-main" href="{% url 'memberapp:card_renew' token %}">{% if had_one %}{% translate "Renew" %}{% else %}{% translate "See what you can join with" %}{% endif %}</a>
+      {% endif %}
+    </section>
+    <section class="p-card">
+      <h2>{% translate "Still yours" %}</h2>
+      <p><a href="{% url 'memberapp:progress' token %}">{% translate "Your progress and streak history" %}</a></p>
+      <p><a href="{% url 'memberapp:payments' token %}">{% translate "Your payments and receipts" %}</a></p>
+      <p><a href="{% url 'memberapp:card' token %}">{% translate "Your card" %}</a></p>
+    </section>
+  </div>
+{% endblock %}

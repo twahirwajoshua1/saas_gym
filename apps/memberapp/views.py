@@ -7,7 +7,8 @@ card lookup (see members.services.gym_id_for_card). Only then is the database
 told which gym this request acts for, exactly as signing in does for staff.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
+from functools import wraps
 from urllib.parse import quote
 
 from django.contrib import messages
@@ -118,6 +119,32 @@ def _portal(request, template, member, tab, **extra):
     response = _private(render(request, template, context))
     _remember(response, request, member.card_token)
     return response
+
+
+def for_active_members(view):
+    """
+    Wrap a member-app page that only members use. Somebody who joined and has
+    not paid, or whose package has ended, sees their history and a Renew button
+    instead (decision 0043): being a member is what paying buys.
+    """
+
+    @wraps(view)
+    def wrapper(request, token, *args, **kwargs):
+        member = _member_for_token(token)
+        if members.is_active_member(member):
+            return view(request, token, *args, **kwargs)
+        return _portal(
+            request,
+            "memberapp/locked.html",
+            member,
+            "membership",
+            gym_name=member.gym.name,
+            had_one=members.memberships_for(member).exists()
+            or members.ticketbooks_for(member).exists(),
+            can_renew=bool(services.renewal_choices(member)),
+        )
+
+    return wrapper
 
 
 @require_GET
@@ -299,6 +326,34 @@ def card_renew_confirm(request, token, public_id):
     )
 
 
+AGE_SKIP = "age_skip"
+
+
+@require_POST
+def age_reminder(request, token):
+    """
+    The reminder shown above the classes when the member never gave their age.
+    Save fills it in; Skip hides it for two weeks. Either way the member goes
+    back to the classes, and booking was never blocked.
+    """
+    member = _member_for_token(token)
+    response = redirect("memberapp:card_classes", token=token)
+    if request.POST.get("skip"):
+        response.set_cookie(AGE_SKIP, "1", max_age=14 * 86400, samesite="Lax")
+        return response
+    try:
+        member_portal.add_age_and_gender(
+            member=member,
+            gender=request.POST.get("gender", ""),
+            date_of_birth=_date_or_none(request.POST.get("date_of_birth")),
+        )
+        messages.success(request, _("Thank you. Your trainers can now suit classes to you."))
+    except members.InvalidDetails as problem:
+        text = PROFILE_ERRORS.get((problem.field, problem.reason), "Please check what you typed.")
+        messages.error(request, _(text))
+    return response
+
+
 @require_GET
 def card_classes(request, token):
     """The week's classes, with the member's own places marked."""
@@ -329,6 +384,8 @@ def card_classes(request, token):
         "memberapp/classes.html",
         member,
         "profile",
+        ask_age=member.date_of_birth is None and request.COOKIES.get(AGE_SKIP) != "1",
+        genders=Gender.choices,
         card=services.card_summary(member),
         token=token,
         days=days,
@@ -900,6 +957,133 @@ def sessions(request, token):
 
 # --- The owner's settings for the members' app --------------------------------
 
+BRAND_ERRORS = {
+    ("brand_colour", "invalid"): "Choose a colour from the colour box.",
+    (
+        "brand_colour",
+        "too_light",
+    ): "That colour is too light for white writing on it. Choose a darker one.",
+    ("logo", "not_a_picture"): "That is not a usable picture. Try another.",
+    ("logo", "too_big"): "That picture is too big. Try a smaller one.",
+    ("logo", "required"): "Choose a picture first.",
+    ("photo", "not_a_picture"): "That is not a usable picture. Try another.",
+    ("photo", "too_big"): "That picture is too big. Try a smaller one.",
+    ("photo", "required"): "Choose a picture first.",
+    ("photo", "too_many"): "You can keep up to 5 photos. Remove one first.",
+    ("photo", "unknown"): "That photo is already gone.",
+}
+
+
+DEAL_ERRORS = {
+    ("partner", "required"): "Write who the deal is from.",
+    ("title", "required"): "Write what members get.",
+    ("partner", "too_long"): "The partner's name is too long.",
+    ("title", "too_long"): "Keep what members get to 100 letters.",
+    ("details", "too_long"): "Keep the details to 300 letters.",
+    ("code", "too_long"): "The code can have up to 30 letters.",
+    ("valid_until", "in_the_past"): "The last day cannot be in the past.",
+    ("deal", "unknown"): "That deal is already gone.",
+}
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def deal_add(request):
+    data = request.POST
+    try:
+        until = date.fromisoformat(data["valid_until"]) if data.get("valid_until") else None
+    except ValueError:
+        messages.error(request, _("That date is not usable."))
+        return redirect("memberapp:settings")
+    try:
+        member_portal.create_deal(
+            by=request.assignment,
+            partner=data.get("partner", ""),
+            title=data.get("title", ""),
+            details=data.get("details", ""),
+            code=data.get("code", ""),
+            valid_until=until,
+        )
+    except members.InvalidDetails as problem:
+        messages.error(request, _(DEAL_ERRORS.get((problem.field, problem.reason), "Check it.")))
+    else:
+        messages.success(request, _("The deal is added. Members with an active membership see it."))
+    return redirect("memberapp:settings")
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def deal_stop(request, public_id):
+    try:
+        member_portal.stop_deal(by=request.assignment, public_id=public_id)
+    except members.InvalidDetails as problem:
+        messages.error(request, _(DEAL_ERRORS.get((problem.field, problem.reason), "Check it.")))
+    else:
+        messages.success(request, _("The deal has been stopped."))
+    return redirect("memberapp:settings")
+
+
+def _brand_done(request, action, ok):
+    try:
+        action()
+    except members.InvalidDetails as problem:
+        messages.error(request, _(BRAND_ERRORS.get((problem.field, problem.reason), "Check it.")))
+    else:
+        messages.success(request, ok)
+    return redirect("memberapp:settings")
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def brand_colour_save(request):
+    colour = "" if "reset" in request.POST else request.POST.get("brand_colour", "")
+    return _brand_done(
+        request,
+        lambda: member_portal.save_brand_colour(by=request.assignment, colour=colour),
+        _("Colour saved."),
+    )
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def brand_logo_save(request):
+    if "remove" in request.POST:
+        return _brand_done(
+            request, lambda: member_portal.remove_logo(by=request.assignment), _("Logo removed.")
+        )
+    upload = request.FILES.get("logo")
+    return _brand_done(
+        request,
+        lambda: member_portal.save_logo(
+            by=request.assignment, data=upload.read() if upload else b""
+        ),
+        _("Logo saved."),
+    )
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def gym_photo_add(request):
+    upload = request.FILES.get("photo")
+    return _brand_done(
+        request,
+        lambda: member_portal.add_gym_photo(
+            by=request.assignment, data=upload.read() if upload else b""
+        ),
+        _("Photo added."),
+    )
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def gym_photo_remove(request, public_id):
+    return _brand_done(
+        request,
+        lambda: member_portal.remove_gym_photo(by=request.assignment, public_id=public_id),
+        _("Photo removed."),
+    )
+
+
 SETTING_ERRORS = {
     ("referral_percent", "out_of_range"): "The invite discount must be between 0 and 100.",
     ("friend_percent", "out_of_range"): "The friend discount must be between 0 and 100.",
@@ -955,6 +1139,9 @@ def settings(request):
         "memberapp/settings.html",
         {
             "rules": rules,
+            "brand": member_portal.brand_for(request.gym),
+            "deals": member_portal.deals_for_owner(request.gym),
+            "max_photos": member_portal.MAX_GYM_PHOTOS,
             "branches": branches,
             "notes": member_portal.announcements(request.gym),
         },

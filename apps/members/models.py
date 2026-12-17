@@ -638,6 +638,12 @@ class PortalSettings(GymOwnedModel):
     # The picture on the Invite page: a photo the gym chose (a small JPEG).
     invite_photo = models.BinaryField(null=True, blank=True)
 
+    # How the gym looks on its joining page and on members' cards: one colour
+    # (a dark one, so white text can be read on it) and a logo. Empty: the
+    # starting colours. The gym's own photos are GymPhoto rows.
+    brand_colour = models.CharField(max_length=7, blank=True)
+    logo = models.BinaryField(null=True, blank=True)
+
     # How members reach and pay the gym from their app. The gym's own phone and
     # mobile money; nothing is connected to a provider.
     contact_phone = models.CharField(max_length=16, blank=True)
@@ -828,3 +834,135 @@ class PhoneChangeRequest(GymOwnedModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class PromotionKind(models.TextChoices):
+    PERCENT = "percent", "Percent off"
+    AMOUNT = "amount", "Francs off"
+
+
+class Promotion(GymOwnedModel):
+    """
+    An offer the gym runs for a while: a percentage or an amount of francs
+    off chosen packages (or all of them), for everyone or only for people who
+    have never bought anything here. It ends on its own date.
+
+    Never deleted. Stopping one sets `stopped_at`, so every invoice that used
+    it still points at what it was. A permanent change of price is not a
+    promotion: it is a PriceChange, and the new price simply becomes the price.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=7, choices=PromotionKind.choices)
+    # A percentage (1 to 90) or an amount in whole francs, depending on kind.
+    value = models.PositiveIntegerField()
+    # False: only the packages in PromotionPackage. True: every package.
+    all_packages = models.BooleanField(default=False)
+    new_joiners_only = models.BooleanField(default=False)
+    starts_on = models.DateField()
+    ends_on = models.DateField()  # the last day
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-starts_on", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(ends_on__gte=models.F("starts_on")),
+                name="promotion_ends_after_it_starts",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(value__gt=0), name="promotion_value_is_positive"
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def runs_on(self, day) -> bool:
+        return self.stopped_at is None and self.starts_on <= day <= self.ends_on
+
+    @property
+    def value_label(self) -> str:
+        if self.kind == PromotionKind.PERCENT:
+            return f"{self.value}% off"
+        return f"{self.value:,} RWF off"
+
+
+class PromotionPackage(GymOwnedModel):
+    """One package a promotion is for."""
+
+    promotion = models.ForeignKey(Promotion, on_delete=models.PROTECT, related_name="package_links")
+    package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["promotion", "package"], name="one_row_per_promotion_package"
+            ),
+        ]
+
+
+class PriceChange(GymOwnedModel):
+    """
+    A package's price changing on a date the owner chose, for example 35,000
+    becoming 30,000 on the 1st of January.
+
+    Nothing runs overnight: the change is applied the first time anything
+    reads the gym's prices on or after that day (apply_due_price_changes), and
+    the audit log says so. Sales already made keep the price they were made at.
+    """
+
+    package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name="+")
+    old_price_rwf = models.PositiveIntegerField(null=True, blank=True)  # set when applied
+    new_price_rwf = models.PositiveIntegerField()
+    effective_on = models.DateField()
+    applied_at = models.DateTimeField(null=True, blank=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["effective_on", "id"]
+
+
+class GymPhoto(GymOwnedModel):
+    """
+    One of the gym's own photos (up to five), shown on its joining page: the
+    first is the cover, the rest a strip to scroll. Kept in the database, like
+    member photos, so they share the gym isolation and the backups. Never a
+    stock photo: people trust what they will really see when they walk in.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    content = models.BinaryField()
+    uploaded_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+
+class MemberDeal(GymOwnedModel):
+    """
+    A price or perk a partner gives the gym's members, for example a poultry
+    company's fair price on chicken. The gym agrees it with the partner and
+    writes it here; only members with an active membership see it, with the
+    code to show at the partner. The system does not talk to the partner or
+    check the code: it is shown, nothing more.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    partner = models.CharField(max_length=80)
+    title = models.CharField(max_length=100)
+    details = models.CharField(max_length=300, blank=True)
+    code = models.CharField(max_length=30, blank=True)
+    valid_until = models.DateField(null=True, blank=True)  # the last day; empty: no end
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]

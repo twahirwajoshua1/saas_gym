@@ -36,7 +36,7 @@
     var label = radio.closest("label");
     var small = label.querySelector("small");
     note.querySelector("span").textContent = "\u2713 " + label.querySelector("strong").textContent +
-      (small ? " \u00b7 " + small.textContent : "") + " \u00b7 " + label.querySelector("b").textContent;
+      (small ? " \u00b7 " + small.textContent : "") + " \u00b7 " + (label.querySelector(".j-now") || label.querySelector("b")).textContent;
     note.hidden = false;
   }
 

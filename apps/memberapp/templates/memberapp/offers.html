@@ -21,6 +21,18 @@
       <strong>{% blocktranslate with p=r.percent %}{{ p }}% off one month{% endblocktranslate %}</strong>
       <p class="small muted">{% if r.kind == "invite" %}{% translate "Because a friend you invited joined." %}{% elif r.kind == "friend" %}{% translate "A welcome gift for joining with a friend." %}{% else %}{% translate "For keeping your streak going." %}{% endif %} {% translate "Taken off the next time you renew a monthly membership." %}</p></section>
   {% endfor %}
+  {% for d in deals %}
+    <section class="p-card p-offer"><span class="p-tag">{{ d.partner }}</span>
+      <strong>{{ d.title }}</strong>
+      {% if d.details %}<p class="small muted">{{ d.details }}</p>{% endif %}
+      {% if d.code %}<p class="small">{% translate "Show this code:" %} <strong>{{ d.code }}</strong></p>{% endif %}
+      {% if d.valid_until %}<p class="small muted">{% blocktranslate with day=d.valid_until|date:"j M Y" %}Until {{ day }}{% endblocktranslate %}</p>{% endif %}</section>
+  {% endfor %}
+  {% if deals_exist and not deals %}
+    <section class="p-card"><span class="p-tag">{% translate "Member deals" %}</span>
+      <strong>{% translate "Deals from our partners are for members with an active membership." %}</strong>
+      <p class="small muted">{% translate "Renew at reception and they appear here." %}</p></section>
+  {% endif %}
   {% for a in announcements %}
     <section class="p-card"><span class="p-tag">{{ a.created_at|date:"j M" }}</span><p style="margin:0">{{ a.text }}</p></section>
   {% endfor %}
@@ -29,7 +41,7 @@
       <strong>{% blocktranslate with p=friend_percent %}Your friend gets {{ p }}% off their first month.{% endblocktranslate %}</strong>
       <p class="small muted">{% blocktranslate with p=referral_percent %}You get {{ p }}% off a month when they join.{% endblocktranslate %}</p></a>
   {% endif %}
-  {% if not rewards and not announcements and not welcome_back and not birthday and not new_month and not friend_percent and not referral_percent %}
+  {% if not rewards and not deals and not deals_exist and not announcements and not welcome_back and not birthday and not new_month and not friend_percent and not referral_percent %}
     <div class="p-card"><p class="muted">{% translate "Nothing new yet. Deals and events from your gym will show up here." %}</p></div>
   {% endif %}
 {% endblock %}

@@ -9,7 +9,9 @@
     member", opens two short steps (static/js/join.js). Without a script every
     part is simply shown and the form still works.
   {% endcomment %}
-  <header class="j-cover">
+  <div class="j-scope" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};">
+  <header class="j-cover{% if brand.photos %} has-photo{% endif %}"{% if brand.photos %} style="--j-photo: url('{% url 'members:join_photo' gym.public_id brand.photos.0 %}')"{% endif %}>
+    {% if brand.has_logo %}<img class="j-logo" src="{% url 'members:join_logo' gym.public_id %}" alt="">{% endif %}
     <p class="j-kicker">{% translate "Welcome to" %}</p>
     <h1>{{ gym.name }}</h1>
     <p class="j-facts">
@@ -42,6 +44,12 @@
       </div>
     </section>
 
+    {% if brand.photos|length > 1 %}
+      <section class="j-gallery" aria-label="{% blocktranslate with g=gym.name %}Inside {{ g }}{% endblocktranslate %}">
+        {% for photo in brand.photos|slice:"1:" %}<img src="{% url 'members:join_photo' gym.public_id photo %}" alt="" loading="lazy">{% endfor %}
+      </section>
+    {% endif %}
+
     {# --- Prices: two tables with the same columns ------------------------- #}
     {% if offer.facility_rows %}
       <section class="p-card j-table-card">
@@ -64,7 +72,7 @@
         {% for package in offer.other %}
           <button type="button" class="j-line" data-pick="{{ package.public_id }}">
             <span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span>
-            <b>{{ package.price_rwf|thousands }}</b>
+            <b>{% if package.offer.promotion %}<s>{{ package.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ package.offer.price_rwf|thousands }}</span></b>
           </button>
         {% endfor %}
       </section>
@@ -78,7 +86,7 @@
           <button type="button" class="j-line" data-pick="{{ ticket.public_id }}">
             <span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong>
               <small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}{% if ticket.expires %} · {% blocktranslate with d=ticket.duration_label %}use within {{ d }}{% endblocktranslate %}{% endif %}</small></span>
-            <b>{{ ticket.price_rwf|thousands }}</b>
+            <b>{% if ticket.offer.promotion %}<s>{{ ticket.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ ticket.offer.price_rwf|thousands }}</span></b>
           </button>
         {% endfor %}
       </section>
@@ -111,19 +119,19 @@
       {% with chosen=form.package.value|stringformat:"s" %}
         {% for row in offer.facility_rows %}{% for cell in row.cells %}{% if cell.can_pick %}
           <label class="j-radio"><input type="radio" name="package" value="{{ cell.package.public_id }}" {% if chosen == cell.package.public_id|stringformat:"s" %}checked{% endif %}>
-            <span><strong>{{ row.name }}</strong><small>{{ cell.package.rule_label }}</small></span><b>{{ cell.price_rwf|thousands }} RWF</b></label>
+            <span><strong>{{ row.name }}</strong><small>{{ cell.package.rule_label }}</small></span><b>{% if cell.was_rwf %}<s>{{ cell.was_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ cell.price_rwf|thousands }} RWF</span></b></label>
         {% endif %}{% endfor %}{% endfor %}
         {% for row in offer.package_rows %}{% for cell in row.cells %}{% if cell.can_pick %}
           <label class="j-radio"><input type="radio" name="package" value="{{ cell.package.public_id }}" {% if chosen == cell.package.public_id|stringformat:"s" %}checked{% endif %}>
-            <span><strong>{{ row.name }}</strong><small>{{ cell.package.rule_label }}</small></span><b>{{ cell.price_rwf|thousands }} RWF</b></label>
+            <span><strong>{{ row.name }}</strong><small>{{ cell.package.rule_label }}</small></span><b>{% if cell.was_rwf %}<s>{{ cell.was_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ cell.price_rwf|thousands }} RWF</span></b></label>
         {% endif %}{% endfor %}{% endfor %}
         {% for package in offer.other %}
           <label class="j-radio"><input type="radio" name="package" value="{{ package.public_id }}" {% if chosen == package.public_id|stringformat:"s" %}checked{% endif %}>
-            <span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span><b>{{ package.price_rwf|thousands }} RWF</b></label>
+            <span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span><b>{% if package.offer.promotion %}<s>{{ package.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ package.offer.price_rwf|thousands }} RWF</span></b></label>
         {% endfor %}
         {% for ticket in offer.tickets %}
           <label class="j-radio"><input type="radio" name="package" value="{{ ticket.public_id }}" {% if chosen == ticket.public_id|stringformat:"s" %}checked{% endif %}>
-            <span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong><small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b>{{ ticket.price_rwf|thousands }} RWF</b></label>
+            <span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong><small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b>{% if ticket.offer.promotion %}<s>{{ ticket.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ ticket.offer.price_rwf|thousands }} RWF</span></b></label>
         {% endfor %}
       {% endwith %}
       <button type="button" class="p-btn p-btn-main" data-next>{% translate "Next" %}</button>
@@ -166,6 +174,7 @@
 
   <div class="j-dock" id="j-dock">
     <button type="button" class="p-btn p-btn-main" id="j-open">{% translate "Become a member" %}</button>
+  </div>
   </div>
   <script src="{% static 'js/join.js' %}" defer></script>
 {% endblock %}

@@ -13,7 +13,7 @@
           {% for cell in row.cells %}
             <td>
               {% if cell.can_pick %}
-                <button type="button" class="j-price{% if cell.popular %} is-popular{% endif %}" data-pick="{{ cell.package.public_id }}">{% if cell.popular %}<em>{% translate "Most popular" %}</em>{% endif %}{{ cell.price_rwf|thousands }}</button>
+                <button type="button" class="j-price{% if cell.popular %} is-popular{% endif %}" data-pick="{{ cell.package.public_id }}">{% if cell.popular %}<em>{% translate "Most popular" %}</em>{% endif %}{% if cell.was_rwf %}<s>{{ cell.was_rwf|thousands }}</s>{% endif %}<span class="j-now">{{ cell.price_rwf|thousands }}</span></button>
               {% elif cell.price_rwf %}
                 <span class="j-price is-day">{{ cell.price_rwf|thousands }}</span>
               {% else %}

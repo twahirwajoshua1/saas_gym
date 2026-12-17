@@ -97,6 +97,15 @@ class InvoiceLine(GymOwnedModel):
     service = models.ForeignKey(
         Service, null=True, blank=True, on_delete=models.PROTECT, related_name="invoice_lines"
     )
+    # Set when a promotion took money off this line: which one, and how much.
+    promotion = models.ForeignKey(
+        "members.Promotion",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="invoice_lines",
+    )
+    promotion_discount_rwf = models.PositiveIntegerField(default=0)
 
     def __str__(self):
         return self.description

@@ -33,6 +33,10 @@ from apps.members.models import (
     Package,
     PackageKind,
     PackageService,
+    PriceChange,
+    Promotion,
+    PromotionKind,
+    PromotionPackage,
     Service,
     SignUp,
     SignUpPay,
@@ -691,6 +695,16 @@ def cancellable_memberships(member: Member, on: date | None = None):
     """
     day = on or timezone.localdate()
     return memberships_for(member).filter(cancelled_at__isnull=True, end_date__gte=day)
+
+
+def is_active_member(member: Member, on: date | None = None) -> bool:
+    """
+    Has paid for something that has not run out: a membership not yet over
+    (even one that starts later), or tickets with visits left. This is what
+    "member" means; everybody else is a person who joined and has not paid, or
+    whose package ended (decision 0043).
+    """
+    return cancellable_memberships(member, on).exists() or bool(usable_ticketbooks(member, on))
 
 
 def current_membership(member: Member, on: date | None = None) -> Membership | None:
@@ -1583,6 +1597,9 @@ class JoinCell:
     price_rwf: int | None
     package: Package | None = None
     popular: bool = False
+    # The price before an offer, when one is taking money off (shown struck through).
+    was_rwf: int | None = None
+    offer_name: str = ""
 
     @property
     def can_pick(self) -> bool:
@@ -1617,16 +1634,32 @@ def join_page(gym: Gym) -> dict:
     # massages stay out of the tables and are listed under them.
     plain_massage = [s for s in services_on if s.name.strip().lower() == "massage"]
     all_ids = frozenset(s.pk for s in services_on if s.pk not in massage_ids)
+    apply_due_price_changes(gym)
     popular = _most_popular(gym)
     owned = _single_service_packages(gym)
+    running = running_promotions(gym)
+    # Somebody opening this page has no membership yet: offers for new joiners count.
+    offers = {}
+
+    def offer_of(package):
+        if package.pk not in offers:
+            offers[package.pk] = promotion_for(gym, package, running=running)
+            package.offer = offers[package.pk]  # for the lists under the tables
+        return offers[package.pk]
+
     columns = (JOIN_DAY,) + GRID_LENGTHS
 
     def cell(key, package):
+        if package is None:
+            return JoinCell(key=key, price_rwf=None)
+        offer = offer_of(package)
         return JoinCell(
             key=key,
-            price_rwf=package.price_rwf if package else None,
+            price_rwf=offer.price_rwf,
             package=package,
-            popular=bool(package and package.pk == popular),
+            popular=package.pk == popular,
+            was_rwf=offer.list_price_rwf if offer.promotion else None,
+            offer_name=offer.promotion.name if offer.promotion else "",
         )
 
     facility_rows = []
@@ -1675,6 +1708,8 @@ def join_page(gym: Gym) -> dict:
         for ids in sorted(by_set, key=lambda ids: (len(ids), names[ids]))
     ]
     # No member count: anybody can open this page, competitors included.
+    for package in tickets + other:
+        offer_of(package)
     return {
         "columns": [label for _key, _count, _unit, label in columns],
         "facility_rows": facility_rows,
@@ -1712,7 +1747,276 @@ def _most_popular(gym: Gym) -> int | None:
 
 
 def packages_on_sale(gym: Gym):
+    apply_due_price_changes(gym)
     return Package.objects.for_gym(gym).filter(is_active=True).prefetch_related("included_services")
+
+
+# --- Price changes and promotions (decision 0042) ------------------------------
+
+# A promotion never makes anything free: "coming just for free" is not an offer
+# the system will make, so a discount is capped at this share of the price.
+MAX_PROMOTION_PERCENT = 90
+
+
+@dataclass(frozen=True)
+class PromoPrice:
+    """What a package costs a person right now, and the promotion behind it, if any."""
+
+    list_price_rwf: int
+    discount_rwf: int = 0
+    promotion: Promotion | None = None
+
+    @property
+    def price_rwf(self) -> int:
+        return self.list_price_rwf - self.discount_rwf
+
+
+def _discount_of(promotion: Promotion, price_rwf: int) -> int:
+    off = (
+        price_rwf * promotion.value // 100
+        if promotion.kind == PromotionKind.PERCENT
+        else promotion.value
+    )
+    return max(0, min(off, price_rwf * MAX_PROMOTION_PERCENT // 100))
+
+
+def is_new_joiner(member: Member) -> bool:
+    """Has never bought a membership or tickets here. Ask before a sale is made."""
+    return (
+        not Membership.objects.for_gym(member.gym).filter(member=member).exists()
+        and not Ticketbook.objects.for_gym(member.gym).filter(member=member).exists()
+    )
+
+
+def running_promotions(gym: Gym, day: date | None = None) -> list[tuple[Promotion, set[int]]]:
+    """The promotions on today, each with the ids of the packages it covers (empty: all)."""
+    day = day or timezone.localdate()
+    found = (
+        Promotion.objects.for_gym(gym)
+        .filter(stopped_at__isnull=True, starts_on__lte=day, ends_on__gte=day)
+        .prefetch_related("package_links")
+    )
+    return [(promo, {link.package_id for link in promo.package_links.all()}) for promo in found]
+
+
+def promotion_for(
+    gym: Gym,
+    package: Package,
+    *,
+    day: date | None = None,
+    new_joiner: bool = True,
+    running=None,
+) -> PromoPrice:
+    """
+    The best promotion for this package, for this kind of buyer, on this day.
+    Promotions do not add up: the one that takes most off applies. `running` is
+    for a page pricing many packages at once.
+    """
+    best = PromoPrice(list_price_rwf=package.price_rwf)
+    for promo, ids in running if running is not None else running_promotions(gym, day):
+        if promo.new_joiners_only and not new_joiner:
+            continue
+        if not promo.all_packages and package.pk not in ids:
+            continue
+        off = _discount_of(promo, package.price_rwf)
+        if off > best.discount_rwf:
+            best = PromoPrice(package.price_rwf, off, promo)
+    return best
+
+
+def _clean_day(value, field):
+    if not isinstance(value, date):
+        raise InvalidDetails(field, "invalid")
+    return value
+
+
+@transaction.atomic
+def create_promotion(
+    *,
+    by: StaffAssignment,
+    name: str,
+    kind: str,
+    value: int,
+    starts_on: date,
+    ends_on: date,
+    packages=(),
+    all_packages: bool = False,
+    new_joiners_only: bool = False,
+) -> Promotion:
+    """Start an offer. Owner only. It runs from its first day to its last, then stops by itself."""
+    require_role(by, OWNER_ONLY)
+    name = _clean_text(name)
+    if not name or len(name) > 80:
+        raise InvalidDetails("name", "required")
+    if kind not in PromotionKind.values:
+        raise InvalidDetails("kind", "invalid")
+    top = MAX_PROMOTION_PERCENT if kind == PromotionKind.PERCENT else MAX_PRICE_RWF
+    if not isinstance(value, int) or not 0 < value <= top:
+        raise InvalidDetails("value", "out_of_range")
+    starts_on, ends_on = _clean_day(starts_on, "starts_on"), _clean_day(ends_on, "ends_on")
+    if ends_on < starts_on or ends_on < timezone.localdate():
+        raise InvalidDetails("ends_on", "before_start")
+    chosen = []
+    if not all_packages:
+        chosen = list({p.pk: p for p in packages}.values())
+        if not chosen:
+            raise InvalidDetails("packages", "required")
+        for package in chosen:
+            _same_gym(by, package)
+    promotion = Promotion.objects.create(
+        gym=by.gym,
+        name=name,
+        kind=kind,
+        value=value,
+        all_packages=all_packages,
+        new_joiners_only=new_joiners_only,
+        starts_on=starts_on,
+        ends_on=ends_on,
+        created_by=by.person,
+    )
+    for package in chosen:
+        PromotionPackage.objects.create(gym=by.gym, promotion=promotion, package=package)
+    audit.record(
+        action="promotion.created",
+        summary=(
+            f"Offer '{name}' ({promotion.value_label}) from {starts_on:%d %b %Y} "
+            f"to {ends_on:%d %b %Y}"
+        ),
+        gym=by.gym,
+        actor=by.person,
+        target=promotion,
+        details={"all_packages": all_packages, "new_joiners_only": new_joiners_only},
+    )
+    return promotion
+
+
+@transaction.atomic
+def stop_promotion(*, by: StaffAssignment, promotion: Promotion) -> Promotion:
+    """End an offer today. Owner only. Invoices that used it still point at it."""
+    require_role(by, OWNER_ONLY)
+    _same_gym(by, promotion)
+    if promotion.stopped_at is None:
+        promotion.stopped_at = timezone.now()
+        promotion.save(update_fields=["stopped_at"])
+        audit.record(
+            action="promotion.stopped",
+            summary=f"Offer '{promotion.name}' was stopped",
+            gym=by.gym,
+            actor=by.person,
+            target=promotion,
+        )
+    return promotion
+
+
+def promotions_for_owner(gym: Gym):
+    return Promotion.objects.for_gym(gym).prefetch_related("package_links__package")
+
+
+@transaction.atomic
+def schedule_price_change(
+    *, by: StaffAssignment, package: Package, new_price_rwf: int, effective_on: date
+) -> PriceChange:
+    """
+    Set a package's price to change on a date in the future. Owner only.
+    (A change that should happen now is made in the price boxes.)
+    """
+    require_role(by, OWNER_ONLY)
+    _same_gym(by, package)
+    if not isinstance(new_price_rwf, int) or not 0 < new_price_rwf <= MAX_PRICE_RWF:
+        raise InvalidDetails("new_price_rwf", "out_of_range")
+    if new_price_rwf == package.price_rwf:
+        raise InvalidDetails("new_price_rwf", "same")
+    effective_on = _clean_day(effective_on, "effective_on")
+    if effective_on <= timezone.localdate():
+        raise InvalidDetails("effective_on", "not_in_the_future")
+    change = PriceChange.objects.create(
+        gym=by.gym,
+        package=package,
+        new_price_rwf=new_price_rwf,
+        effective_on=effective_on,
+        created_by=by.person,
+    )
+    audit.record(
+        action="price_change.scheduled",
+        summary=(
+            f"'{package.name}' will cost {new_price_rwf:,} RWF from {effective_on:%d %b %Y} "
+            f"(now {package.price_rwf:,})"
+        ),
+        gym=by.gym,
+        actor=by.person,
+        target=package,
+    )
+    return change
+
+
+@transaction.atomic
+def cancel_price_change(*, by: StaffAssignment, change: PriceChange) -> PriceChange:
+    """Call off a price change that has not happened yet. Owner only."""
+    require_role(by, OWNER_ONLY)
+    _same_gym(by, change)
+    if change.applied_at is None and change.cancelled_at is None:
+        change.cancelled_at = timezone.now()
+        change.save(update_fields=["cancelled_at"])
+        audit.record(
+            action="price_change.cancelled",
+            summary=f"The price change of '{change.package.name}' was called off",
+            gym=by.gym,
+            actor=by.person,
+            target=change.package,
+        )
+    return change
+
+
+def scheduled_price_changes(gym: Gym):
+    return (
+        PriceChange.objects.for_gym(gym)
+        .filter(applied_at__isnull=True, cancelled_at__isnull=True)
+        .select_related("package")
+    )
+
+
+def apply_due_price_changes(gym: Gym) -> int:
+    """
+    Make every price change whose day has come. Nothing runs overnight, so this
+    is called wherever prices are read or a sale is made; it does nothing when
+    nothing is due. Returns how many changed.
+    """
+    today = timezone.localdate()
+    due_ids = list(
+        PriceChange.objects.for_gym(gym)
+        .filter(applied_at__isnull=True, cancelled_at__isnull=True, effective_on__lte=today)
+        .values_list("pk", flat=True)
+    )
+    done = 0
+    for pk in due_ids:
+        with transaction.atomic():
+            change = (
+                PriceChange.objects.for_gym(gym)
+                .select_for_update(skip_locked=True)
+                .select_related("package")
+                .filter(pk=pk, applied_at__isnull=True)
+                .first()
+            )
+            if change is None:  # somebody else is applying it, or already did
+                continue
+            package = change.package
+            change.old_price_rwf = package.price_rwf
+            package.price_rwf = change.new_price_rwf
+            package.save(update_fields=["price_rwf", "updated_at"])
+            change.applied_at = timezone.now()
+            change.save(update_fields=["old_price_rwf", "applied_at"])
+            audit.record(
+                action="package.price_changed",
+                summary=(
+                    f"'{package.name}' now costs {change.new_price_rwf:,} RWF "
+                    f"(was {change.old_price_rwf:,}), as planned for {change.effective_on:%d %b %Y}"
+                ),
+                gym=gym,
+                actor=None,
+                target=package,
+            )
+            done += 1
+    return done
 
 
 def waiting_signups(gym: Gym):
@@ -1793,13 +2097,18 @@ def create_signup(
     ):
         raise InvalidDetails("gym", "too_many_signups")
 
+    # Somebody with no membership here is a new joiner: an offer for them
+    # lowers what they are shown and what the mobile money code asks for.
+    apply_due_price_changes(gym)
+    package.refresh_from_db(fields=["price_rwf"])
+    price = promotion_for(gym, package, new_joiner=True).price_rwf
     signup = SignUp.objects.create(
         gym=gym,
         code=f"{secrets.randbelow(10**SIGNUP_CODE_LENGTH):0{SIGNUP_CODE_LENGTH}d}",
         phone=phone,
         package=package,
         package_name=package.name,
-        price_rwf=package.price_rwf,
+        price_rwf=price,
         wants_messages=wants_messages,
         pay_method=pay_method,
         invited_by=invited_by if invited_by is not None and invited_by.gym_id == gym.id else None,
@@ -2019,6 +2328,7 @@ def _single_service_packages(gym: Gym) -> dict[tuple[int, str], Package]:
 
 def price_grid(gym: Gym) -> list[GridRow]:
     """Every service the gym sells, with the prices set against it."""
+    apply_due_price_changes(gym)
     owned = _single_service_packages(gym)
     bundles = _ticket_bundles(gym)
     rows = []

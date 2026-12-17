@@ -49,3 +49,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     2 visits suggested (today's default is 1). Set by each gym?
 19. **Build order** for the joining plan: join page first, then discounts,
     brand settings, partner perks. Confirm before starting.
+20. **Can an offer and a reward add up?** Today the bigger one wins and the
+    other is not spent (decision 0042). Should a member ever get both?
+21. **Partner deals for the whole platform.** Today each gym writes its own.
+    Should we ever agree deals with a partner once for every gym?

@@ -4,14 +4,22 @@ from apps.memberapp import views, views_train
 
 app_name = "memberapp"
 
+# Pages only members use. Somebody who has not paid, or whose package ended,
+# sees a Renew page instead; history, payments and renewing stay open.
+members_only = views.for_active_members
+
 urlpatterns = [
     path("card/<str:token>/", views.card, name="card"),
     path("api/v1/card/<str:token>/", views.card_api, name="card_api"),
     path("card/<str:token>/manifest.webmanifest", views.manifest, name="manifest"),
     path("card/<str:token>/progress/", views_train.progress, name="progress"),
     path("card/<str:token>/progress/lift/<str:name>/", views_train.lift_history, name="lift"),
-    path("card/<str:token>/book/", views_train.book, name="book"),
-    path("card/<str:token>/book/place/<uuid:public_id>/", views_train.place, name="place"),
+    path("card/<str:token>/book/", members_only(views_train.book), name="book"),
+    path(
+        "card/<str:token>/book/place/<uuid:public_id>/",
+        members_only(views_train.place),
+        name="place",
+    ),
     path(
         "card/<str:token>/book/place/<uuid:public_id>/cancel/",
         views_train.place_cancel,
@@ -19,18 +27,30 @@ urlpatterns = [
     ),
     path(
         "card/<str:token>/book/massage/<uuid:public_id>/",
-        views_train.massage_request,
+        members_only(views_train.massage_request),
         name="massage_request",
     ),
-    path("card/<str:token>/train/", views_train.train, name="train"),
-    path("card/<str:token>/train/start/", views_train.workout_start, name="workout_start"),
-    path("card/<str:token>/train/workout/<uuid:public_id>/", views_train.workout, name="workout"),
-    path("card/<str:token>/train/activity/", views_train.activity, name="activity"),
-    path("card/<str:token>/train/plan/", views_train.plan_edit, name="plan_new"),
-    path("card/<str:token>/train/plan/<uuid:public_id>/", views_train.plan_edit, name="plan_edit"),
+    path("card/<str:token>/train/", members_only(views_train.train), name="train"),
+    path(
+        "card/<str:token>/train/start/",
+        members_only(views_train.workout_start),
+        name="workout_start",
+    ),
+    path(
+        "card/<str:token>/train/workout/<uuid:public_id>/",
+        members_only(views_train.workout),
+        name="workout",
+    ),
+    path("card/<str:token>/train/activity/", members_only(views_train.activity), name="activity"),
+    path("card/<str:token>/train/plan/", members_only(views_train.plan_edit), name="plan_new"),
+    path(
+        "card/<str:token>/train/plan/<uuid:public_id>/",
+        members_only(views_train.plan_edit),
+        name="plan_edit",
+    ),
     path("card/<str:token>/train/reminder.ics", views_train.calendar_reminder, name="reminder"),
     path("card/<str:token>/offers/", views_train.offers, name="offers"),
-    path("card/<str:token>/invite/", views.invite, name="invite"),
+    path("card/<str:token>/invite/", members_only(views.invite), name="invite"),
     path("card/<str:token>/invite-photo/", views.invite_photo, name="invite_photo"),
     path("card/<str:token>/journey/", views.journey, name="journey"),
     path("card/<str:token>/profile/", views.profile, name="profile"),
@@ -48,15 +68,20 @@ urlpatterns = [
         views.card_renew_confirm,
         name="card_renew_confirm",
     ),
-    path("card/<str:token>/classes/", views.card_classes, name="card_classes"),
-    path("card/<str:token>/classes/<uuid:public_id>/", views.card_book, name="card_book"),
+    path("card/<str:token>/classes/", members_only(views.card_classes), name="card_classes"),
+    path("card/<str:token>/age/", views.age_reminder, name="age_reminder"),
+    path(
+        "card/<str:token>/classes/<uuid:public_id>/",
+        members_only(views.card_book),
+        name="card_book",
+    ),
     path(
         "card/<str:token>/classes/<uuid:public_id>/review/", views.card_review, name="card_review"
     ),
-    path("card/<str:token>/trainers/", views.card_trainers, name="card_trainers"),
+    path("card/<str:token>/trainers/", members_only(views.card_trainers), name="card_trainers"),
     path(
         "card/<str:token>/trainers/<uuid:public_id>/book/",
-        views.card_book_trainer,
+        members_only(views.card_book_trainer),
         name="card_book_trainer",
     ),
     path(
@@ -68,6 +93,16 @@ urlpatterns = [
     path("gym/members/<uuid:public_id>/plans/", views_train.member_plans, name="member_plans"),
     path("gym/members-app/", views.settings, name="settings"),
     path("gym/members-app/invite-photo/", views.invite_photo_upload, name="invite_photo_upload"),
+    path("gym/members-app/brand/colour/", views.brand_colour_save, name="brand_colour_save"),
+    path("gym/members-app/brand/logo/", views.brand_logo_save, name="brand_logo_save"),
+    path("gym/members-app/brand/photos/add/", views.gym_photo_add, name="gym_photo_add"),
+    path(
+        "gym/members-app/brand/photos/<uuid:public_id>/remove/",
+        views.gym_photo_remove,
+        name="gym_photo_remove",
+    ),
+    path("gym/members-app/deals/add/", views.deal_add, name="deal_add"),
+    path("gym/members-app/deals/<uuid:public_id>/stop/", views.deal_stop, name="deal_stop"),
     path("gym/members-app/new-code/", views.new_print_code, name="new_print_code"),
     path("gym/members-app/wall-card/<uuid:branch_id>/", views.wall_card, name="wall_card"),
     path("gym/members/<uuid:public_id>/photo/upload/", views.photo_upload, name="photo_upload"),

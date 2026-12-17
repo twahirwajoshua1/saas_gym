@@ -403,6 +403,79 @@ class JoinForm(forms.Form):
         return cleaned
 
 
+class PromotionForm(forms.Form):
+    """An offer: so much off, for a while, for some packages, for some people."""
+
+    name = forms.CharField(
+        label=_("Name of the offer"),
+        max_length=80,
+        widget=forms.TextInput(attrs={"placeholder": _("New Year offer")}),
+    )
+    kind = forms.ChoiceField(
+        label=_("How much off"),
+        choices=[("percent", _("A percentage")), ("amount", _("An amount in francs"))],
+        initial="percent",
+    )
+    value = forms.CharField(
+        label=_("Percentage, or francs"),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "placeholder": "10"}),
+    )
+    scope = forms.ChoiceField(
+        label=_("For which packages"),
+        choices=[("all", _("All of them")), ("chosen", _("Only the ones I tick"))],
+        initial="all",
+        widget=forms.RadioSelect,
+    )
+    packages = forms.ModelMultipleChoiceField(
+        label=_("Packages"),
+        queryset=Package.objects.none(),
+        to_field_name="public_id",
+        widget=forms.CheckboxSelectMultiple,
+        required=False,
+    )
+    who = forms.ChoiceField(
+        label=_("For whom"),
+        choices=[
+            ("everyone", _("Everyone")),
+            ("new", _("Only people who never bought anything here")),
+        ],
+        initial="everyone",
+        widget=forms.RadioSelect,
+    )
+    starts_on = forms.DateField(
+        label=_("First day"), widget=forms.DateInput(attrs={"type": "date"})
+    )
+    ends_on = forms.DateField(label=_("Last day"), widget=forms.DateInput(attrs={"type": "date"}))
+
+    def __init__(self, *args, packages=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if packages is not None:
+            self.fields["packages"].queryset = packages
+
+
+class PriceChangeForm(forms.Form):
+    """A package's price changing on a date, for good."""
+
+    package = forms.ModelChoiceField(
+        label=_("Package"),
+        queryset=Package.objects.none(),
+        to_field_name="public_id",
+        empty_label=None,
+    )
+    new_price = forms.CharField(
+        label=_("New price (RWF)"),
+        widget=forms.TextInput(attrs={"inputmode": "numeric", "data-number": ""}),
+    )
+    effective_on = forms.DateField(
+        label=_("From this day"), widget=forms.DateInput(attrs={"type": "date"})
+    )
+
+    def __init__(self, *args, packages=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if packages is not None:
+            self.fields["package"].queryset = packages
+
+
 class PhoneChangeForm(forms.Form):
     phone = forms.CharField(
         label=_("New phone number"),

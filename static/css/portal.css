@@ -328,3 +328,16 @@ button.j-price:active { transform: scale(.96); }
 .j-dock.is-away { transform: translateY(110%); }
 .j-dock { transition: transform .2s ease; }
 .j-seg span { color: var(--p-text); }
+.j-price s, .j-radio s, .j-line s { font-size: .72rem; font-weight: 500; color: var(--p-faint); text-decoration: line-through; }
+.j-radio b, .j-line b { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; }
+.j-radio .j-now, .j-line .j-now { display: inline; flex: none; }
+.j-price.is-popular s { color: rgba(255,255,255,.7); }
+
+/* Brand: the gym's own photo behind the cover, its logo, and a strip of photos. */
+.j-cover.has-photo { background:
+  linear-gradient(180deg, color-mix(in srgb, var(--j-brand) 55%, transparent) 0%, color-mix(in srgb, var(--j-brand) 92%, #000) 100%),
+  var(--j-photo) center / cover no-repeat; min-height: 270px; justify-content: flex-end; }
+.j-logo { align-self: flex-start; max-height: 52px; max-width: 160px; object-fit: contain; border-radius: 10px; background: rgba(255,255,255,.92); padding: 6px 8px; margin-bottom: 6px; }
+.j-member-card .j-logo { position: absolute; right: 16px; top: 16px; max-height: 40px; z-index: 1; margin: 0; }
+.j-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -4px; padding: 0 4px 4px; }
+.j-gallery img { flex: none; width: 78%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; scroll-snap-align: start; background: var(--p-raised); }

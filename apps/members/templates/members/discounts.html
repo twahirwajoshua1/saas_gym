@@ -1,0 +1,79 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Discounts" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'members:package_list' %}">← {% translate "Packages and services" %}</a>
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Discounts" %}</h1>
+      <p class="muted">{% translate "An offer takes money off for a while and then stops by itself. A price change is for good. Nobody gets anything for free: the most an offer can take off is 90%." %}</p>
+    </div>
+  </div>
+
+  {# --- Offers --------------------------------------------------------------- #}
+  <section class="card">
+    <div class="card-head"><div><h2>{% translate "Offers" %}</h2>
+      <p class="sub">{% translate "Customers see the old price crossed out and the new one next to it. Only one offer applies to a sale: the one that takes the most off. A reward a member earned (streak, friend, invite) is used instead when it is bigger." %}</p></div></div>
+
+    {% if running %}
+      <h3 class="small strong">{% translate "On now" %}</h3>
+      {% include "members/_offer_rows.html" with offers=running can_stop=True %}
+    {% endif %}
+    {% if coming %}
+      <h3 class="small strong">{% translate "Coming" %}</h3>
+      {% include "members/_offer_rows.html" with offers=coming can_stop=True %}
+    {% endif %}
+    {% if not running and not coming %}<p class="muted">{% translate "No offers are on or planned." %}</p>{% endif %}
+
+    <form method="post" action="{% url 'members:promotion_create' %}" class="form" novalidate>
+      {% csrf_token %}
+      <p class="small strong">{% translate "Start an offer" %}</p>
+      {% for error in promotion_form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
+      {% include "components/field.html" with field=promotion_form.name %}
+      {% include "components/choices.html" with field=promotion_form.kind %}
+      {% include "components/field.html" with field=promotion_form.value %}
+      {% include "components/choices.html" with field=promotion_form.scope %}
+      <div class="field">
+        {{ promotion_form.packages }}
+        {% for e in promotion_form.packages.errors %}<p class="error" role="alert">{{ e }}</p>{% endfor %}
+        <p class="help muted small">{% translate "Only used when you choose “Only the ones I tick”." %}</p>
+      </div>
+      {% include "components/choices.html" with field=promotion_form.who %}
+      {% include "components/field.html" with field=promotion_form.starts_on %}
+      {% include "components/field.html" with field=promotion_form.ends_on %}
+      <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Start the offer" %}</button></div>
+    </form>
+  </section>
+
+  {# --- A price changing on a date -------------------------------------------- #}
+  <section class="card">
+    <div class="card-head"><div><h2>{% translate "Change a price from a date" %}</h2>
+      <p class="sub">{% translate "For example 35,000 becoming 30,000 on the 1st of January. After that day the new price is simply the price. People who already bought keep what they paid." %}</p></div></div>
+    {% if scheduled %}
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>{% translate "Package" %}</th><th class="num">{% translate "Now" %}</th><th class="num">{% translate "Then" %}</th><th>{% translate "From" %}</th><th></th></tr></thead>
+        <tbody>
+          {% for change in scheduled %}
+            <tr><td>{{ change.package.name }}</td><td class="num">{{ change.package.price_rwf|thousands }}</td><td class="num">{{ change.new_price_rwf|thousands }}</td><td>{{ change.effective_on|date:"j M Y" }}</td>
+              <td><form method="post" action="{% url 'members:price_change_cancel' change.pk %}">{% csrf_token %}<button class="btn btn-small" type="submit">{% translate "Call off" %}</button></form></td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    {% endif %}
+    <form method="post" action="{% url 'members:price_change_add' %}" class="form" novalidate>
+      {% csrf_token %}
+      {% for error in change_form.non_field_errors %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endfor %}
+      {% include "components/field.html" with field=change_form.package %}
+      {% include "components/field.html" with field=change_form.new_price %}
+      {% include "components/field.html" with field=change_form.effective_on %}
+      <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Plan the change" %}</button></div>
+    </form>
+  </section>
+
+  {% if past %}
+    <section class="card">
+      <div class="card-head"><div><h2>{% translate "Finished offers" %}</h2></div></div>
+      {% include "members/_offer_rows.html" with offers=past can_stop=False %}
+    </section>
+  {% endif %}
+{% endblock %}

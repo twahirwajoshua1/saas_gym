@@ -250,6 +250,7 @@ def token_of(alpha, member):
 
 
 def test_the_invite_page_shows_the_offer_the_code_and_the_friends(alpha, inviter, friend, client):
+    sell(alpha, inviter, package(alpha))  # a member first; the reward comes later
     sell(alpha, friend, package(alpha))
     html = client.get(reverse("memberapp:invite", args=[token_of(alpha, inviter)])).content.decode()
     inviter.refresh_from_db()
@@ -272,6 +273,7 @@ def test_the_invite_page_shows_the_offer_the_code_and_the_friends(alpha, inviter
 
 
 def test_the_invite_page_is_off_when_the_gym_gives_no_discount(alpha, inviter, client):
+    sell(alpha, inviter, package(alpha))
     portal.update_settings(by=alpha.assignment, referral_percent=0, friend_percent=0)
     html = client.get(reverse("memberapp:invite", args=[token_of(alpha, inviter)])).content.decode()
     assert "not running invites" in html and "GET" not in html

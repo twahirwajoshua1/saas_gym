@@ -45,7 +45,18 @@ def _nav_section(request) -> str:
     name = match.url_name or ""
     if match.app_name == "memberapp":
         # Places and the members' app are set up once, like the rest of Settings.
-        if name in ("places_admin", "invite_photo_upload", "new_print_code", "announce"):
+        if name in (
+            "places_admin",
+            "invite_photo_upload",
+            "new_print_code",
+            "announce",
+            "deal_add",
+            "deal_stop",
+            "brand_colour_save",
+            "brand_logo_save",
+            "gym_photo_add",
+            "gym_photo_remove",
+        ):
             return "settings"
         return "member"
     if match.app_name in ("team", "spreadsheets", "modules"):

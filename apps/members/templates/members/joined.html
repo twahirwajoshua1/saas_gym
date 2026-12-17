@@ -85,7 +85,8 @@
   {% endif %}
 
   {# --- What being a member looks like: the card and the first goals ------ #}
-  <section class="j-member-card" aria-label="{% translate 'Your member card' %}">
+  <section class="j-member-card" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};" aria-label="{% translate 'Your member card' %}">
+    {% if brand.has_logo %}<img class="j-logo" src="{% url 'members:join_logo' gym.public_id %}" alt="">{% endif %}
     <span class="j-kicker">{{ gym.name }}</span>
     <div>
       <strong>{{ signup.full_name }}</strong><br>

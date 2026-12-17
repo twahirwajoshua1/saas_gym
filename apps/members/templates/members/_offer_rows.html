@@ -1,0 +1,13 @@
+{% load i18n %}
+{% for offer in offers %}
+  <div class="row-line">
+    <div>
+      <strong>{{ offer.name }}</strong>
+      <div class="small muted">{{ offer.value_label }} · {% if offer.all_packages %}{% translate "all packages" %}{% else %}{% for link in offer.package_links.all %}{{ link.package.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}{% if offer.new_joiners_only %} · {% translate "new joiners only" %}{% endif %}</div>
+      <div class="small muted">{{ offer.starts_on|date:"j M Y" }} – {{ offer.ends_on|date:"j M Y" }}{% if offer.stopped_at %} · {% translate "stopped early" %}{% endif %}</div>
+    </div>
+    {% if can_stop %}
+      <form method="post" action="{% url 'members:promotion_stop' offer.public_id %}">{% csrf_token %}<button type="submit" class="btn btn-small">{% translate "Stop" %}</button></form>
+    {% endif %}
+  </div>
+{% endfor %}

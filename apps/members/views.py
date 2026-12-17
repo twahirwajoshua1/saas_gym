@@ -7,9 +7,11 @@ wrong (for example InvalidDetails("phone", "invalid")).
 """
 
 from dataclasses import replace
+from datetime import timedelta
 
 import segno
 from django.contrib import messages
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -32,6 +34,8 @@ from apps.members.forms import (
     MemberForm,
     PackageForm,
     PhoneChangeForm,
+    PriceChangeForm,
+    PromotionForm,
     ServiceForm,
     UndoTicketForm,
 )
@@ -84,6 +88,19 @@ def _error_message(error: services.InvalidDetails) -> str:
         ("freeze", "already_over"): _("This freeze has already ended."),
         ("emergency_contact_phone", "invalid"): _(
             "Enter a valid phone number, or leave this empty."
+        ),
+        ("value", "out_of_range"): _(
+            "Enter a percentage from 1 to 90, or an amount of francs above zero."
+        ),
+        ("ends_on", "before_start"): _(
+            "The last day cannot be before the first day or in the past."
+        ),
+        ("starts_on", "invalid"): _("Choose the first day."),
+        ("packages", "required"): _("Tick at least one package, or choose all of them."),
+        ("new_price_rwf", "out_of_range"): _("Enter a price above zero."),
+        ("new_price_rwf", "same"): _("That is already the price."),
+        ("effective_on", "not_in_the_future"): _(
+            "Choose a day after today. To change a price now, use the price boxes."
         ),
     }
     return known.get((error.field, error.reason), _("Check this value."))
@@ -247,6 +264,103 @@ def ticket_use_undo(request, public_id):
 
 
 # --- Packages ---------------------------------------------------------------
+
+
+def _discounts_page(request, promotion_form=None, change_form=None):
+    packages = services.packages_on_sale(request.gym).order_by("name")
+    today = timezone.localdate()
+    offers = list(services.promotions_for_owner(request.gym))
+    return render(
+        request,
+        "members/discounts.html",
+        {
+            "promotion_form": promotion_form
+            or PromotionForm(
+                initial={"starts_on": today, "ends_on": today + timedelta(days=30)},
+                packages=packages,
+            ),
+            "change_form": change_form or PriceChangeForm(packages=packages),
+            "running": [o for o in offers if o.runs_on(today)],
+            "coming": [o for o in offers if o.stopped_at is None and o.starts_on > today],
+            "past": [o for o in offers if o.stopped_at is not None or o.ends_on < today][:10],
+            "scheduled": services.scheduled_price_changes(request.gym),
+            "nav_section": "packages",
+        },
+    )
+
+
+@gym_required(*OWNER_ONLY)
+def discounts(request):
+    """Offers with dates, and price changes on a date. Owner only."""
+    return _discounts_page(request)
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def promotion_create(request):
+    packages = services.packages_on_sale(request.gym).order_by("name")
+    form = PromotionForm(request.POST, packages=packages)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            value = parse_rwf(data["value"])
+            services.create_promotion(
+                by=request.assignment,
+                name=data["name"],
+                kind=data["kind"],
+                value=value if value is not None else 0,
+                starts_on=data["starts_on"],
+                ends_on=data["ends_on"],
+                packages=data["packages"],
+                all_packages=data["scope"] == "all",
+                new_joiners_only=data["who"] == "new",
+            )
+        except services.InvalidDetails as error:
+            _show_error(form, error)
+        else:
+            messages.success(request, _("The offer is set."))
+            return redirect("members:discounts")
+    return _discounts_page(request, promotion_form=form)
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def promotion_stop(request, public_id):
+    promotion = get_object_or_404(services.promotions_for_owner(request.gym), public_id=public_id)
+    services.stop_promotion(by=request.assignment, promotion=promotion)
+    messages.success(request, _("The offer has been stopped."))
+    return redirect("members:discounts")
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def price_change_add(request):
+    packages = services.packages_on_sale(request.gym).order_by("name")
+    form = PriceChangeForm(request.POST, packages=packages)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            services.schedule_price_change(
+                by=request.assignment,
+                package=data["package"],
+                new_price_rwf=parse_rwf(data["new_price"]) or 0,
+                effective_on=data["effective_on"],
+            )
+        except services.InvalidDetails as error:
+            _show_error(form, error)
+        else:
+            messages.success(request, _("The price change is planned."))
+            return redirect("members:discounts")
+    return _discounts_page(request, change_form=form)
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
+def price_change_cancel(request, change_id):
+    change = get_object_or_404(services.scheduled_price_changes(request.gym), pk=change_id)
+    services.cancel_price_change(by=request.assignment, change=change)
+    messages.success(request, _("The price change was called off."))
+    return redirect("members:discounts")
 
 
 @gym_required(*FRONT_DESK_ROLES)
@@ -725,6 +839,7 @@ def join(request, public_id):
             "form": form,
             "offer": services.join_page(gym),
             "perks": _member_perks(gym, rules),
+            "brand": member_portal.brand_for(gym),
             "already": already,
             "invite": invite,
             # Coming back with mistakes opens the steps again, at the first one wrong.
@@ -816,10 +931,33 @@ def joined(request, gym_id, public_id):
             "signup": signup,
             "rules": rules,
             "code": member_portal.pay_code(dial, signup.price_rwf),
+            "brand": member_portal.brand_for(gym),
             # The habit that keeps people: 4 visits in the first month.
             "first_month_visits": FIRST_MONTH_VISITS,
         },
     )
+
+
+def join_logo(request, public_id):
+    """The gym's logo, for its joining page and members' cards. Public, like the page."""
+    gym = _gym_for_join(public_id)
+    data = member_portal.logo_of(gym)
+    if data is None:
+        raise Http404
+    response = HttpResponse(data, content_type="image/png")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+def join_photo(request, public_id, photo_id):
+    """One of the gym's own photos, for its joining page. Public, like the page."""
+    gym = _gym_for_join(public_id)
+    data = member_portal.gym_photo_bytes(gym, photo_id)
+    if data is None:
+        raise Http404
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 def join_terms(request, public_id):

@@ -7,6 +7,23 @@
       <div><h1>{% translate "Classes" %}</h1><p class="small muted">{{ card.gym_name }}</p></div>
       {% include "components/messages.html" %}
 
+      {% if ask_age %}
+        <form method="post" action="{% url 'memberapp:age_reminder' token %}" class="p-card stack">
+          {% csrf_token %}
+          <strong>{% translate "Tell us your birthday?" %}</strong>
+          <p class="small muted">{% translate "Trainers use it to pick a class that suits you, and to wish you a happy birthday. You can still book without it." %}</p>
+          <div class="field"><label for="age-dob">{% translate "Date of birth" %}</label>
+            <input id="age-dob" class="p-input" type="date" name="date_of_birth"></div>
+          <div class="field"><label for="age-gender">{% translate "Gender (optional)" %}</label>
+            <select id="age-gender" class="p-input" name="gender"><option value="">—</option>
+              {% for value, label in genders %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+          <div class="row">
+            <button class="p-btn p-btn-main" type="submit">{% translate "Save" %}</button>
+            <button class="p-btn" type="submit" name="skip" value="1">{% translate "Skip" %}</button>
+          </div>
+        </form>
+      {% endif %}
+
       {% if branches|length > 1 %}
         <form method="get" class="row">
           <label class="visually-hidden" for="branch">{% translate "Branch" %}</label>

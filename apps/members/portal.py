@@ -7,11 +7,12 @@ come out of the gym's own pocket) and the rules for who is let in.
 
 import io
 import re
+from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -19,7 +20,9 @@ from apps.gyms.models import Gym, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY, require_role
 from apps.members.models import (
     Announcement,
+    GymPhoto,
     Member,
+    MemberDeal,
     MemberGoal,
     MemberPhoto,
     PaymentNotice,
@@ -252,6 +255,244 @@ def invite_photo_of(gym: Gym) -> bytes | None:
     return bytes(row.invite_photo) if row.invite_photo else None
 
 
+# --- How the gym looks (brand settings, decision 0043) -------------------------
+
+DEFAULT_BRAND_COLOUR = "#12305a"
+MAX_GYM_PHOTOS = 5
+LOGO_SIDE = 320
+# White text on the colour must be readable: contrast of at least 4.5 to 1.
+MIN_CONTRAST_WITH_WHITE = 4.5
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _luminance(hex_colour: str) -> float:
+    def channel(index):
+        value = int(hex_colour[1 + 2 * index : 3 + 2 * index], 16) / 255
+        return value / 12.92 if value <= 0.03928 else ((value + 0.055) / 1.055) ** 2.4
+
+    return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)
+
+
+def contrast_with_white(hex_colour: str) -> float:
+    return 1.05 / (_luminance(hex_colour) + 0.05)
+
+
+def _lighter(hex_colour: str, share: float = 0.22) -> str:
+    """The colour mixed a little towards white, for the soft corner of a gradient."""
+    parts = [int(hex_colour[1 + 2 * i : 3 + 2 * i], 16) for i in range(3)]
+    return "#" + "".join(f"{round(c + (255 - c) * share):02x}" for c in parts)
+
+
+@dataclass(frozen=True)
+class Brand:
+    colour: str
+    colour_2: str
+    has_logo: bool
+    photos: list  # public ids, cover first
+    is_default: bool
+
+
+def brand_for(gym: Gym) -> Brand:
+    row = settings_for(gym)
+    colour = (row.brand_colour or "").lower() or DEFAULT_BRAND_COLOUR
+    return Brand(
+        colour=colour,
+        colour_2=_lighter(colour),
+        has_logo=row.logo is not None,
+        photos=[str(p.public_id) for p in GymPhoto.objects.for_gym(gym)],
+        is_default=not row.brand_colour,
+    )
+
+
+def save_brand_colour(*, by: StaffAssignment, colour: str) -> None:
+    """The gym's colour. Owner only. Empty puts the starting colour back."""
+    require_role(by, OWNER_ONLY)
+    colour = (colour or "").strip().lower()
+    if colour and not _HEX.match(colour):
+        raise InvalidDetails("brand_colour", "invalid")
+    if colour and contrast_with_white(colour) < MIN_CONTRAST_WITH_WHITE:
+        raise InvalidDetails("brand_colour", "too_light")
+    row = settings_for(by.gym)
+    row.brand_colour = colour
+    row.updated_by = by.person
+    row.save(update_fields=["brand_colour", "updated_by", "updated_at"])
+    audit.record(
+        action="gym.brand_colour_saved",
+        summary=f"The gym's colour was set to {colour or 'the starting colour'}",
+        gym=by.gym,
+        actor=by.person,
+    )
+
+
+def _shrink_logo(data: bytes) -> bytes:
+    """A small PNG (keeps see-through backgrounds), or InvalidDetails if it is not a picture."""
+    from PIL import Image, ImageOps, UnidentifiedImageError
+
+    if not data or len(data) > MAX_PHOTO_UPLOAD:
+        raise InvalidDetails("logo", "too_big" if data else "required")
+    try:
+        picture = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGBA")
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise InvalidDetails("logo", "not_a_picture") from None
+    picture.thumbnail((LOGO_SIDE, LOGO_SIDE), Image.LANCZOS)
+    out = io.BytesIO()
+    picture.save(out, "PNG")
+    return out.getvalue()
+
+
+def save_logo(*, by: StaffAssignment, data: bytes) -> None:
+    require_role(by, OWNER_ONLY)
+    row = settings_for(by.gym)
+    row.logo = _shrink_logo(data)
+    row.updated_by = by.person
+    row.save(update_fields=["logo", "updated_by", "updated_at"])
+    audit.record(
+        action="gym.logo_saved", summary="The gym's logo was changed", gym=by.gym, actor=by.person
+    )
+
+
+def remove_logo(*, by: StaffAssignment) -> None:
+    require_role(by, OWNER_ONLY)
+    row = settings_for(by.gym)
+    if row.logo is not None:
+        row.logo = None
+        row.updated_by = by.person
+        row.save(update_fields=["logo", "updated_by", "updated_at"])
+        audit.record(
+            action="gym.logo_removed",
+            summary="The gym's logo was removed",
+            gym=by.gym,
+            actor=by.person,
+        )
+
+
+def logo_of(gym: Gym) -> bytes | None:
+    row = settings_for(gym)
+    return bytes(row.logo) if row.logo else None
+
+
+def add_gym_photo(*, by: StaffAssignment, data: bytes) -> GymPhoto:
+    """One more of the gym's own photos, up to five. Owner only. The first is the cover."""
+    require_role(by, OWNER_ONLY)
+    if GymPhoto.objects.for_gym(by.gym).count() >= MAX_GYM_PHOTOS:
+        raise InvalidDetails("photo", "too_many")
+    photo = GymPhoto.objects.create(gym=by.gym, content=_shrink_wide(data), uploaded_by=by.person)
+    audit.record(
+        action="gym.photo_added",
+        summary="A photo of the gym was added to the joining page",
+        gym=by.gym,
+        actor=by.person,
+    )
+    return photo
+
+
+def remove_gym_photo(*, by: StaffAssignment, public_id) -> None:
+    require_role(by, OWNER_ONLY)
+    photo = GymPhoto.objects.for_gym(by.gym).filter(public_id=public_id).first()
+    if photo is None:
+        raise InvalidDetails("photo", "unknown")
+    photo.delete()
+    audit.record(
+        action="gym.photo_removed",
+        summary="A photo of the gym was removed from the joining page",
+        gym=by.gym,
+        actor=by.person,
+    )
+
+
+def gym_photo_bytes(gym: Gym, public_id) -> bytes | None:
+    photo = GymPhoto.objects.for_gym(gym).filter(public_id=public_id).first()
+    return bytes(photo.content) if photo else None
+
+
+# --- Partner deals for members (decision 0043) ---------------------------------
+
+
+def _clean_line(value, field, longest, required=True) -> str:
+    value = " ".join((value or "").split())
+    if required and not value:
+        raise InvalidDetails(field, "required")
+    if len(value) > longest:
+        raise InvalidDetails(field, "too_long")
+    return value
+
+
+def create_deal(
+    *,
+    by: StaffAssignment,
+    partner: str,
+    title: str,
+    details: str = "",
+    code: str = "",
+    valid_until=None,
+) -> MemberDeal:
+    """Write down a deal a partner gives members. Owner only (the gym agrees it)."""
+    require_role(by, OWNER_ONLY)
+    if valid_until is not None and valid_until < timezone.localdate():
+        raise InvalidDetails("valid_until", "in_the_past")
+    deal = MemberDeal.objects.create(
+        gym=by.gym,
+        partner=_clean_line(partner, "partner", 80),
+        title=_clean_line(title, "title", 100),
+        details=_clean_line(details, "details", 300, required=False),
+        code=_clean_line(code, "code", 30, required=False),
+        valid_until=valid_until,
+        created_by=by.person,
+    )
+    audit.record(
+        action="deal.created",
+        summary=f"Member deal from {deal.partner}: {deal.title}",
+        gym=by.gym,
+        actor=by.person,
+        target=deal,
+    )
+    return deal
+
+
+def stop_deal(*, by: StaffAssignment, public_id) -> None:
+    require_role(by, OWNER_ONLY)
+    deal = MemberDeal.objects.for_gym(by.gym).filter(public_id=public_id).first()
+    if deal is None:
+        raise InvalidDetails("deal", "unknown")
+    if deal.stopped_at is None:
+        deal.stopped_at = timezone.now()
+        deal.save(update_fields=["stopped_at"])
+        audit.record(
+            action="deal.stopped",
+            summary=f"Member deal from {deal.partner} was stopped: {deal.title}",
+            gym=by.gym,
+            actor=by.person,
+            target=deal,
+        )
+
+
+def _live_deals(gym: Gym):
+    today = timezone.localdate()
+    return (
+        MemberDeal.objects.for_gym(gym)
+        .filter(stopped_at__isnull=True)
+        .filter(models.Q(valid_until__isnull=True) | models.Q(valid_until__gte=today))
+    )
+
+
+def deals_for_owner(gym: Gym):
+    return list(_live_deals(gym))
+
+
+def deals_for_member(member: Member) -> list:
+    """
+    The partner deals this member may see: none unless they have a membership
+    that is valid today. Being on the list is a reason to be a member, so the
+    check is here, not in the template.
+    """
+    # Imported here because services.py already imports this file's neighbours.
+    from apps.members import services
+
+    if services.current_membership(member) is None:
+        return []
+    return list(_live_deals(member.gym))
+
+
 def photo_of(member: Member) -> bytes | None:
     row = MemberPhoto.objects.filter(gym=member.gym, member=member).first()
     return bytes(row.content) if row else None
@@ -479,6 +720,36 @@ def update_own_details(
     audit.record(
         action="member.details_changed_by_member",
         summary=f"{member.full_name} updated their own details",
+        gym=member.gym,
+        actor=None,
+        target=member,
+    )
+    return member
+
+
+def add_age_and_gender(*, member: Member, gender="", date_of_birth=None) -> Member:
+    """
+    Fill in the age (and gender) a member left out when they joined. Only what
+    is given is changed; the emergency contact and everything else stay as
+    they were. Used by the reminder shown when booking a class.
+    """
+    from apps.members.services import MemberDetails, _clean_member
+
+    values = _clean_member(
+        member.gym,
+        MemberDetails(
+            full_name=member.full_name,
+            gender=gender or member.gender,
+            date_of_birth=date_of_birth or member.date_of_birth,
+            branch=member.branch,
+        ),
+    )
+    member.gender = values["gender"]
+    member.date_of_birth = values["date_of_birth"]
+    member.save(update_fields=["gender", "date_of_birth", "updated_at"])
+    audit.record(
+        action="member.details_changed_by_member",
+        summary=f"{member.full_name} added their age",
         gym=member.gym,
         actor=None,
         target=member,

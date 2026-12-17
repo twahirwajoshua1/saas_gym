@@ -635,6 +635,8 @@ def offers(request, token):
         announcements=list(member_portal.announcements(member.gym, limit=6)),
         friend_percent=rules.friend_percent,
         referral_percent=rules.referral_percent,
+        deals=member_portal.deals_for_member(member),
+        deals_exist=bool(member_portal.deals_for_owner(member.gym)),
         welcome_back=away_days is not None and away_days >= 14 and status.allowed,
         away_days=away_days,
         birthday=birthday,
