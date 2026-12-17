@@ -37,7 +37,7 @@ from apps.gyms.permissions import (
 from apps.massage import services as massage
 from apps.members import portal as member_portal
 from apps.members import services as member_services
-from apps.members.models import Member, Membership, Service
+from apps.members.models import Member, Membership, Service, SignUp, SignUpKind
 from apps.members.services import InvalidDetails
 from apps.modules import services as module_services
 from apps.modules.catalog import PAYMENTS_FINANCE, TRAINING_CLASSES
@@ -1022,6 +1022,80 @@ def book_a_massage_at_the_door(
         is_new=is_new,
         booking=booking,
     )
+
+
+# --- Somebody who signed up on their phone, at the desk ---------------------
+
+
+@dataclass(frozen=True)
+class AcceptedSignUp:
+    """What accepting a phone sign-up did: who, what was sold, and the money."""
+
+    member: Member
+    invoice: object
+    payment: object
+    label: str
+    is_new_member: bool
+    booking: object | None = None
+
+
+@transaction.atomic
+def accept_signup(
+    *,
+    by: StaffAssignment,
+    signup: SignUp,
+    branch: Branch | None,
+    method: str,
+    amount_rwf: int | None,
+    idempotency_key,
+) -> AcceptedSignUp:
+    """
+    The receptionist has the money. Front-desk roles.
+
+    One step does all of it, so nothing is half done if the desk is called
+    away: the person becomes a member (or is matched to the record they
+    already have, by phone), what they asked for is sold, and the payment is
+    written down. For a package `amount_rwf` may be less than the price (part
+    payment); a day pass, a massage or a class place is always paid in full.
+    """
+    require_role(by, FRONT_DESK_ROLES)
+    already = Member.objects.for_gym(by.gym).filter(person__phone=signup.phone).exists()
+    member = member_services.register_from_signup(by=by, signup=signup, branch=branch)
+    if signup.kind == SignUpKind.PACKAGE:
+        sale = billing.sell_package(
+            by=by,
+            member=member,
+            package=signup.package,
+            start_date=timezone.localdate(),
+            idempotency_key=idempotency_key,
+            payment=billing.PaymentInput(method=method, amount_rwf=amount_rwf),
+            # An offer that was on when they signed up still counts at the desk.
+            promotion_day=timezone.localtime(signup.created_at).date(),
+        )
+        return AcceptedSignUp(
+            member=member,
+            invoice=sale.invoice,
+            payment=sale.payment,
+            label=sale.package_name,
+            is_new_member=not already,
+        )
+    if signup.kind == SignUpKind.DAY_PASS:
+        sold = billing.sell_sessions(
+            by=by,
+            member=member,
+            service=signup.service,
+            quantity=1,
+            idempotency_key=idempotency_key,
+            payment=billing.PaymentInput(method=method),
+        )
+        return AcceptedSignUp(
+            member=member,
+            invoice=sold.invoice,
+            payment=sold.payment,
+            label=signup.package_name,
+            is_new_member=not already,
+        )
+    raise InvalidDetails("signup", "unknown_kind")
 
 
 # --- Handing the desk over ----------------------------------------------------

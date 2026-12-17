@@ -1,5 +1,5 @@
 {% extends "frontdesk/kiosk_base.html" %}
-{% load i18n icons static money %}
+{% load i18n icons static money assets %}
 {% block title %}{{ tablet.gym.name }}{% endblock %}
 {% block body %}
   <main class="kiosk" id="kiosk" data-scan-url="{% url 'frontdesk:kiosk_scan' %}" data-jsqr="{% static 'vendor/jsQR.js' %}">
@@ -30,4 +30,4 @@
     <div id="kiosk-overlay" aria-live="polite"></div>
   </main>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/kiosk.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'js/kiosk.js' %}" defer></script>{% endblock %}

@@ -1,4 +1,4 @@
-{% load static i18n %}<!doctype html>
+{% load static i18n assets %}<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -7,7 +7,7 @@
   {# The code changes every 30 seconds, so the page asks for a fresh one every 5. #}
   <meta http-equiv="refresh" content="5">
   <title>{% translate "Check in" %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   <style>body{background:#0e1013;color:#eceef1;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
   .qrbig{background:#fff;padding:16px;border-radius:18px;line-height:0;display:inline-block}.qrbig svg{width:min(70vw,60vh,420px);height:min(70vw,60vh,420px)}h1{color:#eceef1}</style>
 </head>

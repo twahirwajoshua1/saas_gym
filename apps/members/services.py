@@ -39,6 +39,7 @@ from apps.members.models import (
     PromotionPackage,
     Service,
     SignUp,
+    SignUpKind,
     SignUpPay,
     SignUpStatus,
     Ticketbook,
@@ -1600,10 +1601,18 @@ class JoinCell:
     # The price before an offer, when one is taking money off (shown struck through).
     was_rwf: int | None = None
     offer_name: str = ""
+    # The column's name ("Monthly"), for the phone's cards, which have no header row.
+    label: str = ""
+    # For the day pass column: the one facility a day pass is for.
+    service: Service | None = None
 
     @property
     def can_pick(self) -> bool:
         return self.package is not None and self.key != "day"
+
+    @property
+    def can_pick_day(self) -> bool:
+        return self.key == "day" and self.service is not None and bool(self.price_rwf)
 
 
 @dataclass(frozen=True)
@@ -1648,12 +1657,14 @@ def join_page(gym: Gym) -> dict:
         return offers[package.pk]
 
     columns = (JOIN_DAY,) + GRID_LENGTHS
+    labels = {key: label for key, _count, _unit, label in columns}
 
     def cell(key, package):
         if package is None:
-            return JoinCell(key=key, price_rwf=None)
+            return JoinCell(key=key, price_rwf=None, label=labels[key])
         offer = offer_of(package)
         return JoinCell(
+            label=labels[key],
             key=key,
             price_rwf=offer.price_rwf,
             package=package,
@@ -1666,7 +1677,11 @@ def join_page(gym: Gym) -> dict:
     for service in services_on:
         if service.pk in massage_ids or service in plain_massage:
             continue
-        cells = [JoinCell(key="day", price_rwf=service.price_rwf or None)]
+        cells = [
+            JoinCell(
+                key="day", price_rwf=service.price_rwf or None, label=labels["day"], service=service
+            )
+        ]
         cells += [cell(key, owned.get((service.pk, key))) for key, *_rest in GRID_LENGTHS]
         facility_rows.append(JoinRow(name=service.name, cells=cells))
 
@@ -1744,6 +1759,19 @@ def _most_popular(gym: Gym) -> int | None:
         .first()
     )
     return top["package_id"] if top and top["sold"] >= POPULAR_MIN_SALES else None
+
+
+def day_pass_services(gym: Gym):
+    """
+    What a day pass can be bought for on the joining page: an active facility
+    with a price. Massages are not here: they need a masseuse and a time.
+    """
+    return (
+        Service.objects.for_gym(gym)
+        .filter(is_active=True, price_rwf__gt=0, massage_type__isnull=True)
+        .exclude(name__iexact="massage")
+        .order_by("name")
+    )
 
 
 def packages_on_sale(gym: Gym):
@@ -2029,7 +2057,8 @@ def create_signup(
     *,
     full_name: str,
     phone: str,
-    package: Package,
+    package: Package | None = None,
+    service: Service | None = None,
     gender: str = "",
     date_of_birth=None,
     emergency_contact_name: str = "",
@@ -2046,6 +2075,11 @@ def create_signup(
     short code. They pay at reception, and the receptionist turns it into a
     membership. Raises AlreadyMember if the phone is already one of this gym's
     members, and AlreadySignedUp if they filled the form in twice.
+
+    `package` is the usual case. `service` is a day pass: one visit of one
+    facility. Somebody who is already a member may buy a day pass (it is not
+    joining), and the desk matches them to their own record by phone, so typing
+    a number never shows anybody's details.
     """
     details = MemberDetails(
         full_name=full_name,
@@ -2076,13 +2110,19 @@ def create_signup(
     except InvalidPhoneNumber as error:
         raise InvalidDetails("phone", "invalid") from error
 
-    if package.gym_id != gym.pk or not package.is_active:
+    if (package is None) == (service is None):
+        raise InvalidDetails("package", "required")
+    if package is not None and (package.gym_id != gym.pk or not package.is_active):
         raise InvalidDetails("package", "archived")
+    if service is not None and (
+        service.gym_id != gym.pk or not service.is_active or not service.price_rwf
+    ):
+        raise InvalidDetails("service", "not_offered")
     if pay_method and pay_method not in SignUpPay.values:
         raise InvalidDetails("pay_method", "invalid")
 
     person = people_services.find_person_by_phone(phone)
-    if person is not None:
+    if person is not None and package is not None:
         existing = Member.objects.for_gym(gym).filter(person=person).first()
         if existing is not None:
             raise AlreadyMember(existing)
@@ -2100,14 +2140,21 @@ def create_signup(
     # Somebody with no membership here is a new joiner: an offer for them
     # lowers what they are shown and what the mobile money code asks for.
     apply_due_price_changes(gym)
-    package.refresh_from_db(fields=["price_rwf"])
-    price = promotion_for(gym, package, new_joiner=True).price_rwf
+    if package is not None:
+        package.refresh_from_db(fields=["price_rwf"])
+        price = promotion_for(gym, package, new_joiner=True).price_rwf
+        what, name, kind = package, package.name, SignUpKind.PACKAGE
+    else:
+        price = service.price_rwf
+        what, name, kind = None, f"{service.name}, day pass", SignUpKind.DAY_PASS
     signup = SignUp.objects.create(
         gym=gym,
         code=f"{secrets.randbelow(10**SIGNUP_CODE_LENGTH):0{SIGNUP_CODE_LENGTH}d}",
         phone=phone,
-        package=package,
-        package_name=package.name,
+        kind=kind,
+        package=what,
+        service=service,
+        package_name=name,
         price_rwf=price,
         wants_messages=wants_messages,
         pay_method=pay_method,
@@ -2116,7 +2163,7 @@ def create_signup(
     )
     audit.record(
         action="signup.created",
-        summary=f"{signup.full_name} signed up on their phone for {package.name}",
+        summary=f"{signup.full_name} signed up on their phone for {name}",
         gym=gym,
         actor=None,
         target=signup,
@@ -2167,7 +2214,14 @@ def register_from_signup(*, by: StaffAssignment, signup: SignUp, branch=None) ->
     if signup.status != SignUpStatus.WAITING:
         raise InvalidDetails("signup", "already_handled")
 
-    member = register_member(
+    known = None
+    if signup.kind != SignUpKind.PACKAGE:
+        # Buying a day pass, a massage or a class is not joining: if this phone
+        # is already one of ours, the sale goes on their own record.
+        person = people_services.find_person_by_phone(signup.phone)
+        if person is not None:
+            known = Member.objects.for_gym(by.gym).filter(person=person).first()
+    member = known or register_member(
         by=by,
         phone=signup.phone,
         details=MemberDetails(
@@ -2187,7 +2241,8 @@ def register_from_signup(*, by: StaffAssignment, signup: SignUp, branch=None) ->
     # Imported here because portal.py already imports this file.
     from apps.members import portal
 
-    portal.give_welcome_discount(member=member)
+    if known is None:
+        portal.give_welcome_discount(member=member)
     return member
 
 

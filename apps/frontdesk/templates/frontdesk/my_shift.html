@@ -28,7 +28,7 @@
           <li>
             <div class="item-main">
               <strong>{{ signup.full_name }}</strong>
-              <span class="small muted">{% translate "signed up, has not paid" %} · {{ signup.package.name }}</span>
+              <span class="small muted">{% translate "signed up, has not paid" %} · {{ signup.package_name }}</span>
             </div>
             <div class="item-actions"><a class="btn btn-small" href="{% url 'frontdesk:desk' %}">{% translate "On the desk" %}</a></div>
           </li>

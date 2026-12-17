@@ -123,15 +123,15 @@ def _portal(request, template, member, tab, **extra):
 
 def for_active_members(view):
     """
-    Wrap a member-app page that only members use. Somebody who joined and has
-    not paid, or whose package has ended, sees their history and a Renew button
-    instead (decision 0043): being a member is what paying buys.
+    Wrap a member-app page that only members use. A member is somebody who has
+    paid for anything (a package, a day pass, a massage): decision 0044. Somebody
+    who joined and never paid sees their card and a way to pay instead.
     """
 
     @wraps(view)
     def wrapper(request, token, *args, **kwargs):
         member = _member_for_token(token)
-        if members.is_active_member(member):
+        if members.is_active_member(member) or billing.payments_for(member).exists():
             return view(request, token, *args, **kwargs)
         return _portal(
             request,

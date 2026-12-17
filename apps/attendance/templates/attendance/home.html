@@ -1,10 +1,10 @@
 {% extends "layouts/gym.html" %}
-{% load i18n %}
+{% load i18n assets %}
 {% block title %}{% translate "Check-in" %} · {{ gym.name }}{% endblock %}
 
 {% block scripts %}
 {% load static %}
-<script src="{% static 'js/scanner.js' %}" defer></script>
+<script src="{% asset 'js/scanner.js' %}" defer></script>
 {% endblock %}
 {% block content %}
   <div class="page-head">

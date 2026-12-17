@@ -348,13 +348,22 @@ class JoinForm(forms.Form):
         required=False,
         widget=forms.TextInput(attrs={"inputmode": "tel"}),
     )
+    # What they want: a package, or a day pass for one facility. Exactly one.
     package = forms.ModelChoiceField(
         label=_("Your choice"),
         queryset=Package.objects.none(),
         to_field_name="public_id",
         widget=forms.RadioSelect,
         empty_label=None,
-        error_messages={"required": _("Choose what you would like.")},
+        required=False,
+    )
+    service = forms.ModelChoiceField(
+        label=_("Day pass"),
+        queryset=Service.objects.none(),
+        to_field_name="public_id",
+        widget=forms.RadioSelect,
+        empty_label=None,
+        required=False,
     )
     pay_method = forms.ChoiceField(
         label=_("How will you pay?"),
@@ -368,10 +377,12 @@ class JoinForm(forms.Form):
         error_messages={"required": _("Tick this to join.")},
     )
 
-    def __init__(self, *args, packages=None, pay_methods=(), **kwargs):
+    def __init__(self, *args, packages=None, day_services=None, pay_methods=(), **kwargs):
         super().__init__(*args, **kwargs)
         if packages is not None:
             self.fields["package"].queryset = packages
+        if day_services is not None:
+            self.fields["service"].queryset = day_services
         self.fields["pay_method"].choices = list(pay_methods)
         if len(pay_methods) == 1:  # only one way to pay: nothing to choose
             self.fields["pay_method"].initial = pay_methods[0][0]
@@ -386,6 +397,9 @@ class JoinForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        if bool(cleaned.get("package")) == bool(cleaned.get("service")):
+            if not self.errors.get("package"):
+                self.add_error("package", _("Choose what you would like."))
         parts = [cleaned.get("dob_day"), cleaned.get("dob_month"), cleaned.get("dob_year")]
         cleaned["date_of_birth"] = None
         if any(parts):

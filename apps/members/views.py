@@ -800,7 +800,12 @@ def join(request, public_id):
     rules = member_portal.settings_for(gym)
     packages = services.packages_on_sale(gym)
     methods = _pay_methods(rules)
-    form = JoinForm(request.POST or None, packages=packages, pay_methods=methods)
+    form = JoinForm(
+        request.POST or None,
+        packages=packages,
+        day_services=services.day_pass_services(gym),
+        pay_methods=methods,
+    )
     already = None
     invite = member_portal.member_for_code(gym, request.POST.get("ref") or request.GET.get("ref"))
 
@@ -812,6 +817,7 @@ def join(request, public_id):
                 full_name=data["full_name"],
                 phone=data["phone"],
                 package=data["package"],
+                service=data["service"],
                 gender=data["gender"],
                 date_of_birth=data["date_of_birth"],
                 emergency_contact_name=data["emergency_contact_name"],
@@ -845,6 +851,7 @@ def join(request, public_id):
             # Coming back with mistakes opens the steps again, at the first one wrong.
             "open_steps": request.method == "POST",
             "picked": request.GET.get("pick", ""),
+            "day_services": services.day_pass_services(gym),
         },
     )
 

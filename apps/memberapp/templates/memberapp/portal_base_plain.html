@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load static i18n %}
+{% load static i18n assets %}
 {% comment %}A member page with no tabs: for a phone that has not opened its member link yet.{% endcomment %}
-{% block head %}<link rel="stylesheet" href="{% static 'css/portal.css' %}">{% include "memberapp/_theme_head.html" %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% asset 'css/portal.css' %}">{% include "memberapp/_theme_head.html" %}{% endblock %}
 {% block body_class %}portal{% endblock %}
 {% block body %}<main class="p-wrap">{% block content %}{% endblock %}</main>{% endblock %}

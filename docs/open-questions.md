@@ -53,3 +53,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     other is not spent (decision 0042). Should a member ever get both?
 21. **Partner deals for the whole platform.** Today each gym writes its own.
     Should we ever agree deals with a partner once for every gym?
+22. **Automatic WhatsApp receipts.** Sending a receipt with nobody tapping
+    needs WhatsApp's paid business service, set up for each gym. Decide with
+    the co-founders whether to buy it. Until then, Accept shows a "Send receipt
+    on WhatsApp" button that opens the gym's own WhatsApp with the message written.

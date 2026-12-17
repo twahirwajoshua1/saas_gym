@@ -16,10 +16,10 @@
       <div><dt>{% translate "Phone" %}</dt><dd>{{ signup.phone|phone }}</dd></div>
       {% if signup.date_of_birth %}<div><dt>{% translate "Date of birth" %}</dt><dd>{{ signup.date_of_birth|date:"j M Y" }}</dd></div>{% endif %}
       {% if signup.emergency_contact_name %}<div><dt>{% translate "Emergency contact" %}</dt><dd>{{ signup.emergency_contact_name }} · {{ signup.emergency_contact_phone|phone }}</dd></div>{% endif %}
-      <div><dt>{% translate "Package" %}</dt><dd>{{ signup.package_name }} · {{ signup.price_rwf|rwf }}</dd></div>
+      <div><dt>{% if signup.kind == "package" %}{% translate "Package" %}{% else %}{% translate "Wants" %}{% endif %}</dt><dd>{{ signup.package_name }} · {{ signup.price_rwf|rwf }}</dd></div>
       <div><dt>{% translate "Greetings and offers" %}</dt><dd>{% if signup.wants_messages %}{% translate "Yes, they agreed" %}{% else %}{% translate "No" %}{% endif %}</dd></div>
     </dl>
-    <p class="small muted">{% translate "Saving this registers them as a member, sells the package and records the money, all at once." %}</p>
+    <p class="small muted">{% if signup.kind == "package" %}{% translate "Saving this registers them as a member, sells the package and records the money, all at once." %}{% else %}{% translate "Saving this takes the money in full and gives them their receipt. If they are already a member here, it goes on their own record." %}{% endif %}</p>
 
     <form method="post" class="form" novalidate>
       {% csrf_token %}
@@ -32,7 +32,7 @@
       {% include "components/field.html" with field=form.amount_rwf %}
       {% include "components/field.html" with field=form.method %}
       <div class="form-actions">
-        <button type="submit" class="btn btn-primary">{% translate "Take the money and start the membership" %}</button>
+        <button type="submit" class="btn btn-primary">{% if signup.kind == "package" %}{% translate "Take the money and start the membership" %}{% else %}{% translate "Take the money" %}{% endif %}</button>
         <a class="btn" href="{% url 'frontdesk:desk' %}">{% translate "Cancel" %}</a>
       </div>
     </form>

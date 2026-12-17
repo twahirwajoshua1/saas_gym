@@ -341,3 +341,26 @@ button.j-price:active { transform: scale(.96); }
 .j-member-card .j-logo { position: absolute; right: 16px; top: 16px; max-height: 40px; z-index: 1; margin: 0; }
 .j-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -4px; padding: 0 4px 4px; }
 .j-gallery img { flex: none; width: 78%; max-width: 320px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; scroll-snap-align: start; background: var(--p-raised); }
+
+/* --- Joining page on a phone: cards instead of a five-column table --------- */
+.j-cards { display: none; list-style: none; margin: 8px 0 0; padding: 0; gap: 10px; }
+.j-card { display: block; padding: 12px 0; border-top: 1px solid var(--p-line); }
+.j-card:first-child { border-top: 0; padding-top: 4px; }
+.j-card > strong { display: block; font-size: 1rem; margin-bottom: 8px; }
+.j-card-prices { display: flex; flex-wrap: wrap; gap: 8px; }
+.j-card-prices .j-price { width: auto; flex: 1 1 calc(33% - 8px); min-width: 92px; min-height: 56px; position: relative; }
+.j-card-prices .j-price small { font-size: .68rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; opacity: .75; }
+.j-card-prices .j-price .j-now { font-size: 1.02rem; }
+.j-card-prices .j-price em { position: absolute; top: -8px; left: 8px; padding: 1px 6px; border-radius: 8px; background: var(--j-accent); color: #1a1a1a; opacity: 1; }
+@media (max-width: 640px) {
+  .j-table-wrap { display: none; }
+  .j-cards { display: block; }
+}
+.j-why { margin: 0 0 2px; }
+.j-chooser { display: block; }
+.j-chooser[hidden] { display: none; }
+/* A row with one price sits on one line: name on the left, the price on the right. */
+.j-card:not(:has(.j-price:nth-child(2))) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.j-card:not(:has(.j-price:nth-child(2))) > strong { margin: 0; flex: 1; }
+.j-card:not(:has(.j-price:nth-child(2))) .j-card-prices { flex: 0 0 46%; }
+.j-card:not(:has(.j-price:nth-child(2))) .j-card-prices .j-price { flex: 1 1 100%; }

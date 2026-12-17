@@ -100,7 +100,17 @@ def test_a_membership_that_starts_next_week_already_counts(alpha, monthly):
     assert services.is_active_member(member)
 
 
-def test_the_pages_only_members_use_are_closed_with_a_renew_button(alpha, monthly, client):
+def test_the_pages_only_members_use_are_closed_to_somebody_who_never_paid(alpha, monthly, client):
+    member = joined(alpha)
+
+    for name in MEMBERS_ONLY:
+        response = page(client, name, member)
+        text = response.content.decode()
+        assert response.status_code == 200
+        assert "Waiting for your first membership" in text, name
+
+
+def test_somebody_who_paid_once_is_a_member_even_when_the_package_has_ended(alpha, monthly, client):
     member = joined(alpha)
     pay(alpha, member, monthly)
     Membership.objects.filter(member=member).update(
@@ -109,11 +119,25 @@ def test_the_pages_only_members_use_are_closed_with_a_renew_button(alpha, monthl
     )
 
     for name in MEMBERS_ONLY:
-        response = page(client, name, member)
-        text = response.content.decode()
-        assert response.status_code == 200
-        assert "Your membership has ended" in text, name
-        assert reverse("memberapp:card_renew", args=[member.card_token]) in text
+        text = page(client, name, member).content.decode()
+        assert "Waiting for your first membership" not in text, name
+
+
+def test_a_day_pass_makes_somebody_a_member(alpha, client):
+    pool = services.create_service(by=alpha.assignment, name="Swimming", price_rwf=3000)
+    member = joined(alpha)
+    billing.sell_sessions(
+        by=alpha.assignment,
+        member=member,
+        service=pool,
+        quantity=1,
+        idempotency_key=uuid.uuid4(),
+        payment=PaymentInput(method="cash"),
+    )
+
+    text = page(client, "invite", member).content.decode()
+
+    assert "Waiting for your first membership" not in text
 
 
 def test_history_payments_and_renewing_stay_open(alpha, monthly, client):

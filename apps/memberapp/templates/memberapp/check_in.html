@@ -1,5 +1,5 @@
 {% extends "memberapp/portal_base.html" %}
-{% load static i18n %}
+{% load static i18n assets %}
 {% block page_title %}{% translate "Check in" %}{% endblock %}
 {% block content %}
   <h1>{% translate "Check in" %}</h1>
@@ -15,5 +15,5 @@
       <p class="small muted">{% translate "You can also scan the code with your phone's normal camera app." %}</p>
     </div>
   {% endif %}
-  <script src="{% static 'js/portal-scan.js' %}"></script>
+  <script src="{% asset 'js/portal-scan.js' %}"></script>
 {% endblock %}

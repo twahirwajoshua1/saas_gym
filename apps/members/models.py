@@ -520,6 +520,15 @@ class SignUpPay(models.TextChoices):
     DESK = "desk", "At reception"
 
 
+class SignUpKind(models.TextChoices):
+    """What the person who signed up on their phone wants to buy."""
+
+    PACKAGE = "package", "A package"
+    DAY_PASS = "day_pass", "A day pass"
+    MASSAGE = "massage", "A massage"
+    CLASS_PLACE = "class", "A place in a class"
+
+
 class SignUpStatus(models.TextChoices):
     WAITING = "waiting", "Waiting for payment"
     JOINED = "joined", "Joined"
@@ -549,8 +558,23 @@ class SignUp(GymOwnedModel):
         "gyms.Branch", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
 
-    package = models.ForeignKey(Package, on_delete=models.PROTECT, related_name="+")
-    package_name = models.CharField(max_length=80)
+    # What they asked for. A package is the usual case; the others are a day
+    # pass (a service, once), a massage at a chosen time, or a class place.
+    # The massage and the class live in modules above this one, so they are
+    # kept as plain references (their public ids), not links.
+    kind = models.CharField(max_length=8, choices=SignUpKind.choices, default=SignUpKind.PACKAGE)
+    package = models.ForeignKey(
+        Package, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    service = models.ForeignKey(
+        "members.Service", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    what_ref = models.UUIDField(null=True, blank=True)  # the massage type or the class session
+    who_ref = models.UUIDField(null=True, blank=True)  # the masseuse
+    held_on = models.DateField(null=True, blank=True)
+    starts_at = models.TimeField(null=True, blank=True)
+    # What the desk and the receipt call it, as it was when they signed up.
+    package_name = models.CharField(max_length=120)
     price_rwf = models.PositiveIntegerField()
 
     # Ticked on the form: may the gym send greetings and offers? Birthday

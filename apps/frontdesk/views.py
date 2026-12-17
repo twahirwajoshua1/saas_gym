@@ -410,21 +410,13 @@ def signup_accept(request, public_id):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
-            member = member_services.register_from_signup(
-                by=request.assignment, signup=signup, branch=_desk_branch(request)
-            )
-            sale = billing.sell_package(
+            done = services.accept_signup(
                 by=request.assignment,
-                member=member,
-                package=signup.package,
-                start_date=timezone.localdate(),
+                signup=signup,
+                branch=_desk_branch(request),
+                method=data["method"],
+                amount_rwf=None if data["pay_now"] == PayNow.FULL else data["amount_rwf"],
                 idempotency_key=data["idempotency_key"],
-                payment=billing.PaymentInput(
-                    method=data["method"],
-                    amount_rwf=None if data["pay_now"] == PayNow.FULL else data["amount_rwf"],
-                ),
-                # An offer that was on when they signed up still counts at the desk.
-                promotion_day=timezone.localtime(signup.created_at).date(),
             )
         except member_services.AlreadyMember:
             messages.error(request, _("This phone is already a member here."))
@@ -434,12 +426,12 @@ def signup_accept(request, public_id):
         else:
             messages.success(
                 request,
-                _("%(name)s joined and paid. %(package)s starts today.")
-                % {"name": member.full_name, "package": sale.package_name},
+                _("%(name)s paid for %(what)s.")
+                % {"name": done.member.full_name, "what": done.label},
             )
-            if sale.payment is not None:
-                return redirect("billing:receipt", public_id=sale.payment.public_id)
-            return redirect("members:member_detail", public_id=member.public_id)
+            if done.payment is not None:
+                return redirect("billing:receipt", public_id=done.payment.public_id)
+            return redirect("members:member_detail", public_id=done.member.public_id)
 
     return render(request, "frontdesk/signup_accept.html", {"signup": signup, "form": form})
 

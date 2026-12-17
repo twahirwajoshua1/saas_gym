@@ -77,7 +77,8 @@ def test_the_sign_up_page_is_open_to_anybody_and_lists_what_is_on_sale(gym, mont
     # What the gym offers comes first, with prices; then the steps.
     assert "Join Umucyo Wellness" in page
     assert "50,000" in page and "Monthly" in page
-    assert "Step 1 of 2" in page and "How will you pay?" in page
+    assert "Sign up" in page and "How will you pay?" in page
+    assert "Step 1 of 2" not in page  # one short form, no separate "what would you like" step
     assert "Become a member" in page and "What members get" in page
     # One agreement, no offers box, no branch question.
     assert "terms and privacy notice" in page
@@ -412,13 +413,13 @@ def test_prices_are_two_tables_and_the_rest_is_listed_under_them(gym, monthly, g
     assert [m["name"] for m in offer["massages"]] == ["Massage"]
 
 
-def test_a_day_pass_is_read_not_tapped(gym, monthly, client):
+def test_a_day_pass_price_is_tapped_like_any_other(gym, monthly, client):
     page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
 
     assert f'data-pick="{monthly.public_id}"' in page  # the monthly price starts joining
     row = services.join_page(gym.gym)["facility_rows"][0]
-    assert row.cells[0].price_rwf == 5000 and not row.cells[0].can_pick
-    assert "A day pass is paid at reception on the day." in page
+    assert row.cells[0].price_rwf == 5000 and row.cells[0].can_pick_day
+    assert f'data-pick-service="{row.cells[0].service.public_id}"' in page
 
 
 def _paid_member(gym, package, phone, name):
