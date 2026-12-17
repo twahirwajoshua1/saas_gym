@@ -377,3 +377,5 @@ a.j-price { border: 1px solid var(--p-line); background: var(--p-raised); color:
 a.j-line { text-decoration: none; }
 .j-welcome { margin: 0 0 6px; font-size: 1.05rem; font-weight: 600; }
 .j-welcome a { font-weight: 400; margin-left: 6px; }
+.j-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.j-actions .p-btn { flex: 1 1 120px; text-align: center; }

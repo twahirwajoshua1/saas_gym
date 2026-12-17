@@ -872,6 +872,7 @@ def join(request, public_id):
             # Coming back with mistakes opens the steps again, at the first one wrong.
             "open_steps": request.method == "POST",
             "picked": request.GET.get("pick", ""),
+            "picked_service": request.GET.get("pick_service", ""),
             "day_services": services.day_pass_services(gym),
             "known": known,
         },

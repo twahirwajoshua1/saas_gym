@@ -124,6 +124,8 @@
     open("", "");
   } else if (picked) {
     open("package", picked);
+  } else if (form.getAttribute("data-picked-service")) {
+    open("service", form.getAttribute("data-picked-service"));
   } else {
     form.hidden = true;
   }

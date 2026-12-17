@@ -123,6 +123,18 @@
       <p class="small muted">{% translate "Taken off when the friend buys their first monthly membership. 0% gives them nothing extra." %}</p>
     </div></details>
     <details class="card fold">
+      <summary><span><strong>{% translate "Your public page" %}</strong></span></summary>
+      <div class="stack">
+      <p class="small muted">{% translate "A page anybody can open, with no sign-in: who you are, where you are, when you open, your prices and a button to join. It shows your opening hours, phone, photos and logo from this page. It never shows anything about members." %}</p>
+      <div class="field"><label for="sg">{% translate "Short address" %}</label><input id="sg" name="site_slug" value="{{ gym.site_slug|default:'' }}" placeholder="uptownn" autocapitalize="none" autocomplete="off"></div>
+      <p class="small muted">{% translate "3 to 40 small letters, digits and hyphens. Your page is then at" %} <strong>/g/{{ gym.site_slug|default:"…" }}/</strong></p>
+      <div class="field"><label for="ab">{% translate "A few words about the gym" %}</label><input id="ab" name="about_text" value="{{ rules.about_text }}" maxlength="500"></div>
+      <div class="field"><label for="sa">{% translate "Where you are, in words" %}</label><input id="sa" name="street_address" value="{{ rules.street_address }}" placeholder="KG 11 Ave, Kimihurura, Kigali"></div>
+      <label class="check"><input type="checkbox" name="site_on" {% if rules.site_on %}checked{% endif %}> {% translate "Switch the page on" %}</label>
+      {% if rules.site_on and gym.site_slug %}<p><a href="{% url 'memberapp:site' gym.site_slug %}" target="_blank" rel="noopener">{% translate "Open my page" %}</a></p>{% endif %}
+      </div>
+    </details>
+    <details class="card fold">
       <summary><span><strong>{% translate "Contact and paying" %}</strong></span></summary>
       <div class="stack">
       <p class="small muted">{% translate "Shown to members. Paying is done on the member's own phone to your own mobile money: nothing is connected to a provider yet, and reception still confirms each payment." %}</p>

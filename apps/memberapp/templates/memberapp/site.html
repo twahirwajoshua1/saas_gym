@@ -1,0 +1,73 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n money static assets %}
+{% block title %}{{ gym.name }}{% endblock %}
+{% block head %}{{ block.super }}
+  <meta name="description" content="{% if rules.about_text %}{{ rules.about_text }}{% else %}{% blocktranslate with g=gym.name %}{{ g }}: opening hours, prices and how to join.{% endblocktranslate %}{% endif %}">
+  <link rel="canonical" href="{{ page_url }}">
+  <meta property="og:title" content="{{ gym.name }}">
+  <meta property="og:type" content="website">
+  {% if brand.photos %}<meta property="og:image" content="{% url 'members:join_photo' gym.public_id brand.photos.0 %}">{% endif %}
+{% endblock %}
+{% block content %}
+  {% comment %}
+    The gym's public page (decision 0047). Read-only: every price is a link into
+    the sign-up that already exists. Nothing personal is shown or asked here.
+  {% endcomment %}
+  <div class="j-scope" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};">
+  <header class="j-cover{% if brand.photos %} has-photo{% endif %}"{% if brand.photos %} style="--j-photo: url('{% url 'members:join_photo' gym.public_id brand.photos.0 %}')"{% endif %}>
+    {% if brand.has_logo %}<img class="j-logo" src="{% url 'members:join_logo' gym.public_id %}" alt="">{% endif %}
+    <h1>{{ gym.name }}</h1>
+    {% if rules.about_text %}<p class="j-facts">{{ rules.about_text }}</p>{% endif %}
+    <a class="j-cta" href="{% url 'members:join' gym.public_id %}">{% translate "Become a member" %}</a>
+  </header>
+
+  <div class="j-offer">
+    {% if rules.opening_hours or rules.street_address or map_link or rules.contact_phone %}
+      <section class="p-card">
+        <h2>{% translate "Visit us" %}</h2>
+        {% if rules.opening_hours %}<p><strong>{% translate "Open" %}</strong><br>{{ rules.opening_hours }}</p>{% endif %}
+        {% if rules.street_address %}<p><strong>{% translate "Where" %}</strong><br>{{ rules.street_address }}</p>{% endif %}
+        <p class="j-actions">
+          {% if map_link %}<a class="p-btn" href="{{ map_link }}" rel="noopener">{% translate "Get directions" %}</a>{% endif %}
+          {% if rules.contact_phone %}<a class="p-btn" href="tel:{{ rules.contact_phone }}">{% translate "Call" %}</a>{% endif %}
+          {% if whatsapp %}<a class="p-btn" href="{{ whatsapp }}" rel="noopener">{% translate "WhatsApp us" %}</a>{% endif %}
+        </p>
+      </section>
+    {% endif %}
+
+    {% if brand.photos|length > 1 %}
+      <section class="j-gallery" aria-label="{% blocktranslate with g=gym.name %}Inside {{ g }}{% endblocktranslate %}">
+        {% for photo in brand.photos|slice:"1:" %}<img src="{% url 'members:join_photo' gym.public_id photo %}" alt="" loading="lazy">{% endfor %}
+      </section>
+    {% endif %}
+
+    {% if offer.facility_rows or offer.package_rows or offer.other or offer.tickets %}
+      <section class="p-card">
+        <h2>{% translate "Prices" %}</h2>
+        <p class="small muted">{% translate "Prices in Rwandan francs. Tap one to sign up for it." %}</p>
+        {% for row in offer.facility_rows %}{% include "memberapp/_site_row.html" %}{% endfor %}
+        {% for row in offer.package_rows %}{% include "memberapp/_site_row.html" %}{% endfor %}
+        {% for package in offer.other %}
+          <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ package.public_id }}"><span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span><b>{% if package.offer.promotion %}<s>{{ package.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ package.offer.price_rwf|thousands }}</span></b></a>
+        {% endfor %}
+        {% for ticket in offer.tickets %}
+          <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ ticket.public_id }}"><span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong><small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b><span class="j-now">{{ ticket.offer.price_rwf|thousands }}</span></b></a>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if offer.massages and massages_on %}
+      <section class="p-card">
+        <h2>{% translate "Massages" %}</h2>
+        {% for m in offer.massages %}
+          {% if m.type_id %}
+            <a class="j-line" href="{% url 'memberapp:join_massage' gym.public_id m.type_id %}"><span><strong>{{ m.name }}</strong>{% if m.minutes %}<small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small>{% endif %}</span><b>{{ m.price_rwf|thousands }}</b></a>
+          {% else %}
+            <div class="j-line j-info"><span><strong>{{ m.name }}</strong></span><b>{{ m.price_rwf|thousands }}</b></div>
+          {% endif %}
+        {% endfor %}
+      </section>
+    {% endif %}
+  </div>
+  </div>
+{% endblock %}

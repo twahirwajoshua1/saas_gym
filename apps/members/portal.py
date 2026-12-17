@@ -16,6 +16,7 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core import tenant_db
 from apps.gyms.models import Gym, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY, require_role
 from apps.members.models import (
@@ -58,6 +59,37 @@ def _percent(value, field: str) -> int:
     if not 0 <= number <= 100:
         raise InvalidDetails(field, "out_of_range")
     return number
+
+
+# Short addresses that would clash with pages of the application.
+RESERVED_SLUGS = frozenset(
+    "admin platform accounts gym card api static media join joined g www app help "
+    "login logout support gymos".split()
+)
+_SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+
+
+def _save_site_slug(gym: Gym, value) -> None:
+    """The gym's short address: 3 to 40 letters, digits and single hyphens, one gym each."""
+    slug = str(value or "").strip().lower()
+    if slug:
+        if not 3 <= len(slug) <= 40 or not _SLUG.fullmatch(slug):
+            raise InvalidDetails("site_slug", "invalid")
+        if slug in RESERVED_SLUGS:
+            raise InvalidDetails("site_slug", "reserved")
+        if Gym.objects.filter(site_slug=slug).exclude(pk=gym.pk).exists():
+            raise InvalidDetails("site_slug", "taken")
+    gym.site_slug = slug or None
+    gym.save(update_fields=["site_slug"])
+
+
+def site_gym(slug: str) -> Gym | None:
+    """The gym whose public page this is, if it has one and it is switched on."""
+    gym = Gym.objects.filter(site_slug=(slug or "").lower(), is_active=True).first()
+    if gym is None:
+        return None
+    tenant_db.set_current_gym(gym.pk)  # the page's settings are this gym's own rows
+    return gym if settings_for(gym).site_on else None
 
 
 def _coordinate(value, field: str, limit: int):
@@ -128,6 +160,23 @@ def update_settings(*, by: StaffAssignment, **given) -> PortalSettings:
                 raise InvalidDetails(field, "invalid")
             setattr(row, field, dial[:60])
             changed.append(field)
+    for field, size in (("about_text", 500), ("street_address", 200)):
+        if field in given:
+            setattr(row, field, " ".join(str(given[field] or "").split())[:size])
+            changed.append(field)
+    if "site_on" in given:
+        row.site_on = bool(given["site_on"])
+        changed.append("site_on")
+    if "site_slug" in given:
+        _save_site_slug(by.gym, given["site_slug"])
+        audit.record(
+            action="gym.site_address_saved",
+            summary=f"The public page address was set to {by.gym.site_slug or 'nothing'}",
+            gym=by.gym,
+            actor=by.person,
+        )
+    if row.site_on and not by.gym.site_slug:
+        raise InvalidDetails("site_slug", "needed_to_switch_on")
     if "terms_text" in given:
         row.terms_text = str(given["terms_text"] or "").strip()[:8000]
         changed.append("terms_text")

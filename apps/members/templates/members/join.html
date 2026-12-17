@@ -108,7 +108,7 @@
   </div>
 
   {# --- Signing up: one short form ---------------------------------------- #}
-  <form method="post" class="j-form" id="join-form" novalidate {% if open_steps %}data-open="1"{% endif %} data-picked="{{ picked }}">
+  <form method="post" class="j-form" id="join-form" novalidate {% if open_steps %}data-open="1"{% endif %} data-picked="{{ picked }}" data-picked-service="{{ picked_service }}">
     {% csrf_token %}
     {% if invite %}<input type="hidden" name="ref" value="{{ invite.referral_code }}">{% endif %}
     {% for error in form.non_field_errors %}<p class="p-note" role="alert">{{ error }}</p>{% endfor %}

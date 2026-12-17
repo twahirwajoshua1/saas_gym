@@ -60,3 +60,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 23. **What a class costs for somebody without a package.** Today it is the day
     price of the facility with the same name (Aerobics class, Aerobics day
     price). Should the owner set the price on the class itself instead?
+24. **A gym's own web address.** Each gym's public page is at
+    `/g/<short address>` on our domain. Should a gym be able to point its own
+    domain (for example `uptownngym.rw`) at it, and is that a paid extra? It needs
+    DNS and a certificate per gym.

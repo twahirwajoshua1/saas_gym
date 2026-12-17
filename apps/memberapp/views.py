@@ -1094,6 +1094,10 @@ SETTING_ERRORS = {
     ("gym_latitude", "both_needed"): "Give both the latitude and the longitude, or neither.",
     ("momo_dial", "invalid"): "The dial string can only hold digits, * and #, and {amount}.",
     ("airtel_dial", "invalid"): "The dial string can only hold digits, * and #, and {amount}.",
+    ("site_slug", "invalid"): "The short address needs 3 to 40 small letters, digits or hyphens.",
+    ("site_slug", "reserved"): "That short address is kept for the system. Please pick another.",
+    ("site_slug", "taken"): "Another gym already uses that short address. Please pick another.",
+    ("site_slug", "needed_to_switch_on"): "Pick a short address before switching the page on.",
 }
 
 
@@ -1123,6 +1127,10 @@ def settings(request):
                 momo_dial=data.get("momo_dial", ""),
                 airtel_dial=data.get("airtel_dial", ""),
                 terms_text=data.get("terms_text", rules.terms_text),
+                site_slug=data.get("site_slug", ""),
+                about_text=data.get("about_text", ""),
+                street_address=data.get("street_address", ""),
+                site_on=data.get("site_on") == "on",
             )
         except members.InvalidDetails as problem:
             text = SETTING_ERRORS.get(
@@ -1139,6 +1147,7 @@ def settings(request):
         "memberapp/settings.html",
         {
             "rules": rules,
+            "gym": request.gym,
             "brand": member_portal.brand_for(request.gym),
             "deals": member_portal.deals_for_owner(request.gym),
             "max_photos": member_portal.MAX_GYM_PHOTOS,

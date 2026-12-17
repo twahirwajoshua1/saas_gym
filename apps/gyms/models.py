@@ -23,6 +23,11 @@ class Gym(models.Model):
     # "decide for me": yes while the gym has no receptionist, no once it has one.
     managers_work_desk = models.BooleanField(null=True, blank=True, default=None)
 
+    # The short address of the gym's public page (/g/<site_slug>/). Empty until
+    # the owner picks one. Lives here, not with the page's settings, because the
+    # page is looked up by it before anybody has said which gym is meant.
+    site_slug = models.CharField(max_length=40, unique=True, null=True, blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

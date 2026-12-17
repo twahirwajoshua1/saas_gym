@@ -1,0 +1,11 @@
+{% load i18n money %}
+{% comment %}One row of the price list on the public page: each price is a link into sign-up.{% endcomment %}
+{% for cell in row.cells %}
+  {% if cell.can_pick %}
+    <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ cell.package.public_id }}"><span><strong>{{ row.name }}</strong><small>{% translate cell.label %}{% if cell.popular %} · {% translate "Most popular" %}{% endif %}</small></span><b>{% if cell.was_rwf %}<s>{{ cell.was_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ cell.price_rwf|thousands }}</span></b></a>
+  {% elif cell.can_pick_day and cell.has_timetable and massages_on %}
+    <a class="j-line" href="{% url 'memberapp:join_class' gym.public_id cell.service.public_id %}"><span><strong>{{ row.name }}</strong><small>{% translate cell.label %}</small></span><b><span class="j-now">{{ cell.price_rwf|thousands }}</span></b></a>
+  {% elif cell.can_pick_day %}
+    <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick_service={{ cell.service.public_id }}"><span><strong>{{ row.name }}</strong><small>{% translate cell.label %}</small></span><b><span class="j-now">{{ cell.price_rwf|thousands }}</span></b></a>
+  {% endif %}
+{% endfor %}

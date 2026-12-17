@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.memberapp import views, views_join, views_train
+from apps.memberapp import views, views_join, views_site, views_train
 
 app_name = "memberapp"
 
@@ -9,6 +9,7 @@ app_name = "memberapp"
 members_only = views.for_active_members
 
 urlpatterns = [
+    path("g/<slug:slug>/", views_site.site, name="site"),
     path(
         "gym/join/<uuid:gym_id>/massage/<uuid:type_id>/",
         views_join.join_massage,

@@ -683,6 +683,13 @@ class PortalSettings(GymOwnedModel):
     # the short default (members.terms.DEFAULT_TERMS), which the gym can edit.
     terms_text = models.TextField(blank=True)
 
+    # The gym's public page (/g/<short address>/): a few words about the gym, where
+    # it is in words, and whether the page is switched on. Hours, phone, map
+    # point, photos and logo are the ones above.
+    about_text = models.CharField(max_length=500, blank=True)
+    street_address = models.CharField(max_length=200, blank=True)
+    site_on = models.BooleanField(default=False)
+
     updated_by = models.ForeignKey(
         Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
