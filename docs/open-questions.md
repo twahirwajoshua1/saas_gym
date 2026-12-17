@@ -43,3 +43,9 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 16. **The default terms and privacy notice** (`apps/members/terms.py`) that
     people agree to when joining on their phone. A plain starting point
     written by us; a lawyer should check it before real gyms rely on it.
+17. **Language of the joining page.** Kinyarwanda and English (and French?),
+    with a switch? See `docs/plans/joining-and-members.md`.
+18. **What makes a streak week count** on the joining and welcome screens:
+    2 visits suggested (today's default is 1). Set by each gym?
+19. **Build order** for the joining plan: join page first, then discounts,
+    brand settings, partner perks. Confirm before starting.
