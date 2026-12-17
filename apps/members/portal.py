@@ -75,18 +75,24 @@ def update_settings(*, by: StaffAssignment, **given) -> PortalSettings:
     """
     Change the gym's settings. Owner only. Pass only what changes.
 
+    Reception scanning a member always works. `card_scan_on` and
+    `tablet_scan_on` say whether members may also check themselves in by
+    scanning the printed card or the door tablet.
+
     Raises InvalidDetails(field, reason) for a wrong value.
     """
     require_role(by, OWNER_ONLY)
     row = settings_for(by.gym)
     changed = []
 
+    # The older single choice still works: it sets the two switches.
     if "self_check_in" in given:
-        if given["self_check_in"] not in SelfCheckIn.values:
+        way = given["self_check_in"]
+        if way not in SelfCheckIn.values:
             raise InvalidDetails("self_check_in", "invalid")
-        row.self_check_in = given["self_check_in"]
-        changed.append("self_check_in")
-    for field in ("location_check", "photos_on"):
+        given.setdefault("card_scan_on", way == SelfCheckIn.CARD)
+        given.setdefault("tablet_scan_on", way == SelfCheckIn.TABLET)
+    for field in ("location_check", "photos_on", "card_scan_on", "tablet_scan_on"):
         if field in given:
             setattr(row, field, bool(given[field]))
             changed.append(field)

@@ -307,18 +307,23 @@ def door_code(branch: Branch, at: float | None = None) -> str:
     return _mac("door", branch.gym_id, branch.id, card, window)
 
 
-def _code_is_right(branch: Branch, way: str, code: str) -> bool:
+def _way_scanned(branch: Branch, rules, code: str) -> str | None:
+    """
+    Which of the gym's codes was scanned: the printed card, the door tablet,
+    or neither (a wrong code, or one the gym has switched off).
+    """
     code = (code or "").strip()
-    if way == SelfCheckIn.CARD:
-        return hmac.compare_digest(code, printed_code(branch))
-    if way == SelfCheckIn.TABLET:
+    if rules.card_scan_on and hmac.compare_digest(code, printed_code(branch)):
+        return SelfCheckIn.CARD
+    if rules.tablet_scan_on:
         # The one a moment ago still works, so a scan that straddles a change is not lost.
         now = time.time()
-        return any(
+        if any(
             hmac.compare_digest(code, door_code(branch, at))
             for at in (now, now - DOOR_CODE_SECONDS)
-        )
-    return False
+        ):
+            return SelfCheckIn.TABLET
+    return None
 
 
 def metres_between(lat1, lon1, lat2, lon2) -> float:
@@ -344,9 +349,10 @@ def check_in_by_scan(
     if branch.gym_id != gym.id:
         raise PermissionDenied("That branch belongs to a different gym.")
     rules = member_portal.settings_for(gym)
-    if rules.self_check_in == SelfCheckIn.OFF:
+    if not (rules.card_scan_on or rules.tablet_scan_on):
         raise SelfCheckInOff()
-    if not _code_is_right(branch, rules.self_check_in, code):
+    way = _way_scanned(branch, rules, code)
+    if way is None:
         raise WrongCode()
 
     if rules.location_check and rules.gym_latitude is not None:
@@ -359,9 +365,7 @@ def check_in_by_scan(
     assessment = assess(member)
     if not assessment.allowed:
         raise NotAllowedIn(assessment)
-    method = (
-        CheckInMethod.PRINTED if rules.self_check_in == SelfCheckIn.CARD else CheckInMethod.DOOR
-    )
+    method = CheckInMethod.PRINTED if way == SelfCheckIn.CARD else CheckInMethod.DOOR
     visit, is_new = CheckIn.objects.get_or_create(
         gym=gym,
         member=member,

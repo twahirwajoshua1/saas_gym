@@ -93,7 +93,8 @@ def picture(colour="red", size=(900, 600)):
 
 def test_a_gym_starts_with_the_starting_values(alpha):
     rules = portal.settings_for(alpha.gym)
-    assert rules.self_check_in == SelfCheckIn.CARD
+    # Both ways of checking in by oneself are on unless the gym switches one off.
+    assert rules.card_scan_on and rules.tablet_scan_on
     assert rules.location_check is True
     assert rules.referral_percent == 10
     assert rules.streak_reward_percent == 0
@@ -384,3 +385,27 @@ def test_the_database_hides_one_gyms_settings_and_photos_from_another(alpha, mem
         assert MemberPhoto.objects.count() == 1
     finally:
         tenant_db.leave_app_role()
+
+
+def test_both_the_printed_card_and_the_tablet_work_by_default(alpha, branch, member):
+    rules = portal.settings_for(alpha.gym)
+    rules.location_check = False
+    rules.save()
+    by_card, _ = attendance.check_in_by_scan(
+        member=member, branch=branch, code=attendance.printed_code(branch)
+    )
+    assert by_card.method == "printed"
+
+
+def test_a_switched_off_way_is_refused_and_the_other_still_works(alpha, branch, member):
+    portal.update_settings(
+        by=alpha.assignment, card_scan_on=False, tablet_scan_on=True, location_check=False
+    )
+    with pytest.raises(attendance.WrongCode):
+        attendance.check_in_by_scan(
+            member=member, branch=branch, code=attendance.printed_code(branch)
+        )
+    visit, _ = attendance.check_in_by_scan(
+        member=member, branch=branch, code=attendance.door_code(branch)
+    )
+    assert visit.method == "door"

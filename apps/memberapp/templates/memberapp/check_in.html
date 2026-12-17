@@ -8,7 +8,7 @@
       <a class="p-btn" href="{% url 'memberapp:card' token %}">{% translate "Back to my QR code" %}</a></div>
   {% else %}
     <div class="p-card">
-      <p>{% if way == "tablet" %}{% translate "Point your camera at the code on the door tablet." %}{% else %}{% translate "Point your camera at the gym's check-in card on the wall." %}{% endif %}</p>
+      <p>{% if way == "both" %}{% translate "Point your camera at the code on the door tablet, or at the gym's check-in card on the wall." %}{% elif way == "tablet" %}{% translate "Point your camera at the code on the door tablet." %}{% else %}{% translate "Point your camera at the gym's check-in card on the wall." %}{% endif %}</p>
       <video id="scan-video" playsinline muted style="width:100%;border-radius:14px;background:#000" hidden></video>
       <button type="button" class="p-btn p-btn-main" id="scan-start" data-jsqr="{% static 'vendor/jsQR.js' %}">{% translate "Open camera" %}</button>
       <p class="small muted" id="scan-msg"></p>

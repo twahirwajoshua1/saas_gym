@@ -574,6 +574,8 @@ class SignUp(GymOwnedModel):
 
 
 class SelfCheckIn(models.TextChoices):
+    """The ways in. Reception scanning the member always works; the other two are switches."""
+
     OFF = "off", "Desk only: reception scans the member"
     CARD = "card", "Members scan a printed card on the wall"
     TABLET = "tablet", "Members scan the code on the door tablet"
@@ -590,9 +592,10 @@ class PortalSettings(GymOwnedModel):
     starting values are only starting values.
     """
 
-    self_check_in = models.CharField(
-        max_length=8, choices=SelfCheckIn.choices, default=SelfCheckIn.CARD
-    )
+    # How a member may check in by themselves, besides reception scanning
+    # them (which always works). Both are on unless the gym switches one off.
+    card_scan_on = models.BooleanField(default=True)  # a printed card on the wall
+    tablet_scan_on = models.BooleanField(default=True)  # the code on the door tablet
     # Whether a member must be near the gym to check in by themselves.
     location_check = models.BooleanField(default=True)
     gym_latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)

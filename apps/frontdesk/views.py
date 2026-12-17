@@ -227,7 +227,7 @@ def kiosk_code(request):
     if tablet is None:
         return _gone()
     rules = member_portal.settings_for(tablet.gym)
-    on = rules.self_check_in == "tablet"
+    on = rules.tablet_scan_on
     link = ""
     if on:
         code = attendance.door_code(tablet.branch)

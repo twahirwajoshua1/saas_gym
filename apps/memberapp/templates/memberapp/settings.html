@@ -21,10 +21,9 @@
     <details class="card fold" open>
       <summary><span><strong>{% translate "Checking in" %}</strong></span></summary>
       <div class="stack">
-      <p class="small muted">{% translate "Reception can always scan a member's QR code. This chooses what members can do on their own." %}</p>
-      {% for value, label in choices %}
-        <label class="row"><input type="radio" name="self_check_in" value="{{ value }}" {% if rules.self_check_in == value %}checked{% endif %}> {{ label }}</label>
-      {% endfor %}
+      <p class="small muted">{% translate "Reception can always scan a member's QR code. Members can also check themselves in, in either of these ways. Switch one off only if you do not want it." %}</p>
+      <label class="row"><input type="checkbox" name="card_scan_on" {% if rules.card_scan_on %}checked{% endif %}> {% translate "Members scan the printed card on the wall" %}</label>
+      <label class="row"><input type="checkbox" name="tablet_scan_on" {% if rules.tablet_scan_on %}checked{% endif %}> {% translate "Members scan the code on the door tablet" %}</label>
       <label class="row"><input type="checkbox" name="location_check" {% if rules.location_check %}checked{% endif %}> {% translate "Members must be near the gym to check in by themselves" %}</label>
       <div class="form-row">
         <div class="field"><label for="lat">{% translate "Gym latitude" %}</label><input id="lat" name="gym_latitude" value="{{ rules.gym_latitude|default_if_none:'' }}" inputmode="decimal"></div>

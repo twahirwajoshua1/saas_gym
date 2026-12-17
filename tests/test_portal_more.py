@@ -292,7 +292,7 @@ def test_the_owner_saves_the_settings_and_others_cannot_open_them(alpha, add_sta
     owner.post(
         reverse("memberapp:settings"),
         {
-            "self_check_in": "tablet",
+            "tablet_scan_on": "on",
             "radius_metres": "300",
             "gym_latitude": "-1.94",
             "gym_longitude": "30.06",
@@ -306,7 +306,8 @@ def test_the_owner_saves_the_settings_and_others_cannot_open_them(alpha, add_sta
         },
     )
     rules = portal.settings_for(alpha.gym)
-    assert rules.self_check_in == "tablet" and rules.referral_percent == 15
+    # The card box was left unticked: only the tablet stays on.
+    assert rules.tablet_scan_on and not rules.card_scan_on and rules.referral_percent == 15
     assert rules.streak_visits_per_week == 2 and rules.photos_on and not rules.location_check
 
     receptionist = add_staff(alpha.gym, "0788000008", Role.RECEPTIONIST)

@@ -138,7 +138,7 @@ def card(request, token):
         qr=services.qr_svg(url),
         photo_on=rules.photos_on,
         has_photo=member_portal.photo_of(member) is not None,
-        self_scan=rules.self_check_in != SelfCheckIn.OFF,
+        self_scan=rules.card_scan_on or rules.tablet_scan_on,
         today_visit=attendance.visits_for(member).filter(checked_in_on=today).first(),
         # No point offering a renewal at a gym that sells no memberships.
         renew_on=bool(services.renewal_choices(member)) and not summary.status.allowed,
@@ -751,7 +751,15 @@ def photo(request, token):
 def check_in(request, token):
     """Check in: open the camera and read the gym's code."""
     member = _member_for_token(token)
-    way = member_portal.settings_for(member.gym).self_check_in
+    rules = member_portal.settings_for(member.gym)
+    if rules.card_scan_on and rules.tablet_scan_on:
+        way = "both"
+    elif rules.card_scan_on:
+        way = SelfCheckIn.CARD
+    elif rules.tablet_scan_on:
+        way = SelfCheckIn.TABLET
+    else:
+        way = SelfCheckIn.OFF
     return _portal(request, "memberapp/check_in.html", member, "membership", way=way)
 
 
@@ -909,7 +917,8 @@ def settings(request):
         try:
             member_portal.update_settings(
                 by=request.assignment,
-                self_check_in=data.get("self_check_in", rules.self_check_in),
+                card_scan_on=data.get("card_scan_on") == "on",
+                tablet_scan_on=data.get("tablet_scan_on") == "on",
                 location_check=data.get("location_check") == "on",
                 photos_on=data.get("photos_on") == "on",
                 radius_metres=data.get("radius_metres", rules.radius_metres),
@@ -940,7 +949,6 @@ def settings(request):
         "memberapp/settings.html",
         {
             "rules": rules,
-            "choices": SelfCheckIn.choices,
             "branches": branches,
             "notes": member_portal.announcements(request.gym),
         },
