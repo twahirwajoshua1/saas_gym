@@ -108,6 +108,9 @@ urlpatterns = [
     ),
     path("company/today/", portal.today, name="portal_today"),
     path("company/notifications/", portal.notifications, name="portal_notifications"),
+    path("company/users/", portal.users, name="portal_users"),
+    path("company/users/add/", portal.user_add, name="portal_user_add"),
+    path("company/users/<int:pk>/", portal.user_action, name="portal_user_action"),
     path("company/bills/", portal.bill_list, name="portal_bills"),
     path(
         "company/bills/<uuid:public_id>/report-payment/",

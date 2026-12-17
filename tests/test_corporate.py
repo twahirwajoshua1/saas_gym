@@ -13,6 +13,7 @@ from apps.core import tenant_db
 from apps.corporate import services as corp
 from apps.corporate.models import (
     BillLine,
+    Company,
     CompanyOfficer,
     Contract,
     CorporateBill,
@@ -675,83 +676,97 @@ def test_another_gyms_day_is_not_counted_here(alpha, bravo, officer, employee):
     assert len(corp.today_by_company(bravo.gym)) == 1
 
 
-# --- Starting a contract with a company that is not here yet ------------------
+# --- Finding a company, or asking the platform team to add one ---------------
+#
+# Gyms never create companies or company logins (decision 0037).
 
 
-def test_a_gym_can_put_a_company_on_the_platform_to_write_its_contract(alpha):
-    """
-    A gym signs a paper contract with WASAC. WASAC has no code, because WASAC
-    has never heard of the platform. The gym must still be able to type the
-    contract in.
-    """
-    made = corp.register_company_for_contract(
+def test_a_gym_finds_a_company_by_part_of_its_name(alpha, officer):
+    found = corp.search_companies(officer.company.name[:4])
+    assert [c["code"] for c in found] == [officer.company.code]
+    # Only the name, code and TIN: nothing else about the company.
+    assert set(found[0]) == {"code", "name", "tin"}
+    assert corp.search_companies(officer.company.code)[0]["name"] == officer.company.name
+    assert corp.search_companies("x") == []  # one letter finds nothing
+
+
+def test_a_switched_off_company_is_not_found(alpha, officer):
+    corp.set_company_active(company=officer.company, active=False, actor=None, reason="Fake")
+    assert corp.search_companies(officer.company.name) == []
+
+
+def test_a_gym_asks_the_platform_team_to_add_a_company(alpha):
+    asked = corp.request_company(
         by=alpha.assignment,
-        name="WASAC",
-        tin="100000123",
-        officer_name="Diane Mukamana",
-        officer_phone="0788900077",
+        company_name="WASAC",
+        contact_name="Diane Mukamana",
+        contact_phone="0788900077",
+        note="Paper contract signed",
     )
+    assert asked.gym == alpha.gym
+    assert list(corp.open_company_requests()) == [asked]
+    # Nothing was created: no company, no login.
+    assert not Company.objects.filter(name="WASAC").exists()
 
-    assert made.company.name == "WASAC"
-    assert made.company.code
-    # Somebody at the company has to approve the contract and add their staff,
-    # so they get a way in.
-    assert made.officer.person.full_name == "Diane Mukamana"
-    assert made.temporary_password
-
-
-def test_the_company_added_this_way_can_approve_the_contract(alpha):
-    made = corp.register_company_for_contract(
-        by=alpha.assignment,
-        name="WASAC",
-        tin="100000123",
-        officer_name="Diane Mukamana",
-        officer_phone="0788900077",
-    )
-    gym_service, sauna = add_services(alpha)
-    branch = Branch.objects.for_gym(alpha.gym).first()
-    today = timezone.localdate()
-    contract = corp.propose_contract(
-        by=alpha.assignment,
-        company_code=made.company.code,
-        terms=ContractTerms(
-            start_date=today,
-            end_date=today + timedelta(days=365),
-            payment_days=30,
-            prices={(gym_service.id, branch.id): 2500},
-        ),
-    )
-
-    corp.decide_contract(by=made.officer, contract=contract, approve=True)
-
-    contract.refresh_from_db()
-    assert contract.status == "approved"
+    corp.close_company_request(request=asked, outcome="Added, code CO-XXXX", actor=None)
+    assert list(corp.open_company_requests()) == []
 
 
-def test_a_receptionist_cannot_put_a_company_on_the_platform(alpha, add_staff):
+def test_a_receptionist_cannot_ask_for_a_company(alpha, add_staff):
     desk = add_staff(alpha.gym, "0788000055", Role.RECEPTIONIST)
-
     with pytest.raises(PermissionDenied):
-        corp.register_company_for_contract(
-            by=desk.assignment,
-            name="WASAC",
-            tin="100000123",
-            officer_name="Diane Mukamana",
-            officer_phone="0788900077",
-        )
+        corp.request_company(by=desk.assignment, company_name="WASAC")
 
 
-def test_a_company_with_no_name_is_refused(alpha):
+def test_a_request_needs_the_company_name(alpha):
     with pytest.raises(InvalidDetails) as raised:
-        corp.register_company_for_contract(
-            by=alpha.assignment,
-            name="  ",
-            tin="100000123",
-            officer_name="Diane Mukamana",
-            officer_phone="0788900077",
-        )
+        corp.request_company(by=alpha.assignment, company_name="  ")
+    assert raised.value.field == "company_name"
 
-    assert raised.value.field == "name"
+
+# --- The company's own administrator manages its logins ------------------------
+
+
+def test_the_first_login_of_a_company_is_its_administrator(db):
+    made = corp.create_company(
+        name="REG", tin="", officer_name="Paul IT", officer_phone="0788900101", actor=None
+    )
+    assert made.officer.is_admin
+
+
+def test_the_administrator_adds_and_removes_colleagues(db):
+    made = corp.create_company(
+        name="REG", tin="", officer_name="Paul IT", officer_phone="0788900101", actor=None
+    )
+    admin = made.officer
+    director = corp.add_colleague(by=admin, full_name="Director", phone="0788900102").officer
+    assert director.is_active and not director.is_admin
+    # An ordinary login cannot add anybody.
+    with pytest.raises(PermissionDenied):
+        corp.add_colleague(by=director, full_name="X", phone="0788900103")
+    corp.remove_colleague(by=admin, officer=director)
+    director.refresh_from_db()
+    assert not director.is_active
+
+
+def test_the_last_administrator_cannot_be_removed(db):
+    made = corp.create_company(
+        name="REG", tin="", officer_name="Paul IT", officer_phone="0788900101", actor=None
+    )
+    with pytest.raises(InvalidDetails) as raised:
+        corp.remove_colleague(by=made.officer, officer=made.officer)
+    assert raised.value.reason == "last_admin"
+
+
+def test_one_company_administrator_cannot_touch_another_companys_logins(db):
+    reg = corp.create_company(
+        name="REG", tin="", officer_name="Paul", officer_phone="0788900101", actor=None
+    )
+    wasac = corp.create_company(
+        name="WASAC", tin="", officer_name="Anne", officer_phone="0788900201", actor=None
+    )
+    with pytest.raises(PermissionDenied):
+        corp.remove_colleague(by=reg.officer, officer=wasac.officer)
 
 
 def test_the_paper_contract_number_is_kept(alpha, officer):

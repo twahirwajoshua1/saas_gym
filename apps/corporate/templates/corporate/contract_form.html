@@ -13,40 +13,48 @@
       {% if contract %}
         <p><strong>{{ found.1 }}</strong></p>
         <input type="hidden" name="company_code" value="{{ values.company_code }}">
+      {% elif found %}
+        <div class="spread notice notice-success">
+          <span>{% translate "Company:" %} <strong>{{ found.1 }}</strong></span>
+          <button type="submit" name="action" value="search" class="btn btn-small">{% translate "Choose another" %}</button>
+        </div>
+        <input type="hidden" name="company_code" value="{{ values.company_code }}">
+        <input type="hidden" name="company_search" value="{{ values.company_search }}">
       {% else %}
+        {# Step 1: which company? Found by name; gyms never add companies themselves. #}
         <div class="field">
-          <label for="company_code">{% translate "Company code" %}</label>
-          <div class="form-row">
-            <input id="company_code" name="company_code" value="{{ values.company_code }}" placeholder="CO-XXXXXX" autocomplete="off" required>
-            <button type="submit" name="action" value="check" class="btn">{% translate "Find company" %}</button>
+          <label for="company_search">{% translate "Which company?" %}</label>
+          <div class="row">
+            <input id="company_search" name="company_search" class="input grow" value="{{ values.company_search }}" placeholder="{% translate 'Part of the name, for example WASAC' %}" autocomplete="off" autofocus>
+            <button type="submit" name="action" value="search" class="btn btn-primary">{% translate "Find" %}</button>
           </div>
-          <p class="help muted small">{% translate "The company's logistics officer finds it on their Gyms and contracts page." %}</p>
+          <p class="help">{% translate "Companies on the platform. A company's code (CO-…) works too." %}</p>
         </div>
 
-        {% if not found %}
-          <details class="stack" {% if values.new_name %}open{% endif %}>
-            <summary class="strong">{% translate "The company is not here yet" %}</summary>
-            <p class="muted small">{% translate "You have signed with them but they have no code. Put them on the platform now. Their officer gets a login, so they can approve this contract and add their staff." %}</p>
-            <div class="form-row">
-              <div class="field"><label for="new_name">{% translate "Company name" %}</label><input id="new_name" name="new_name" value="{{ values.new_name }}" autocomplete="off"></div>
-              <div class="field"><label for="new_tin">{% translate "TIN" %}</label><input id="new_tin" name="new_tin" value="{{ values.new_tin }}" inputmode="numeric" data-number autocomplete="off"></div>
+        {% if matches|length > 1 %}
+          <fieldset class="choices">
+            <legend>{% translate "Choose the company" %}</legend>
+            <div class="choice-grid">
+              {% for c in matches %}
+                <label class="option"><input type="radio" name="company_code" value="{{ c.code }}" required>
+                  <span><strong>{{ c.name }}</strong>{% if c.tin %}<br><span class="small muted">TIN {{ c.tin }}</span>{% endif %}</span></label>
+              {% endfor %}
             </div>
-            <div class="form-row">
-              <div class="field"><label for="new_officer_name">{% translate "Who signed for them" %}</label><input id="new_officer_name" name="new_officer_name" value="{{ values.new_officer_name }}" autocomplete="off"></div>
-              <div class="field"><label for="new_officer_phone">{% translate "Their phone number" %}</label><input id="new_officer_phone" name="new_officer_phone" value="{{ values.new_officer_phone }}" inputmode="tel" autocomplete="off"></div>
-              <div class="field"><label for="new_officer_email">{% translate "Their email" %}</label><input id="new_officer_email" name="new_officer_email" type="email" value="{{ values.new_officer_email }}" autocomplete="off"><p class="help">{% translate "They sign in with this email." %}</p></div>
-            </div>
-            <div class="form-actions"><button type="submit" name="action" value="register" class="btn">{% translate "Add the company" %}</button></div>
-          </details>
+          </fieldset>
+          <div class="form-actions"><button type="submit" name="action" value="choose" class="btn btn-primary">{% translate "Continue with this company" %}</button></div>
         {% endif %}
-        {% if found %}<p class="notice notice-success">{% translate "Company:" %} <strong>{{ found.1 }}</strong></p>{% endif %}
-        {% if new_login %}
-          <div class="notice notice-info">
-            <p><strong>{% blocktranslate with name=new_login.company.name code=new_login.company.code %}{{ name }} added. Their code is {{ code }}.{% endblocktranslate %}</strong></p>
-            {% if new_login.temporary_password %}
-              <p>{% blocktranslate with who=new_login.officer.person.full_name password=new_login.temporary_password username=new_login.officer.person.user_account.username %}Give {{ who }} this once. Username: <strong>{{ username }}</strong>, password: <strong>{{ password }}</strong>. The password is shown here and nowhere else.{% endblocktranslate %}</p>
-            {% endif %}
-          </div>
+
+        {% if searched and not matches %}
+          <section class="card stack" style="background:var(--sunken)">
+            <div><h2>{% blocktranslate with q=values.company_search %}“{{ q }}” is not on the platform yet{% endblocktranslate %}</h2>
+              <p class="sub">{% translate "Our platform team will contact the company, check it is genuine, and its own IT person will set up its logins. You then find it here and send the contract." %}</p></div>
+            <div class="form-row">
+              <div class="field"><label for="contact_name">{% translate "Who to contact there" %} <span class="optional">({% translate "optional" %})</span></label><input id="contact_name" name="contact_name" value="{{ values.contact_name }}" autocomplete="off"></div>
+              <div class="field"><label for="contact_phone">{% translate "Their phone" %} <span class="optional">({% translate "optional" %})</span></label><input id="contact_phone" name="contact_phone" value="{{ values.contact_phone }}" inputmode="tel" autocomplete="off"></div>
+            </div>
+            <div class="field"><label for="note">{% translate "Anything the team should know" %} <span class="optional">({% translate "optional" %})</span></label><input id="note" name="note" value="{{ values.note }}" placeholder="{% translate 'For example: we signed a paper contract on 10 December' %}" autocomplete="off"></div>
+            <div class="form-actions"><button type="submit" name="action" value="ask_platform" class="btn">{% translate "Ask the platform team to add it" %}</button></div>
+          </section>
         {% endif %}
       {% endif %}
 

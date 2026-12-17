@@ -22,12 +22,15 @@
         <a href="{% url 'corporate:portal_notifications' %}" {% if 'notification' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "bell" %}{% translate "Notification" %}{% if company_unread %}<span class="badge badge-info">{{ company_unread }}</span>{% endif %}</a>
         <a href="{% url 'corporate:portal_bills' %}" {% if 'bill' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "receipt" %}{% translate "Billing" %}</a>
       </nav>
+      <nav class="nav nav-bottom" aria-label="{% translate 'Users' %}">
+        <a href="{% url 'corporate:portal_users' %}" {% if 'user' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Users" %}</a>
+      </nav>
       {% endwith %}
     </header>
     <label class="nav-backdrop" for="nav-toggle" aria-hidden="true"></label>
     <div class="main">
-      {% with name=request.resolver_match.url_name %}{% translate "Logistics officer" as role_name %}
-        {% if name == 'portal_home' %}{% translate "Overview" as where %}{% elif 'contract' in name %}{% translate "Partner facility" as where %}{% elif 'employee' in name %}{% translate "Staff" as where %}{% elif name == 'portal_today' or 'visit' in name %}{% translate "Live attendance" as where %}{% elif 'notification' in name %}{% translate "Notification" as where %}{% elif 'bill' in name %}{% translate "Billing" as where %}{% endif %}
+      {% with name=request.resolver_match.url_name %}{% if request.officer.is_admin %}{% translate "Company administrator" as role_name %}{% else %}{% translate "Logistics officer" as role_name %}{% endif %}
+        {% if name == 'portal_home' %}{% translate "Overview" as where %}{% elif 'contract' in name %}{% translate "Partner facility" as where %}{% elif 'employee' in name %}{% translate "Staff" as where %}{% elif name == 'portal_today' or 'visit' in name %}{% translate "Live attendance" as where %}{% elif 'notification' in name %}{% translate "Notification" as where %}{% elif 'bill' in name %}{% translate "Billing" as where %}{% elif 'user' in name %}{% translate "Users" as where %}{% endif %}
         {% include "components/topbar.html" with where=where role_name=role_name search=False %}
       {% endwith %}
       <main class="content stack-lg">

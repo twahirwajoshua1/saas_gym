@@ -6,6 +6,7 @@ employee's card is in card.py.
 
 import uuid
 from datetime import timedelta
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -14,6 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
@@ -61,8 +63,15 @@ ERRORS = {
     ("employee", "no_contract"): _("The company has no running contract with this gym."),
     ("services", "required"): _("Choose at least one service."),
     ("services", "not_covered"): _("The contract does not cover that service at this branch."),
-    ("officer_email", "required"): _("Enter the officer's email. They sign in with it."),
+    ("company_name", "required"): _("Write the company's name."),
+    ("contact_phone", "invalid"): _("Enter a Rwandan phone number, for example 0788 123 456."),
+    ("officer", "last_admin"): _(
+        "The company needs at least one administrator. Make someone else administrator first."
+    ),
     ("officer_email", "invalid"): _("Enter a valid email that no other account uses."),
+    ("officer_phone", "invalid"): _("Enter a Rwandan phone number, for example 0788 123 456."),
+    ("officer_phone", "already_officer"): _("This person can already sign in for the company."),
+    ("officer_name", "required"): _("Write the person's full name."),
     ("pin", "wrong"): _("Wrong PIN."),
     ("reason", "required"): _("Give a reason."),
     ("note", "required"): _("Write a short note for the company."),
@@ -139,6 +148,9 @@ def gym_home(request):
             "today": today,
             "today_companies": services.today_by_company(request.gym, today),
             "warnings": services.open_flags_for_gym(request.gym) if is_manager else [],
+            "company_requests": services.company_requests_for_gym(request.gym)
+            if is_manager
+            else [],
             "bills": [b for b in services.bills_for_gym(request.gym) if b.owed_rwf > 0]
             if is_manager
             else [],
@@ -227,43 +239,56 @@ def contract_new(request):
         "start_date": f"{timezone.localdate():%Y-%m-%d}",
         "end_date": "",
         "payment_days": "30",
-        "new_name": "",
-        "new_tin": "",
-        "new_officer_name": "",
-        "new_officer_phone": "",
-        "new_officer_email": "",
+        "company_search": "",
+        "contact_name": "",
+        "contact_phone": "",
+        "note": "",
     }
-    found, error, new_login = None, "", None
+    found, error, matches, searched = None, "", [], False
     if posted is not None:
         values = {key: posted.get(key, "") for key in values}
-        # A gym that has just signed a paper contract puts the company on the
-        # platform itself, rather than waiting for a code it cannot get.
-        if posted.get("action") == "register":
+        action = posted.get("action")
+        # Step 1: find the company by part of its name (or its code).
+        if action == "search":
+            searched = True
+            matches = services.search_companies(values["company_search"])
+            if len(matches) == 1:
+                values["company_code"] = matches[0]["code"]
+            else:
+                values["company_code"] = ""
+        # Not on the platform: the gym asks the platform team, never adds it itself.
+        if action == "ask_platform":
             try:
-                services.require_officer_email(values["new_officer_email"])
-                made = services.register_company_for_contract(
+                services.request_company(
                     by=request.assignment,
-                    name=values["new_name"],
-                    tin=values["new_tin"],
-                    officer_name=values["new_officer_name"],
-                    officer_phone=values["new_officer_phone"],
-                    officer_email=values["new_officer_email"],
+                    company_name=values["company_search"],
+                    contact_name=values["contact_name"],
+                    contact_phone=values["contact_phone"],
+                    note=values["note"],
                 )
             except InvalidDetails as problem:
                 error = error_text(problem)
+                searched = True
             else:
-                values["company_code"] = made.company.code
-                new_login = made
+                messages.success(
+                    request,
+                    _(
+                        "Sent to the platform team. They will contact %(company)s and set "
+                        "the company up; you will see it here once it is ready."
+                    )
+                    % {"company": values["company_search"]},
+                )
+                return redirect("corporate:gym_home")
         found = services.company_for_code(values["company_code"])
-        if posted.get("action") == "fill":
+        if action == "fill":
             percent = _reduction(posted)
             if percent is None:
                 error = _("Enter the reduction as a whole number from 0 to 99.")
             else:
                 rows = _fill_with_reduction(rows, percent)
-        if found is None:
+        if found is None and action not in ("search", "ask_platform"):
             error = error_text(InvalidDetails("company_code", "not_found"))
-        elif posted.get("action") == "propose":
+        elif found is not None and action == "propose":
             try:
                 terms = _read_terms(request, rows)
                 contract = services.propose_contract(
@@ -289,7 +314,8 @@ def contract_new(request):
             "error": error,
             "branches": branches,
             "rows": rows,
-            "new_login": new_login,
+            "matches": matches,
+            "searched": searched,
         },
     )
 
@@ -392,44 +418,27 @@ def _desk_branch(request):
         return None
 
 
-def _covered_services(lookup, branch):
-    """The services the employee's contract covers at this branch, with prices."""
-    if lookup.contract is None or branch is None:
-        return []
-    prices = services.prices_for(lookup.contract)
-    taken = set()
-    if lookup.visit_today is not None:
-        branch = lookup.visit_today.branch
-        taken = {
-            a.service_id for a in lookup.visit_today.activities.all() if a.cancelled_at is None
-        }
-    result = []
-    for service in Service.objects.for_gym(lookup.contract.gym).filter(is_active=True):
-        price = prices.get((service.id, branch.id))
-        if price:
-            result.append({"service": service, "price": price, "taken": service.id in taken})
-    return result
-
-
 @corporate_gym(*CHECK_IN_ROLES)
 def desk(request):
+    """
+    There is one desk for everybody now. This address is kept so old links
+    and bookmarks still work: it opens the desk with the same search.
+    """
     query = request.GET.get("q", "")
-    branch = _desk_branch(request)
-    lookups = services.find_for_desk(request.gym, query)
-    for lookup in lookups:
-        lookup.covered = _covered_services(lookup, branch)
-    match = services.CARD_LINK.search(query)
-    context = {
-        "query": query,
-        "lookups": lookups,
-        "searched": len(query.strip()) >= 2,
-        "desk_branch": branch,
-        "code": match.group(2) if match and match.group(2) else "",
-        "today": timezone.localdate(),
-    }
-    if request.headers.get("HX-Request"):
-        return render(request, "corporate/_desk_results.html", context)
-    return render(request, "corporate/desk.html", context)
+    target = reverse("frontdesk:desk")
+    if query:
+        target += "?" + urlencode({"q": query})
+    return redirect(target)
+
+
+def _back_to_desk(request) -> str:
+    """After checking an employee in: back to the page that asked, if it is ours."""
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return target
+    return reverse("frontdesk:desk")
 
 
 @corporate_gym(*CHECK_IN_ROLES)
@@ -485,7 +494,7 @@ def desk_check_in(request, public_id):
                 )
                 % {"name": employee.full_name},
             )
-    return redirect(reverse("corporate:desk"))
+    return redirect(_back_to_desk(request))
 
 
 def _is_uuid(value) -> bool:

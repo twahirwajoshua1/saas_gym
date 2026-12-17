@@ -21,6 +21,16 @@ urlpatterns = [
     path("sign-ins/", views.sign_in_log, name="sign_in_log"),
     path("sign-ins/unlock/", views.sign_in_unlock, name="sign_in_unlock"),
     path("companies/", views.company_list, name="company_list"),
+    path(
+        "companies/requests/<uuid:public_id>/done/",
+        views.company_request_close,
+        name="company_request_close",
+    ),
+    path(
+        "companies/<uuid:public_id>/logins/<int:officer_id>/admin/",
+        views.company_officer_admin,
+        name="company_officer_admin",
+    ),
     path("companies/add/", views.company_create, name="company_create"),
     path("companies/<uuid:public_id>/", views.company_detail, name="company_detail"),
     path("companies/<uuid:public_id>/edit/", views.company_update, name="company_update"),

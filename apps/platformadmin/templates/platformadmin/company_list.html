@@ -3,6 +3,26 @@
 {% block content %}
   <div class="page-head"><div><h1>Companies</h1><p class="muted">Employers whose staff use gyms through corporate wellness contracts. Open one to see or change its details.</p></div>
     <div class="actions"><a class="btn btn-primary" href="{% url 'platformadmin:company_create' %}">Register a company</a></div></div>
+  {% if requests %}
+    <section class="card stack card-attention">
+      <div><h2>Gyms asking for a company</h2><p class="sub">Call the company, check it is genuine (TIN), register it here and add its administrator. Then write what happened: the gym sees it.</p></div>
+      <ul class="item-list">
+        {% for r in requests %}
+          <li>
+            <div class="item-main">
+              <strong>{{ r.company_name }}</strong>
+              <span class="small muted">Asked by {{ r.gym.name }}{% if r.asked_by %} ({{ r.asked_by.full_name }}){% endif %} · {{ r.asked_at|date:"j M Y" }}{% if r.contact_name or r.contact_phone %} · contact: {{ r.contact_name }} {{ r.contact_phone }}{% endif %}{% if r.note %} · “{{ r.note }}”{% endif %}</span>
+            </div>
+            <form method="post" action="{% url 'platformadmin:company_request_close' r.public_id %}" class="row">
+              {% csrf_token %}
+              <input name="outcome" class="input" style="max-width:260px" placeholder="What happened, e.g. Added, code CO-…" required>
+              <button class="btn btn-small">Done</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
   <div class="card">
     {% if companies %}
       <div class="table-wrap">

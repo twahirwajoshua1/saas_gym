@@ -24,20 +24,25 @@
     </div>
 
     <div class="card stack">
-      <h2>Officers</h2>
-      <p class="muted small">The people at {{ company.name }} who add staff, approve contracts and receive bills. They change over time; the contracts do not depend on them.</p>
+      <h2>Logins</h2>
+      <p class="muted small">The people at {{ company.name }} who can sign in. Add the company's administrator (usually its IT person) after checking the company is genuine; from then on the administrator adds and removes colleagues on the company's own Users page.</p>
       {% if officers %}
         <ul class="item-list">
           {% for o in officers %}
             <li>
               <div class="item-main">
-                <strong>{{ o.person.full_name }}</strong>
+                <strong>{{ o.person.full_name }}</strong>{% if o.is_admin and o.is_active %} <span class="badge badge-info">Administrator</span>{% endif %}
                 <span class="muted small">{% if o.person.user_account %}Signs in as {{ o.person.user_account.username }}{% else %}No login{% endif %} · since {{ o.created_at|date:"j M Y" }}</span>
               </div>
               {% if o.is_active %}
-                <form method="post" action="{% url 'platformadmin:company_officer_remove' company.public_id o.pk %}" class="inline-form">
-                  {% csrf_token %}<button type="submit" class="btn btn-small">No longer officer</button>
-                </form>
+                <div class="item-actions">
+                  <form method="post" action="{% url 'platformadmin:company_officer_admin' company.public_id o.pk %}" class="inline-form">
+                    {% csrf_token %}<button type="submit" name="admin" value="{% if o.is_admin %}no{% else %}yes{% endif %}" class="btn btn-small">{% if o.is_admin %}Not administrator{% else %}Make administrator{% endif %}</button>
+                  </form>
+                  <form method="post" action="{% url 'platformadmin:company_officer_remove' company.public_id o.pk %}" class="inline-form">
+                    {% csrf_token %}<button type="submit" class="btn btn-small">Remove login</button>
+                  </form>
+                </div>
               {% else %}<span class="badge badge-off">Former officer</span>{% endif %}
             </li>
           {% endfor %}
@@ -46,7 +51,7 @@
         <p class="notice">No officer yet. Until you add one, nobody at {{ company.name }} can approve a contract or add staff.</p>
       {% endif %}
       <details class="add-officer" {% if not officers %}open{% endif %}>
-        <summary class="btn btn-small">Add an officer</summary>
+        <summary class="btn btn-small">Add a login</summary>
         <form method="post" action="{% url 'platformadmin:company_officer_add' company.public_id %}" class="form" novalidate>
           {% csrf_token %}
           <div class="form-row">
@@ -55,7 +60,8 @@
             <div class="field"><label for="officer_email">Email <span class="optional">optional</span></label><input id="officer_email" name="officer_email" type="email" autocapitalize="none"></div>
           </div>
           <p class="help small muted">They get a username and a temporary password to hand over. Someone who already has a login keeps their own password.</p>
-          <div class="form-actions"><button type="submit" class="btn btn-primary">Add officer</button></div>
+          <div class="form-actions"><label class="row small"><input type="checkbox" name="admin" value="yes" {% if not officers %}checked{% endif %}> Administrator (manages the company's other logins)</label>
+          <button type="submit" class="btn btn-primary">Add login</button></div>
         </form>
       </details>
     </div>

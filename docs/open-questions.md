@@ -35,3 +35,8 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     photo. Allow members to upload one, with the data-protection questions that
     brings?
 
+15. **A member who is also company staff, when both cover the visit.** The desk
+    shows both and the person says which one they are using; the receptionist
+    taps it. Should the company ever be billed for someone who already paid
+    their own membership for that facility? Undecided; today it is the
+    person's choice at the desk.

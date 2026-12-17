@@ -38,6 +38,7 @@ from apps.corporate.models import (
     Company,
     CompanyLogEntry,
     CompanyOfficer,
+    CompanyRequest,
     Contract,
     ContractPrice,
     ContractStatus,
@@ -172,6 +173,7 @@ def create_company(
         phone=officer_phone,
         email=officer_email,
         actor=actor,
+        admin=True,  # the company's first login manages the others
     )
     return NewCompany(
         company=company, officer=added.officer, temporary_password=added.temporary_password
@@ -218,7 +220,14 @@ def set_company_active(
 
 @transaction.atomic
 def add_officer(
-    *, company: Company, full_name: str, phone: str, actor: Person | None, email: str = ""
+    *,
+    company: Company,
+    full_name: str,
+    phone: str,
+    actor: Person | None,
+    email: str = "",
+    admin: bool = False,
+    by_company: bool = False,
 ) -> NewOfficer:
     """
     Give a person the logistics officer role at a company, with a login if
@@ -239,18 +248,112 @@ def add_officer(
         raise InvalidDetails("officer_phone", "already_officer")
     if not made:
         officer.is_active = True
-        officer.save(update_fields=["is_active"])
+    # A company with no administrator gets one: somebody must manage its logins.
+    officer.is_admin = admin or not _has_admin(company, besides=officer)
+    officer.save(update_fields=["is_active", "is_admin"])
     password = None
     if not hasattr(person, "user_account"):
         password = account_services.generate_temporary_password()
         try:
             account_services.create_user_account(
-                person=person, password=password, temporary=True, email=_clean(email)
+                person=person,
+                password=password,
+                temporary=True,
+                email=_clean(email),
+                log=_log_account_by_company if by_company else None,
             )
         except ValidationError as error:
             raise InvalidDetails("officer_email", "invalid") from error
     log(company, actor, "officer.added", f"{person.full_name} became logistics officer")
     return NewOfficer(officer=officer, temporary_password=password)
+
+
+def _log_account_by_company(user, summary: str) -> None:
+    """The platform's "account created" entry, written for a company's administrator."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT corporate_log_account_created(%s, %s, %s)",
+            [str(user.pk), summary, str(user.person.public_id)],
+        )
+
+
+def _has_admin(company: Company, besides: CompanyOfficer | None = None) -> bool:
+    admins = CompanyOfficer.objects.filter(company=company, is_active=True, is_admin=True)
+    if besides is not None and besides.pk:
+        admins = admins.exclude(pk=besides.pk)
+    return admins.exists()
+
+
+@transaction.atomic
+def set_officer_admin(*, officer: CompanyOfficer, admin: bool, actor: Person | None):
+    """Make someone the company's administrator, or not. One must always remain."""
+    if not admin and not _has_admin(officer.company, besides=officer):
+        raise InvalidDetails("officer", "last_admin")
+    if officer.is_admin != admin:
+        officer.is_admin = admin
+        officer.save(update_fields=["is_admin"])
+        log(
+            officer.company,
+            actor,
+            "officer.admin" if admin else "officer.not_admin",
+            f"{officer.person.full_name} "
+            + ("now manages the company's logins" if admin else "no longer manages logins"),
+        )
+    return officer
+
+
+# --- The company's own administrator manages its logins ----------------------
+#
+# Gyms never make company logins, and neither must the platform team for every
+# new colleague: the company's administrator (usually its IT person) adds the
+# logistics officer, manager or director, and removes them when they leave.
+
+
+def _require_admin(by: CompanyOfficer) -> None:
+    if not (by.is_active and by.is_admin):
+        raise PermissionDenied("Only the company's administrator manages logins.")
+
+
+def colleagues(by: CompanyOfficer):
+    """Everyone with a login for this company, current ones first."""
+    return (
+        CompanyOfficer.objects.filter(company=by.company)
+        .select_related("person", "person__user_account")
+        .order_by("-is_active", "-is_admin", "person__full_name")
+    )
+
+
+def add_colleague(
+    *, by: CompanyOfficer, full_name: str, phone: str, email: str = "", admin: bool = False
+) -> NewOfficer:
+    _require_admin(by)
+    return add_officer(
+        company=by.company,
+        full_name=full_name,
+        phone=phone,
+        email=email,
+        actor=by.person,
+        admin=admin,
+        by_company=True,
+    )
+
+
+@transaction.atomic
+def remove_colleague(*, by: CompanyOfficer, officer: CompanyOfficer) -> CompanyOfficer:
+    _require_admin(by)
+    _same_company(by, officer)
+    if officer.is_admin and not _has_admin(by.company, besides=officer):
+        raise InvalidDetails("officer", "last_admin")
+    if officer.is_admin:
+        officer.is_admin = False
+        officer.save(update_fields=["is_admin"])
+    return remove_officer(officer=officer, actor=by.person)
+
+
+def set_colleague_admin(*, by: CompanyOfficer, officer: CompanyOfficer, admin: bool):
+    _require_admin(by)
+    _same_company(by, officer)
+    return set_officer_admin(officer=officer, admin=admin, actor=by.person)
 
 
 @transaction.atomic
@@ -298,12 +401,6 @@ def company_overview(company: Company) -> dict:
             .order_by("-id")[:12]
         ),
     }
-
-
-def require_officer_email(email: str) -> None:
-    """The screens that register a company ask for the officer's email."""
-    if not (email or "").strip():
-        raise InvalidDetails("officer_email", "required")
 
 
 def officer_roles_for(person: Person):
@@ -692,39 +789,81 @@ def _save_prices(contract: Contract, prices: dict) -> None:
     )
 
 
+def search_companies(text: str) -> list[dict]:
+    """
+    Companies a gym can propose a contract to, found by part of their name or
+    by their code. Only the code, name and TIN come back: nothing about the
+    company's staff, contracts or other gyms.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT code, name, tin FROM corporate_companies_named(%s)", [_clean(text)])
+        return [{"code": code, "name": name, "tin": tin} for code, name, tin in cursor.fetchall()]
+
+
 @transaction.atomic
-def register_company_for_contract(
+def request_company(
     *,
     by: StaffAssignment,
-    name: str,
-    tin: str,
-    officer_name: str,
-    officer_phone: str,
-    officer_email: str = "",
-) -> NewCompany:
+    company_name: str,
+    contact_name: str = "",
+    contact_phone: str = "",
+    note: str = "",
+) -> CompanyRequest:
     """
-    Put a company on the platform because a gym has signed a contract with it.
-    Managers only.
+    Ask the platform team to add a company the gym wants a contract with.
 
-    Until now a gym could only write a contract with a company already here,
-    using a code from that company's own officer. That is backwards the day a
-    gym signs a paper contract with WASAC: the gym has the contract in its
-    hand and cannot type it in.
-
-    The gym still gives the officer's name and phone, because somebody at the
-    company has to approve the contract and add their staff. They get a
-    temporary password, which the gym hands over.
+    Gyms never create companies or company logins (decision 0037): the
+    platform team checks the company is real and its own IT person sets up
+    its logins.
     """
     require_role(by, MANAGER_ROLES)
     _require_module(by.gym)
-    return create_company(
-        name=name,
-        tin=tin,
-        officer_name=officer_name,
-        officer_phone=officer_phone,
-        officer_email=officer_email,
-        actor=by.person,
+    company_name = _clean(company_name)
+    if not company_name:
+        raise InvalidDetails("company_name", "required")
+    if (contact_phone or "").strip():
+        try:
+            contact_phone = normalize_phone(contact_phone)
+        except InvalidPhoneNumber as error:
+            raise InvalidDetails("contact_phone", "invalid") from error
+    asked = CompanyRequest.objects.create(
+        gym=by.gym,
+        company_name=company_name[:150],
+        contact_name=_clean(contact_name)[:120],
+        contact_phone=contact_phone or "",
+        note=_clean(note)[:300],
+        asked_by=by.person,
     )
+    audit.record(
+        action="corporate.company_requested",
+        summary=f"Asked the platform team to add {company_name}",
+        gym=by.gym,
+        actor=by.person,
+        target=asked,
+    )
+    return asked
+
+
+def company_requests_for_gym(gym):
+    """The gym's own asks, newest first, so it sees what became of them."""
+    return CompanyRequest.objects.for_gym(gym).order_by("-asked_at")[:10]
+
+
+def open_company_requests():
+    """Every gym's asks not yet dealt with, for the platform team."""
+    return CompanyRequest.objects.filter(done_at__isnull=True).select_related("gym", "asked_by")
+
+
+@transaction.atomic
+def close_company_request(*, request: CompanyRequest, outcome: str, actor: Person | None):
+    """The platform team says what happened (added, could not reach them...)."""
+    outcome = _clean(outcome)
+    if not outcome:
+        raise InvalidDetails("outcome", "required")
+    request.done_at = timezone.now()
+    request.outcome = outcome[:300]
+    request.save(update_fields=["done_at", "outcome"])
+    return request
 
 
 def propose_contract(
@@ -970,6 +1109,28 @@ def _desk_lookup(gym: Gym, employee: Employee, code_ok: bool, today: date) -> De
         phone_code_ok=code_ok,
         visit_today=visit,
     )
+
+
+def covered_at_desk(lookup: DeskLookup, branch) -> list[dict]:
+    """
+    What the employee's contract covers at this branch, with prices, for the
+    desk to tick. Services already recorded on today's visit come back marked
+    as taken, so they are not counted twice.
+    """
+    if lookup.contract is None or branch is None:
+        return []
+    prices = prices_for(lookup.contract)
+    taken = set()
+    if lookup.visit_today is not None:
+        branch = lookup.visit_today.branch
+        activities = lookup.visit_today.activities.all()
+        taken = {a.service_id for a in activities if a.cancelled_at is None}
+    result = []
+    for service in Service.objects.for_gym(lookup.contract.gym).filter(is_active=True):
+        price = prices.get((service.id, branch.id))
+        if price:
+            result.append({"service": service, "price": price, "taken": service.id in taken})
+    return result
 
 
 def find_for_desk(gym: Gym, text: str) -> list[DeskLookup]:
@@ -2299,6 +2460,67 @@ def report_totals(lines: list[ReportLine]) -> list[tuple[str, int, int]]:
         row[0] += 1
         row[1] += line.amount_rwf
     return [(name, times, amount) for name, (times, amount) in sorted(counted.items())]
+
+
+@dataclass
+class Participation:
+    """How a company's staff took part at this gym between two days."""
+
+    on_list: int  # staff on the company's list today
+    came: int  # different people who came at least once
+    visits: int  # visits (days in) by all of them
+    amount_rwf: int  # what those visits come to under the contract
+    by_service: list  # (service, times used, amount)
+    people: list  # one dict per person who came, most visits first
+
+    @property
+    def share(self) -> int:
+        """Of the staff on the list, the percentage who came at least once."""
+        return round(self.came * 100 / self.on_list) if self.on_list else 0
+
+    @property
+    def never_came(self) -> int:
+        return max(self.on_list - self.came, 0)
+
+
+def company_participation(gym: Gym, company, start: date, end: date) -> Participation:
+    """
+    The company's own picture for the gym's report: how many of its staff
+    used the gym, how often, on what, and what it comes to. Corrections made
+    the same day are left out, as on the bill.
+    """
+    lines = report_lines(gym, start=start, end=end, company=company)
+    visits = visits_for_gym(gym, start, end, company.id)
+    people: dict[str, dict] = {}
+    for visit in visits:
+        employee = visit.employee
+        row = people.setdefault(
+            employee.public_id,
+            {
+                "name": employee.person.full_name,
+                "number": employee.employee_number,
+                "department": employee.department,
+                "visits": 0,
+                "amount_rwf": 0,
+                "last": visit.checked_in_on,
+            },
+        )
+        row["visits"] += 1
+        row["last"] = max(row["last"], visit.checked_in_on)
+    by_person = {(row["number"], row["name"]): row for row in people.values()}
+    for line in lines:
+        row = by_person.get((line.employee_number, line.employee_name))
+        if row is not None and not line.cancelled:
+            row["amount_rwf"] += line.amount_rwf
+    by_service = report_totals(lines)
+    return Participation(
+        on_list=Employee.objects.filter(company=company, is_active=True).count(),
+        came=len(people),
+        visits=sum(row["visits"] for row in people.values()),
+        amount_rwf=sum(amount for _, _, amount in by_service),
+        by_service=by_service,
+        people=sorted(people.values(), key=lambda row: (-row["visits"], row["name"])),
+    )
 
 
 def contract_end_dates(gym: Gym, company_ids) -> dict[int, date]:

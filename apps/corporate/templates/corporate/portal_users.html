@@ -1,0 +1,70 @@
+{% extends "layouts/company.html" %}
+{% load i18n money phones %}
+{% block title %}{% translate "Users" %} · {{ request.company.name }}{% endblock %}
+{% block content %}
+  <div class="page-head">
+    <div>
+      <h1>{% translate "Users" %}</h1>
+      <p class="sub">{% blocktranslate with c=request.company.name %}The people at {{ c }} who can sign in here. Your administrator adds and removes them; the gyms cannot.{% endblocktranslate %}</p>
+    </div>
+  </div>
+
+  {% if added %}
+    <div class="notice notice-success stack-sm">
+      <strong>{% blocktranslate with name=added.officer.person.full_name %}{{ name }} can now sign in.{% endblocktranslate %}</strong>
+      {% if added.temporary_password %}
+        <span>{% blocktranslate with username=added.officer.person.user_account.username password=added.temporary_password %}Username <strong>{{ username }}</strong>, first password <strong>{{ password }}</strong>. Give it to them yourself; they choose their own password the first time they sign in. It is shown only now.{% endblocktranslate %}</span>
+      {% else %}
+        <span>{% translate "They already had a login, so they use their usual password." %}</span>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <section class="card stack">
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Phone" %}</th><th>{% translate "Username" %}</th><th>{% translate "Role" %}</th>{% if is_admin %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+          {% for o in people %}
+            <tr>
+              <td class="strong">{{ o.person.full_name }}{% if o == request.officer %} <span class="muted small">({% translate "you" %})</span>{% endif %}</td>
+              <td>{{ o.person.phone|phone }}</td>
+              <td class="muted">{{ o.person.user_account.username|default:"—" }}</td>
+              <td>{% if not o.is_active %}<span class="badge badge-off">{% translate "Removed" %}</span>{% elif o.is_admin %}<span class="badge badge-info">{% translate "Administrator" %}</span>{% else %}<span class="badge badge-on">{% translate "Can sign in" %}</span>{% endif %}</td>
+              {% if is_admin %}
+                <td class="item-actions">
+                  {% if o.is_active %}
+                    <form method="post" action="{% url 'corporate:portal_user_action' o.pk %}" class="inline-form">
+                      {% csrf_token %}
+                      {% if o.is_admin %}<button class="btn btn-small" name="action" value="not_admin">{% translate "Not administrator" %}</button>
+                      {% else %}<button class="btn btn-small" name="action" value="admin">{% translate "Make administrator" %}</button>{% endif %}
+                      {% if o != request.officer %}<button class="btn btn-small btn-danger" name="action" value="remove">{% translate "Remove" %}</button>{% endif %}
+                    </form>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if is_admin %}
+    <section class="card stack">
+      <div><h2>{% translate "Add someone" %}</h2><p class="sub">{% translate "For example the logistics manager or director. They get their own username and choose their own password." %}</p></div>
+      <form method="post" action="{% url 'corporate:portal_user_add' %}" class="stack">
+        {% csrf_token %}
+        <div class="form-row">
+          <div class="field"><label for="full_name">{% translate "Full name" %}</label><input id="full_name" name="full_name" required autocomplete="off"></div>
+          <div class="field"><label for="phone">{% translate "Phone" %}</label><input id="phone" name="phone" inputmode="tel" required autocomplete="off"></div>
+          <div class="field"><label for="email">{% translate "Work email" %} <span class="optional">({% translate "optional" %})</span></label><input id="email" name="email" type="email" autocomplete="off"></div>
+        </div>
+        <label class="row small"><input type="checkbox" name="admin" value="yes"> {% translate "Also administrator (can add and remove people)" %}</label>
+        <div class="form-actions"><button class="btn btn-primary">{% translate "Add" %}</button></div>
+      </form>
+    </section>
+  {% else %}
+    <p class="muted small">{% translate "To add or remove someone, ask your company's administrator." %}</p>
+  {% endif %}
+{% endblock %}

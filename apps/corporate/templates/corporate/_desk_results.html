@@ -2,13 +2,39 @@
 {% if searched and not lookups %}
   <div class="card"><p class="muted">{% translate "No employee found. Only companies with an approved contract with this gym are searched." %}</p></div>
 {% endif %}
+{% if lookups|length > 1 %}
+  {# Several people match: short rows to pick from first, the full form once one is chosen. #}
+  <div class="card stack">
+    <p class="small muted">{% blocktranslate count n=lookups|length %}{{ n }} company employee matches.{% plural %}{{ n }} company employees match. Pick one, or keep typing.{% endblocktranslate %}</p>
+    <ul class="item-list">
+      {% for lookup in lookups %}
+        {% with e=lookup.employee %}
+          <li>
+            <div class="item-main">
+              <strong>{{ e.full_name }} <span class="badge badge-info">{{ e.company.name }}</span></strong>
+              <span class="small muted">{% translate "No." %} {{ e.employee_number }}{% if e.department %} · {{ e.department }}{% endif %}</span>
+            </div>
+            <div class="item-actions">
+              {% if not e.is_active %}<span class="badge badge-danger">{% translate "Removed by the company" %}</span>
+              {% elif not lookup.contract %}<span class="badge badge-danger">{% translate "No running contract" %}</span>
+              {% else %}
+                <button type="button" class="btn btn-small btn-primary"
+                        hx-get="{% url 'frontdesk:desk_search' %}?q={{ e.person.phone|urlencode }}" hx-target="#desk-results">{% translate "Choose" %}</button>
+              {% endif %}
+            </div>
+          </li>
+        {% endwith %}
+      {% endfor %}
+    </ul>
+  </div>
+{% else %}
 {% for lookup in lookups %}
   {% with e=lookup.employee %}
   <div class="card stack">
     <div class="card-head">
       <div>
-        <h2>{{ e.full_name }}</h2>
-        <p class="muted small">{{ e.company.name }} · {% translate "No." %} {{ e.employee_number }}{% if e.department %} · {{ e.department }}{% endif %}</p>
+        <h2>{{ e.full_name }} <span class="badge badge-info">{{ e.company.name }}</span></h2>
+        <p class="muted small">{% translate "Company contract" %} · {% translate "No." %} {{ e.employee_number }}{% if e.department %} · {{ e.department }}{% endif %}</p>
       </div>
       {% if not e.is_active %}<span class="badge badge-danger">{% translate "Removed by the company" %}</span>
       {% elif not lookup.contract %}<span class="badge badge-danger">{% translate "No running contract" %}</span>
@@ -20,6 +46,7 @@
     {% if lookup.allowed %}
       <form method="post" action="{% url 'corporate:desk_check_in' e.public_id %}" class="form">
         {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         <input type="hidden" name="code" value="{% if lookup.phone_code_ok %}{{ code }}{% endif %}">
         <fieldset class="choices">
           <legend>{% translate "Services used" %}</legend>
@@ -43,3 +70,4 @@
   </div>
   {% endwith %}
 {% endfor %}
+{% endif %}

@@ -78,6 +78,7 @@ def create_user_account(
     gym=None,
     temporary: bool = False,
     email: str = "",
+    log=None,
 ) -> User:
     """
     Give a person a login account. The username is made from their name (see
@@ -101,14 +102,20 @@ def create_user_account(
         must_change_password=temporary,
         email=email,
     )
-    audit.record(
-        action="account.created",
-        summary=f"A login account was created for {person.full_name}",
-        gym=gym,
-        actor=actor,
-        target=user,
-        details={"person": person.public_id},
-    )
+    summary = f"A login account was created for {person.full_name}"
+    if log is not None:
+        # The caller writes the entry its own way (a company's administrator
+        # may add this one entry but not read the platform's log).
+        log(user, summary)
+    else:
+        audit.record(
+            action="account.created",
+            summary=summary,
+            gym=gym,
+            actor=actor,
+            target=user,
+            details={"person": person.public_id},
+        )
     signins.record(
         SignInEvent.Kind.ACCOUNT_CREATED,
         user=user,

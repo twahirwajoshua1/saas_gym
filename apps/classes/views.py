@@ -186,20 +186,22 @@ def session_detail(request, public_id):
                 "places": session.places,
             },
         )
-    return render(
-        request,
-        "classes/session_detail.html",
-        {
-            "form": form,
-            "locked": services.is_locked(session),
-            "session": session,
-            "coming": services.who_is_coming(session),
-            "places_left": services.places_left(session),
-            "rating": average,
-            "rating_count": count,
-            "is_manager": request.assignment.role in MANAGER_ROLES,
-        },
-    )
+    coming = list(services.who_is_coming(session))
+    context = {
+        "form": form,
+        "locked": services.is_locked(session),
+        "session": session,
+        "coming": coming,
+        "taken": len(coming),
+        "places_left": services.places_left(session),
+        "rating": average,
+        "rating_count": count,
+        "is_manager": request.assignment.role in MANAGER_ROLES,
+    }
+    # Clicked on the calendar: just the panel, shown over the calendar.
+    if request.headers.get("HX-Request"):
+        return render(request, "classes/_session_panel.html", {**context, "in_panel": True})
+    return render(request, "classes/session_detail.html", context)
 
 
 @gym_required(*MANAGER_ROLES)

@@ -452,6 +452,9 @@ class GymReport:
     has_money: bool = False
     has_visits: bool = False
     has_companies: bool = False
+    # A company was chosen: the report is about that company's staff.
+    company: object = None
+    participation: object = None
 
 
 def gym_report(gym: Gym, *, start: date, end: date, name: str = "", company=None) -> GymReport:
@@ -463,6 +466,17 @@ def gym_report(gym: Gym, *, start: date, end: date, name: str = "", company=None
     has no visits.
     """
     report = GymReport(start=start, end=end)
+
+    # Choosing a company asks "how did its staff take part?". Members' money and
+    # packages have nothing to do with a company, so they are left out.
+    if company is not None and modules.is_enabled(gym, CORPORATE_WELLNESS):
+        report.company = company
+        report.has_companies = True
+        report.participation = corporate.company_participation(gym, company, start, end)
+        report.companies = report.participation.by_service
+        report.companies_total = report.participation.amount_rwf
+        report.company_visits = report.participation.visits
+        return report
 
     if modules.is_enabled(gym, PAYMENTS_FINANCE):
         report.has_money = True

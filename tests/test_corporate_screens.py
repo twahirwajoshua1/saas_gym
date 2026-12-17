@@ -12,7 +12,7 @@ from openpyxl import Workbook
 
 from apps.accounts.models import User
 from apps.corporate import services as corp
-from apps.corporate.models import Company, Contract, CorporateVisit, Employee
+from apps.corporate.models import Company, CompanyOfficer, Contract, CorporateVisit, Employee
 from apps.corporate.services import EmployeeDetails
 from apps.gyms.models import Branch, Role
 from apps.members import services as member_services
@@ -122,7 +122,7 @@ def test_the_whole_journey(gym, company, gym_client, officer_client):
 
     # Reception scans the card from the phone and records gym + sauna.
     link = f"http://testserver{card_url}?c={corp.card_code(employee)}"
-    desk = gym_client.get(reverse("corporate:desk"), {"q": link}).content.decode()
+    desk = gym_client.get(reverse("frontdesk:desk_search"), {"q": link}).content.decode()
     assert "Eric Mugisha" in desk and "Card checked on their phone" in desk
     response = gym_client.post(
         reverse("corporate:desk_check_in", args=[employee.public_id]),
@@ -201,7 +201,8 @@ def test_a_gym_cannot_open_another_companys_pages_and_desk_staff_cannot_make_con
     desk = add_staff(gym.gym, "0788000007", Role.RECEPTIONIST)
     client = sign_in(desk)
     assert client.get(reverse("corporate:contract_new")).status_code == 403
-    assert client.get(reverse("corporate:desk")).status_code == 200
+    # The old company check-in address now opens the one desk.
+    assert client.get(reverse("corporate:desk"))["Location"] == reverse("frontdesk:desk")
 
 
 def _platform_client():
@@ -321,3 +322,170 @@ def test_contract_prices_can_be_filled_with_a_reduction_on_member_prices(
         reverse("corporate:portal_contract_detail", args=[contract.public_id])
     ).content.decode()
     assert "Members pay" in detail and "−17%" in detail  # Gym: 2,500 instead of 3,000
+
+
+# --- One desk for members and company staff ---------------------------------
+
+
+def test_the_one_desk_finds_company_staff_by_name_and_still_asks_for_proof(
+    gym, company, gym_client, officer_client
+):
+    employee = corp.add_employee(
+        by=company.officer,
+        details=EmployeeDetails(full_name="Grace Uwimana", phone="0788111555", employee_number="9"),
+    )
+    _, services = propose_and_approve(gym_client, officer_client, gym, company)
+    officer_client.post(
+        reverse("corporate:employee_action", args=[employee.public_id]),
+        {"action": "pin", "pin": "2468"},
+    )
+
+    found = gym_client.get(reverse("frontdesk:desk_search"), {"q": "Grace"}).content.decode()
+    assert "Grace Uwimana" in found and "Kigali Bank" in found and "PIN needed" in found
+
+    url = reverse("corporate:desk_check_in", args=[employee.public_id])
+    desk = reverse("frontdesk:desk")
+    # Typing the name alone never puts a visit on the company's bill.
+    gym_client.post(url, {"service": [str(services["Gym"].public_id)], "next": desk})
+    assert not CorporateVisit.objects.exists()
+    # With the PIN it does, and the receptionist is back at the desk.
+    answer = gym_client.post(
+        url, {"service": [str(services["Gym"].public_id)], "pin": "2468", "next": desk}
+    )
+    assert answer["Location"] == desk
+    assert CorporateVisit.objects.count() == 1
+
+
+def test_someone_who_is_a_member_and_company_staff_is_asked_which_one(
+    gym, company, gym_client, officer_client
+):
+    member_services.register_member(
+        by=gym.assignment,
+        phone="0788111666",
+        details=member_services.MemberDetails(full_name="Jean Habimana"),
+    )
+    corp.add_employee(
+        by=company.officer,
+        details=EmployeeDetails(
+            full_name="Jean Habimana", phone="0788111666", employee_number="12"
+        ),
+    )
+    propose_and_approve(gym_client, officer_client, gym, company)
+
+    found = gym_client.get(reverse("frontdesk:desk_search"), {"q": "Habimana"}).content.decode()
+    assert "is a member and also Kigali Bank staff" in found
+    assert "Own membership" in found and "Company staff" in found
+
+
+def test_the_companies_page_has_no_separate_check_in(gym, gym_client):
+    page = gym_client.get(reverse("corporate:gym_home")).content.decode()
+    assert "Company check-in" not in page
+
+
+# --- Companies: found by name, asked for, never created by a gym -------------
+
+
+def test_a_new_contract_finds_the_company_by_name(gym, company, gym_client):
+    page = gym_client.post(
+        reverse("corporate:contract_new"), {"company_search": "Kigali", "action": "search"}
+    ).content.decode()
+    assert "Kigali Bank" in page and "Contract number" in page
+
+
+def test_a_company_not_on_the_platform_is_asked_for_not_created(gym, gym_client):
+    page = gym_client.post(
+        reverse("corporate:contract_new"), {"company_search": "WASAC", "action": "search"}
+    ).content.decode()
+    assert "is not on the platform yet" in page and "Ask the platform team" in page
+
+    answer = gym_client.post(
+        reverse("corporate:contract_new"),
+        {"company_search": "WASAC", "contact_phone": "0788900077", "action": "ask_platform"},
+    )
+    assert answer["Location"] == reverse("corporate:gym_home")
+    assert not Company.objects.filter(name="WASAC").exists()
+    home = gym_client.get(reverse("corporate:gym_home")).content.decode()
+    assert "WASAC" in home and "Waiting for the platform team" in home
+
+    # The old way of adding a company from the gym does nothing any more.
+    gym_client.post(
+        reverse("corporate:contract_new"),
+        {"new_name": "Fake Co", "new_officer_phone": "0788900078", "action": "register"},
+    )
+    assert not Company.objects.filter(name="Fake Co").exists()
+
+
+def test_the_company_administrator_adds_a_colleague_on_the_users_page(company, officer_client):
+    assert company.officer.is_admin
+    answer = officer_client.post(
+        reverse("corporate:portal_user_add"),
+        {"full_name": "Logistics Director", "phone": "0788900055"},
+    ).content.decode()
+    assert "Logistics Director can now sign in" in answer
+    page = officer_client.get(reverse("corporate:portal_users")).content.decode()
+    assert "Logistics Director" in page and "Administrator" in page
+    # The platform's own log still records the new login.
+    from apps.audit.models import AuditEntry
+
+    assert AuditEntry.objects.filter(
+        action="account.created", summary__contains="Logistics Director", gym=None
+    ).exists()
+
+
+def test_an_ordinary_company_login_cannot_add_people(company, officer_client):
+    director = corp.add_colleague(
+        by=company.officer, full_name="Director", phone="0788900056"
+    ).officer
+    user = User.objects.get(person=director.person)
+    user.set_password(TEST_PASSWORD)
+    user.must_change_password = False
+    user.save()
+    client = Client()
+    client.force_login(user)
+    client.get(reverse("corporate:start"))
+    page = client.get(reverse("corporate:portal_users")).content.decode()
+    assert "ask your company's administrator" in page
+    client.post(reverse("corporate:portal_user_add"), {"full_name": "X", "phone": "0788900057"})
+    assert not CompanyOfficer.objects.filter(person__phone__endswith="788900057").exists()
+
+
+# --- Reports: choosing a company shows how its staff took part ---------------
+
+
+def test_the_report_for_one_company_shows_its_staff_taking_part(
+    gym, company, gym_client, officer_client
+):
+    came = corp.add_employee(
+        by=company.officer,
+        details=EmployeeDetails(full_name="Grace Uwimana", phone="0788111555", employee_number="9"),
+    )
+    corp.add_employee(
+        by=company.officer,
+        details=EmployeeDetails(full_name="Never Came", phone="0788111556", employee_number="10"),
+    )
+    _, services = propose_and_approve(gym_client, officer_client, gym, company)
+    officer_client.post(
+        reverse("corporate:employee_action", args=[came.public_id]),
+        {"action": "pin", "pin": "2468"},
+    )
+    gym_client.post(
+        reverse("corporate:desk_check_in", args=[came.public_id]),
+        {"service": [str(services["Gym"].public_id)], "pin": "2468"},
+    )
+
+    page = gym_client.get(
+        reverse("dashboard:reports"), {"company": company.company.pk}
+    ).content.decode()
+    assert "Staff on the list" in page and "Came at least once" in page
+    assert "Grace Uwimana" in page and "1 never came" in page and "50%" in page
+    # The gym's own money and packages are not about the company: left out.
+    assert "Subscriptions sold" not in page
+
+    everyone = gym_client.get(reverse("dashboard:reports")).content.decode()
+    assert "Subscriptions sold" in everyone and "Staff on the list" not in everyone
+
+    for kind in ("pdf", "xlsx"):
+        download = gym_client.get(
+            reverse("dashboard:report_download", args=[kind]), {"company": company.company.pk}
+        )
+        assert download.status_code == 200

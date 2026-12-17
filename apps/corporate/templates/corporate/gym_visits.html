@@ -9,7 +9,6 @@
       <p class="sub">{{ day|date:"l j F Y" }} · {% blocktranslate count n=visits|length %}{{ n }} visit{% plural %}{{ n }} visits{% endblocktranslate %} · {% blocktranslate with a=day_total|rwf %}{{ a }} on company bills{% endblocktranslate %}</p>
     </div>
     <div class="actions">
-      <a class="btn" href="{% url 'corporate:desk' %}">{% translate "Check someone in" %}</a>
       <form method="get" class="inline-form">
         <label class="visually-hidden" for="company">{% translate "Company" %}</label>
         <select id="company" name="company" class="select-inline">

@@ -15,7 +15,7 @@ from apps.accounts import services as accounts
 from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
 from apps.corporate import services as corporate
-from apps.corporate.models import Company, CompanyOfficer
+from apps.corporate.models import Company, CompanyOfficer, CompanyRequest
 from apps.gyms.models import Branch, Gym
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
@@ -127,8 +127,42 @@ OFFICER_PROBLEMS = {"already_officer": "This person is already an officer of thi
 @platform_staff_required
 def company_list(request):
     return render(
-        request, "platformadmin/company_list.html", {"companies": corporate.companies_with_counts()}
+        request,
+        "platformadmin/company_list.html",
+        {
+            "companies": corporate.companies_with_counts(),
+            "requests": corporate.open_company_requests(),
+        },
     )
+
+
+@platform_staff_required
+@require_POST
+def company_request_close(request, public_id):
+    asked = get_object_or_404(CompanyRequest, public_id=public_id)
+    try:
+        corporate.close_company_request(
+            request=asked, outcome=request.POST.get("outcome", ""), actor=request.user.person
+        )
+    except InvalidDetails:
+        messages.error(request, "Write what happened, so the gym knows.")
+    else:
+        messages.success(request, f"{asked.company_name}: done. {asked.gym.name} can see it.")
+    return redirect("platformadmin:company_list")
+
+
+@platform_staff_required
+@require_POST
+def company_officer_admin(request, public_id, officer_id):
+    company = get_object_or_404(Company, public_id=public_id)
+    officer = get_object_or_404(CompanyOfficer, pk=officer_id, company=company)
+    try:
+        corporate.set_officer_admin(
+            officer=officer, admin=request.POST.get("admin") == "yes", actor=request.user.person
+        )
+    except InvalidDetails:
+        messages.error(request, "The company needs at least one administrator.")
+    return redirect("platformadmin:company_detail", public_id=company.public_id)
 
 
 @platform_staff_required
@@ -208,6 +242,7 @@ def company_officer_add(request, public_id):
             phone=request.POST.get("officer_phone", ""),
             email=request.POST.get("officer_email", ""),
             actor=request.user.person,
+            admin=request.POST.get("admin") == "yes",
         )
     except InvalidDetails as problem:
         messages.error(

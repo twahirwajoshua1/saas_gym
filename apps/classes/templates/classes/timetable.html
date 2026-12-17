@@ -47,12 +47,15 @@
         <div class="cal-col {% if col.day == today %}is-today{% endif %}" style="height: {{ calendar.height }}px">
           {% for b in col.blocks %}
             {% with s=b.session %}
-              <a class="cal-block {% if s.cancelled_at %}is-off{% elif s.taken >= s.places %}is-full{% elif s.taken %}is-booked{% endif %}"
+              <a class="cal-block {% if b.height < 72 %}is-short {% endif %}{% if b.width < 100 %}is-narrow {% endif %}{% if s.cancelled_at %}is-off{% elif s.taken >= s.places %}is-full{% elif s.taken %}is-booked{% endif %}"
                  href="{% url 'classes:session_detail' s.public_id %}"
+                 hx-get="{% url 'classes:session_detail' s.public_id %}" hx-target="#class-panel-body" hx-swap="innerHTML"
                  style="top: {{ b.top }}px; height: {{ b.height }}px; left: {{ b.left }}%; width: {{ b.width }}%"
                  title="{{ s.class_type.name }} · {{ s.starts_at|time:'H:i' }}{% if not branch %} · {{ s.branch.name }}{% endif %}">
-                <strong>{{ s.starts_at|time:"H:i" }} {{ s.class_type.name }}</strong>
-                <span>{% if s.cancelled_at %}{% translate "Called off" %}{% else %}{% if s.trainer %}{{ s.trainer.full_name.split.0 }}{% else %}{% translate "No coach" %}{% endif %} · {{ s.taken }}/{{ s.places }}{% endif %}</span>
+                <span class="cal-time">{{ s.starts_at|time:"H:i" }}</span>
+                <strong>{{ s.class_type.name }}</strong>
+                <span>{% if s.cancelled_at %}{% translate "Called off" %}{% else %}{% if s.trainer %}{{ s.trainer.full_name.split.0 }}{% else %}{% translate "No coach" %}{% endif %}{% endif %}</span>
+                {% if not s.cancelled_at %}<span class="cal-count">{{ s.taken }}/{{ s.places }}</span>{% endif %}
               </a>
             {% endwith %}
           {% endfor %}
@@ -60,6 +63,19 @@
       {% endfor %}
     </div>
   </div>
+  {# A class opens here, over the calendar, instead of on a new page. Without a script the link opens the class's own page. #}
+  <dialog class="panel-dialog" id="class-panel" aria-label="{% translate 'Class' %}">
+    <button type="button" class="panel-close" aria-label="{% translate 'Close' %}" onclick="this.closest('dialog').close()">×</button>
+    <div id="class-panel-body"></div>
+  </dialog>
+  <script>
+    document.body.addEventListener("htmx:afterSwap", function (e) {
+      if (e.target.id === "class-panel-body") { document.getElementById("class-panel").showModal(); }
+    });
+    document.getElementById("class-panel").addEventListener("click", function (e) {
+      if (e.target === this) { this.close(); }   // a click on the dimmed background closes it
+    });
+  </script>
   <p class="small muted">{% translate "Click a class to see who booked it" %}{% if is_manager %}{% translate " and to change its coach, time or places. A class somebody has booked stays as published." %}{% endif %}</p>
 
   {% if pattern %}

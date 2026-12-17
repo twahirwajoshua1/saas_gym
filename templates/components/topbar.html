@@ -16,6 +16,7 @@
       <a class="up-link" href="{{ parent_url }}">{{ parent_name }}</a><span class="sep" aria-hidden="true">/</span>
     {% endif %}
     <strong>{{ where }}</strong>
+    {% if nav_section == 'overview' %}<span class="when">· {% now "l j F" %}</span>{% endif %}
   </div>
   {% if search %}
     <form class="top-search" method="get" action="{% url 'frontdesk:people' %}" role="search">

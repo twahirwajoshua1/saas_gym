@@ -8,10 +8,21 @@
       <p class="muted">{% translate "Employees of companies with a contract use the gym; the company pays a monthly bill." %}</p>
     </div>
     <div class="actions">
-      <a class="btn btn-primary" href="{% url 'corporate:desk' %}">{% translate "Company check-in" %}</a>
-      {% if is_manager %}<a class="btn" href="{% url 'corporate:contract_new' %}">{% translate "New contract" %}</a>{% endif %}
+      {% if is_manager %}<a class="btn btn-primary" href="{% url 'corporate:contract_new' %}">{% translate "New contract" %}</a>{% endif %}
     </div>
   </div>
+
+  {% if company_requests %}
+    <section class="card stack">
+      <div><h2>{% translate "Companies you asked us to add" %}</h2><p class="sub">{% translate "Our platform team contacts the company and sets it up. Once it is done, start the contract with New contract." %}</p></div>
+      <ul class="item-list">
+        {% for r in company_requests %}
+          <li><div class="item-main"><strong>{{ r.company_name }}</strong><span class="small muted">{{ r.asked_at|date:"j M Y" }}{% if r.outcome %} · {{ r.outcome }}{% endif %}</span></div>
+            {% if r.done_at %}<span class="badge badge-on">{% translate "Done" %}</span>{% else %}<span class="badge badge-warn">{% translate "Waiting for the platform team" %}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 
   {% if warnings %}
     <div class="notice notice-warn">

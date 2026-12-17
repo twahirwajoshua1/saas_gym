@@ -430,7 +430,7 @@ def test_a_member_books_from_their_card_and_the_desk_sees_who_is_coming(
         .get(reverse("classes:session_detail", args=[session.public_id]))
         .content.decode()
     )
-    assert "Solange Keza" in detail and "1 places still free" in detail
+    assert "Solange Keza" in detail and "1 of 2 places" in detail
 
     # Giving up the place frees it again.
     client.post(reverse("memberapp:card_book", args=[token, session.public_id]), {"give_up": "yes"})
@@ -895,3 +895,16 @@ def test_the_edit_screen_saves_and_explains_a_lock(
     assert "stay as published" in response.content.decode()
     session.refresh_from_db()
     assert session.starts_at == time(17, 0)
+
+
+def test_a_class_clicked_on_the_calendar_opens_as_a_panel(classes_on, session, sign_in):
+    """The calendar asks for the class with htmx and gets only the panel:
+    coach and description on one side, who booked on the other."""
+    panel = (
+        sign_in(classes_on)
+        .get(reverse("classes:session_detail", args=[session.public_id]), HTTP_HX_REQUEST="true")
+        .content.decode()
+    )
+    assert "class-panel" in panel and "Who has booked" in panel and "Coach" in panel
+    assert "<html" not in panel  # just the panel, not a whole page
+    assert "Change or call off" in panel

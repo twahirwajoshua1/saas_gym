@@ -41,7 +41,38 @@
     {% endif %}
   </form>
 
-  {% if not show %}
+  {% if report.participation and not show %}
+    {% with p=report.participation %}
+      {# A company was chosen: how its staff took part, not the gym's own money. #}
+      <div class="tiles">
+        <div class="tile tone-company"><span class="stat-label">{% translate "Staff on the list" %}</span><span class="stat-value">{{ p.on_list }}</span><span class="stat-foot">{{ report.company.name }}</span></div>
+        <div class="tile tone-company"><span class="stat-label">{% translate "Came at least once" %}</span><span class="stat-value">{{ p.came }} <span class="cur">· {{ p.share }}%</span></span><span class="stat-foot">{% blocktranslate with n=p.never_came %}{{ n }} never came{% endblocktranslate %}</span></div>
+        <div class="tile tone-company"><span class="stat-label">{% translate "Visits" %}</span><span class="stat-value">{{ p.visits }}</span><span class="stat-foot">{% translate "Days someone came in" %}</span></div>
+        <div class="tile tone-money"><span class="stat-label">{% translate "Comes to" %}</span><span class="stat-value">{{ p.amount_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">{% translate "Under the contract" %}</span></div>
+      </div>
+      <div class="p-meter" role="img" aria-label="{% blocktranslate with s=p.share %}{{ s }}% of the staff came{% endblocktranslate %}"><i style="width: {{ p.share }}%"></i></div>
+
+      <section class="card stack">
+        <div class="card-head"><div><h2>{% blocktranslate with c=report.company.name %}{{ c }} staff who came{% endblocktranslate %}</h2><p class="sub">{% translate "Most visits first" %}</p></div></div>
+        {% if p.people %}
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Staff no." %}</th><th>{% translate "Department" %}</th><th class="num">{% translate "Visits" %}</th><th class="num">{% translate "Amount" %}</th><th>{% translate "Last came" %}</th></tr></thead>
+              <tbody>
+                {% for row in p.people %}
+                  <tr><td class="strong">{{ row.name }}</td><td>{{ row.number }}</td><td class="muted">{{ row.department|default:"—" }}</td><td class="num">{{ row.visits }}</td><td class="num">{{ row.amount_rwf|thousands }}</td><td>{{ row.last|date:"j M" }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted">{% translate "None of their staff came in these days." %}</p>
+        {% endif %}
+      </section>
+    {% endwith %}
+  {% endif %}
+
+  {% if not show and not report.participation %}
     <div class="stat-grid">
       {% if report.has_money %}
         <div class="card stat tone-money">
@@ -134,7 +165,7 @@
   {% if report.has_companies and not show %}
     <div class="card stack">
       <div class="card-head">
-        <h2>{% translate "Company staff" %}</h2>
+        <h2>{% if report.company %}{% translate "What they used" %}{% else %}{% translate "Company staff" %}{% endif %}</h2>
         <a class="btn btn-small" href="{% url 'corporate:reports' %}">{% translate "Billing report" %}</a>
       </div>
       {% if report.companies %}

@@ -64,6 +64,10 @@ class CompanyOfficer(models.Model):
     # this is what the menu counts, so the number means "since you looked"
     # rather than "how many there have ever been".
     notifications_seen_at = models.DateTimeField(null=True, blank=True)
+    # The company's own administrator, usually from its IT team: adds and
+    # removes the logins of colleagues (officer, manager, director). The
+    # platform team makes the first one; gyms never make company logins.
+    is_admin = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
@@ -461,3 +465,32 @@ class CompanyLogEntry(models.Model):
 
     def __str__(self):
         return self.summary
+
+
+class CompanyRequest(GymOwnedModel):
+    """
+    A gym asking the platform team to add a company it wants a contract with.
+
+    Gyms never create companies or their logins: the company could feel the
+    gym controls its account and its numbers. So the gym leaves the company's
+    name and a contact here; the platform team calls the company, checks it,
+    and has the company's IT person set up their own logins.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    company_name = models.CharField(max_length=150)
+    contact_name = models.CharField(max_length=120, blank=True)
+    contact_phone = models.CharField(max_length=20, blank=True)
+    note = models.CharField(max_length=300, blank=True)
+    asked_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    asked_at = models.DateTimeField(default=timezone.now)
+    # Filled in by the platform team when the company is on the platform (or
+    # when they could not reach it), so the gym sees what happened.
+    done_at = models.DateTimeField(null=True, blank=True)
+    outcome = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["-asked_at"]
+
+    def __str__(self):
+        return f"{self.gym}: please add {self.company_name}"

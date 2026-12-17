@@ -1,0 +1,18 @@
+{% load i18n %}
+{% comment %}
+  The desk's one search: members first, then company staff. A person who is
+  both is named at the top, so the receptionist asks which one they use today.
+{% endcomment %}
+{% for person in both %}
+  <div class="notice notice-info" role="status">
+    {% blocktranslate with name=person.name company=person.company %}{{ name }} is a member and also {{ company }} staff. Ask which one they are using today: their own membership, or {{ company }}'s contract.{% endblocktranslate %}
+  </div>
+{% endfor %}
+{% if results or not lookups %}
+  {% if lookups %}<p class="group-label">{% translate "Own membership" %}</p>{% endif %}
+  {% include "attendance/_results.html" %}
+{% endif %}
+{% if lookups %}
+  <p class="group-label">{% translate "Company staff" %}</p>
+  {% include "corporate/_desk_results.html" %}
+{% endif %}

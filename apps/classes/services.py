@@ -443,7 +443,7 @@ def change_session(
 
 # --- The week as a calendar ------------------------------------------------------
 
-HOUR_HEIGHT = 58  # pixels for one hour on the calendar
+HOUR_HEIGHT = 96  # pixels for one hour: tall enough for time, name and coach in full
 
 
 @dataclass
@@ -505,7 +505,7 @@ def week_calendar(sessions, start: date, days: int = 7):
                 CalendarBlock(
                     session=s,
                     top=round(minutes_from_top * HOUR_HEIGHT / 60),
-                    height=max(24, round(s.minutes * HOUR_HEIGHT / 60) - 2),
+                    height=max(40, round(s.minutes * HOUR_HEIGHT / 60) - 2),
                     left=round(lane * 100 / count, 2),
                     width=round(100 / count, 2),
                 )

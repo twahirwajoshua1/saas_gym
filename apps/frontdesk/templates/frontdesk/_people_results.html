@@ -32,7 +32,7 @@
                 {% if row.member %}
                   <a href="{% url 'members:member_detail' row.member.public_id %}">{{ row.name }}</a>
                 {% else %}
-                  <a href="{% url 'corporate:desk' %}?q={{ row.phone|urlencode }}">{{ row.name }}</a>
+                  <a href="{% url 'frontdesk:desk' %}?q={{ row.phone|urlencode }}">{{ row.name }}</a>
                 {% endif %}
               </td>
               <td class="nowrap">{{ row.phone|phone }}</td>

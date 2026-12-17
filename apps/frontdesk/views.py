@@ -101,6 +101,45 @@ def desk(request):
 
 
 @gym_required(*CHECK_IN_ROLES)
+def desk_search(request):
+    """
+    The desk's one search: members and company staff in one list.
+
+    Someone who is both (their own membership, and their employer's contract)
+    comes up twice, under a note asking which one they are using today: the
+    person decides, and the receptionist taps that one.
+    """
+    query = request.GET.get("q", "")
+    members = attendance.find_for_check_in(request.gym, query)
+    lookups = []
+    if module_services.is_enabled(request.gym, CORPORATE_WELLNESS):
+        branch = _desk_branch(request)
+        lookups = corporate.find_for_desk(request.gym, query)
+        for lookup in lookups:
+            lookup.covered = corporate.covered_at_desk(lookup, branch)
+    member_people = {result.member.person_id: result.member.full_name for result in members}
+    both = [
+        {"name": member_people[lookup.employee.person_id], "company": lookup.employee.company.name}
+        for lookup in lookups
+        if lookup.employee.person_id in member_people
+    ]
+    match = corporate.CARD_LINK.search(query)
+    return render(
+        request,
+        "frontdesk/_desk_search.html",
+        {
+            "query": query,
+            "results": members,
+            "lookups": lookups,
+            "both": both,
+            "searched": len(query.strip()) >= attendance.MIN_SEARCH_LENGTH,
+            "next": reverse("frontdesk:desk"),
+            "code": match.group(2) if match and match.group(2) else "",
+        },
+    )
+
+
+@gym_required(*CHECK_IN_ROLES)
 @require_POST
 def problem_done(request, public_id):
     problem = get_object_or_404(ScanProblem.objects.for_gym(request.gym), public_id=public_id)

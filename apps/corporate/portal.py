@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 import segno
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -600,3 +601,75 @@ def today(request):
     if request.headers.get("HX-Request"):
         return render(request, "corporate/_live_attendance.html", context)
     return render(request, "corporate/portal_today.html", context)
+
+
+# --- Users: the company's administrator manages its own logins -------------------
+
+
+@company_required
+def users(request):
+    """
+    Who at the company can sign in: logistics officer, manager, director...
+    Everyone sees the list; only the administrator (usually the company's IT
+    person) adds, removes or makes someone administrator. Gyms never do.
+    """
+    return render(
+        request,
+        "corporate/portal_users.html",
+        {
+            "people": services.colleagues(request.officer),
+            "is_admin": request.officer.is_admin,
+            "added": None,
+        },
+    )
+
+
+@company_required
+@require_POST
+def user_add(request):
+    try:
+        added = services.add_colleague(
+            by=request.officer,
+            full_name=request.POST.get("full_name", ""),
+            phone=request.POST.get("phone", ""),
+            email=request.POST.get("email", ""),
+            admin=request.POST.get("admin") == "yes",
+        )
+    except InvalidDetails as problem:
+        messages.error(request, _error(problem))
+        return redirect("corporate:portal_users")
+    except PermissionDenied:
+        messages.error(request, _("Only the company's administrator adds people."))
+        return redirect("corporate:portal_users")
+    return render(
+        request,
+        "corporate/portal_users.html",
+        {
+            "people": services.colleagues(request.officer),
+            "is_admin": request.officer.is_admin,
+            "added": added,
+        },
+    )
+
+
+@company_required
+@require_POST
+def user_action(request, pk):
+    officer = get_object_or_404(services.colleagues(request.officer), pk=pk)
+    action = request.POST.get("action")
+    try:
+        if action == "remove":
+            services.remove_colleague(by=request.officer, officer=officer)
+            messages.success(
+                request, _("%(name)s can no longer sign in.") % {"name": officer.person.full_name}
+            )
+        elif action in ("admin", "not_admin"):
+            services.set_colleague_admin(
+                by=request.officer, officer=officer, admin=action == "admin"
+            )
+            messages.success(request, _("Saved."))
+    except InvalidDetails as problem:
+        messages.error(request, _error(problem))
+    except PermissionDenied:
+        messages.error(request, _("Only the company's administrator changes logins."))
+    return redirect("corporate:portal_users")

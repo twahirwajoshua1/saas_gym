@@ -1,0 +1,79 @@
+{% load i18n phones money %}
+{% comment %}
+  One class at a glance: the class and its coach on the left, who has booked
+  on the right. Shown in the panel over the calendar and on the class's own page.
+{% endcomment %}
+<div class="class-panel">
+  <header class="class-panel-head">
+    <div>
+      <h2 class="class-panel-title">{{ session.class_type.name }}</h2>
+      <p class="class-panel-when">{{ session.held_on|date:"l j F" }} · {{ session.starts_at|time:"H:i" }} · {{ session.minutes }} {% translate "min" %} · {{ session.branch.name }}</p>
+    </div>
+    {% if session.cancelled_at %}
+      <span class="badge badge-danger">{% translate "Called off" %}</span>
+    {% elif locked %}
+      <span class="badge badge-on">{% translate "Booked: locked" %}</span>
+    {% else %}
+      <span class="badge badge-info">{% translate "Open" %}</span>
+    {% endif %}
+  </header>
+
+  <div class="class-panel-cols">
+    <section class="class-panel-side">
+      <p class="class-panel-label">{% translate "Coach" %}</p>
+      {% if session.trainer %}
+        <div class="who">
+          <span class="avatar avatar-lg">{{ session.trainer.full_name|initials }}</span>
+          <div>
+            <a class="class-panel-name" href="{% url 'classes:trainer_detail' session.trainer.public_id %}">{{ session.trainer.full_name }}</a>
+            {% if session.trainer.headline %}<p class="muted">{{ session.trainer.headline }}</p>{% endif %}
+            {% with phone=session.trainer.staff.person.phone %}{% if phone %}<p><a href="tel:{{ phone }}">{{ phone|phone }}</a></p>{% endif %}{% endwith %}
+            {% if rating %}<p class="small"><span class="badge badge-info">★ {{ rating }}</span> <span class="muted">{% blocktranslate count n=rating_count %}{{ n }} review{% plural %}{{ n }} reviews{% endblocktranslate %}</span></p>{% endif %}
+          </div>
+        </div>
+      {% else %}
+        <p class="muted">{% translate "Nobody is down to take this class yet." %}</p>
+      {% endif %}
+
+      <p class="class-panel-label">{% translate "About this class" %}</p>
+      {% if session.class_type.what_to_expect %}
+        <p class="class-panel-text">{{ session.class_type.what_to_expect|linebreaksbr }}</p>
+      {% else %}
+        <p class="muted">{% translate "No description yet." %}{% if is_manager %} <a href="{% url 'classes:class_types' %}">{% translate "Add one" %}</a>{% endif %}</p>
+      {% endif %}
+      {% if session.cancelled_at and session.cancel_reason %}
+        <p class="notice notice-warn">{% blocktranslate with r=session.cancel_reason %}Called off: {{ r }}{% endblocktranslate %}</p>
+      {% endif %}
+    </section>
+
+    <section class="class-panel-main">
+      <div class="spread">
+        <p class="class-panel-label">{% translate "Who has booked" %}</p>
+        <strong class="class-panel-count">{% blocktranslate with a=taken b=session.places %}{{ a }} of {{ b }} places{% endblocktranslate %}</strong>
+      </div>
+      <div class="p-meter" role="img" aria-label="{% blocktranslate with a=taken b=session.places %}{{ a }} of {{ b }} places booked{% endblocktranslate %}"><i style="width: {{ taken|percent_of:session.places }}%"></i></div>
+      {% if coming %}
+        <ol class="class-panel-list">
+          {% for booking in coming %}
+            <li>
+              <span class="avatar">{{ booking.member.full_name|initials }}</span>
+              <div class="grow"><strong>{{ booking.member.full_name }}</strong><span class="muted">{{ booking.member.person.phone|phone }}</span></div>
+              <form method="post" action="{% url 'classes:mark_came' session.public_id %}" class="inline-form">
+                {% csrf_token %}<input type="hidden" name="booking" value="{{ booking.public_id }}">
+                <button type="submit" class="btn btn-small {% if booking.came_at %}btn-primary{% endif %}">{% if booking.came_at %}{% translate "Came" %}{% else %}{% translate "Mark came" %}{% endif %}</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ol>
+      {% else %}
+        <p class="muted">{% translate "Nobody has booked yet." %}</p>
+      {% endif %}
+    </section>
+  </div>
+
+  {% if in_panel and is_manager and not session.cancelled_at %}
+    <footer class="class-panel-foot">
+      <a class="btn" href="{% url 'classes:session_detail' session.public_id %}">{% translate "Change or call off" %}</a>
+    </footer>
+  {% endif %}
+</div>
