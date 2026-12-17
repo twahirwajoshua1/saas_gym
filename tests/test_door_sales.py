@@ -316,6 +316,16 @@ def test_a_massage_is_not_in_the_list_of_things_sold_on_their_own(desk, sauna, d
 # --- The screens -------------------------------------------------------------
 
 
+def test_it_is_called_a_day_pass_so_a_ticket_only_means_a_prepaid_visit(
+    desk, sign_in, sauna, branch
+):
+    """Decision 0041: one word, "Day pass", for paying to come once."""
+    page = sign_in(desk).get(reverse("frontdesk:door")).content.decode()
+
+    assert "Sell a day pass" in page
+    assert "Sell a ticket" not in page
+
+
 def test_the_desk_sells_a_sauna_from_the_screen(desk, sign_in, sauna, branch):
     client = sign_in(desk)
 

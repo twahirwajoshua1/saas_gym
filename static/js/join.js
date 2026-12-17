@@ -1,10 +1,10 @@
 /*
-  The sign-up page: what the gym offers first, then three short steps.
+  The joining page: why join and the prices first, then two short steps.
 
-  Join (or tapping a price, ticket or package) opens the steps, with that
-  choice already ticked. One step shows at a time, with a bar that fills up,
-  so it feels short. Each step checks its own boxes before moving on. Without
-  this script every step is simply shown, one under the other.
+  "Become a member" opens step 1 (what would you like). Tapping a price opens
+  step 2 straight away, with that choice already ticked and shown at the top.
+  One step shows at a time, with a bar that fills up. Each step checks its own
+  boxes before moving on. Without this script every step is simply shown.
 */
 (function () {
   var form = document.getElementById("join-form");
@@ -12,6 +12,7 @@
   var steps = Array.prototype.slice.call(form.querySelectorAll(".j-step"));
   var offer = document.getElementById("offer");
   var dock = document.getElementById("j-dock");
+  var cover = document.querySelector(".j-cover .j-cta");
   var bar = document.getElementById("j-bar");
   var nameEl = document.getElementById("j-step-name");
   var countEl = document.getElementById("j-step-count");
@@ -24,24 +25,32 @@
     steps.forEach(function (s, n) { s.hidden = n !== i; });
     bar.style.width = Math.round(((i + 1) / steps.length) * 100) + "%";
     nameEl.textContent = steps[i].getAttribute("data-name");
-    countEl.textContent = countEl.textContent.replace(/\d+ of \d+/, (i + 1) + " of " + steps.length);
+    countEl.textContent = countEl.textContent.replace(/\d+(\D+)\d+/, (i + 1) + "$1" + steps.length);
+    if (i === 1) describeChoice();
     window.scrollTo({ top: form.offsetTop - 12, behavior: "smooth" });
   }
 
+  function describeChoice() {
+    var radio = form.querySelector('input[name="package"]:checked');
+    if (!radio) { note.hidden = true; return; }
+    var label = radio.closest("label");
+    var small = label.querySelector("small");
+    note.querySelector("span").textContent = "\u2713 " + label.querySelector("strong").textContent +
+      (small ? " \u00b7 " + small.textContent : "") + " \u00b7 " + label.querySelector("b").textContent;
+    note.hidden = false;
+  }
+
   function open(pick) {
+    var picked = false;
     if (pick) {
       var radio = form.querySelector('input[name="package"][value="' + pick + '"]');
-      if (radio) {
-        radio.checked = true;
-        var label = radio.closest("label");
-        note.textContent = "\u2713 " + label.querySelector("strong").textContent + " \u00b7 " + label.querySelector("b").textContent;
-        note.hidden = false;
-      }
+      if (radio) { radio.checked = true; picked = true; }
     }
     form.classList.add("is-open");
     offer.hidden = true;
     dock.hidden = true;
-    show(0);
+    if (cover) cover.hidden = true;
+    show(picked ? 1 : 0);
   }
 
   function stepOk(step) {
@@ -50,27 +59,22 @@
       if (fine && !el.checkValidity()) { el.reportValidity(); fine = false; }
     });
     if (!fine) return false;
-    var radios = step.querySelectorAll('input[type="radio"]');
-    if (radios.length && !step.querySelector('input[type="radio"]:checked')) {
+    var radios = step.querySelectorAll('input[name="package"]');
+    if (radios.length && !step.querySelector('input[name="package"]:checked')) {
+      var first = radios[0].closest("label");
       radios[0].focus();
-      radios[0].closest("label").classList.add("j-shake");
-      setTimeout(function () { radios[0].closest("label").classList.remove("j-shake"); }, 500);
+      first.classList.add("j-shake");
+      setTimeout(function () { first.classList.remove("j-shake"); }, 500);
       return false;
     }
     return true;
   }
 
   form.querySelectorAll("[data-next]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      if (!stepOk(steps[current])) return;
-      // Chosen on step 2 when it was already picked on the front page: skip ahead.
-      var next = current + 1;
-      if (next === 1 && form.querySelector('input[name="package"]:checked') && !note.hidden) next = 2;
-      show(next);
-    });
+    b.addEventListener("click", function () { if (stepOk(steps[current])) show(current + 1); });
   });
   form.querySelectorAll("[data-back]").forEach(function (b) {
-    b.addEventListener("click", function () { show(current - 1); });
+    b.addEventListener("click", function () { show(Math.max(0, current - 1)); });
   });
   form.addEventListener("submit", function (e) {
     if (!stepOk(steps[current])) e.preventDefault();
@@ -80,11 +84,18 @@
     }
   });
   document.getElementById("j-open").addEventListener("click", function () { open(""); });
+  if (cover) cover.addEventListener("click", function (e) { e.preventDefault(); open(""); });
   document.querySelectorAll("[data-pick]").forEach(function (b) {
     b.addEventListener("click", function () { open(b.getAttribute("data-pick")); });
   });
 
-  // Required boxes on step 1 are marked for the browser's own check.
+  // The bottom button only shows once the cover's own button has scrolled away.
+  if (cover && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (seen) {
+      dock.classList.toggle("is-away", seen[0].isIntersecting);
+    }).observe(cover);
+  }
+
   ["id_full_name", "id_phone"].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.required = true;

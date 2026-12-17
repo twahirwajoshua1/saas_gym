@@ -2,7 +2,7 @@
 Signing up on your own phone.
 
 Nothing is a membership until somebody pays. The page shows what the gym
-offers, then three steps; the person is put on the desk's list, saying how
+offers in two price tables, then two steps; the person is put on the desk's list, saying how
 they will pay. "I have paid" (mobile money) is only what they say: the
 receptionist checks the money arrived and takes it in, and the membership
 starts then. That is the honest order while the system cannot take money.
@@ -60,8 +60,6 @@ def join_form(monthly, **extra):
         "dob_day": "14",
         "dob_month": "3",
         "dob_year": "1996",
-        "emergency_contact_name": "Jeanne Kamanzi",
-        "emergency_contact_phone": "0788765432",
         "package": str(monthly.public_id),
         "pay_method": "desk",
         "agrees": "on",
@@ -79,7 +77,8 @@ def test_the_sign_up_page_is_open_to_anybody_and_lists_what_is_on_sale(gym, mont
     # What the gym offers comes first, with prices; then the steps.
     assert "Join Umucyo Wellness" in page
     assert "50,000" in page and "Monthly" in page
-    assert "Step 1 of 3" in page and "How will you pay?" in page
+    assert "Step 1 of 2" in page and "How will you pay?" in page
+    assert "Become a member" in page and "What members get" in page
     # One agreement, no offers box, no branch question.
     assert "terms and privacy notice" in page
     assert "wants_messages" not in page and "Which one will you use?" not in page
@@ -369,3 +368,147 @@ def test_the_terms_page_shows_the_default_or_the_gyms_own(gym, client):
     assert "Your personal data" in client.get(url).content.decode()
     portal.update_settings(by=gym.assignment, terms_text="Our own rules.")
     assert "Our own rules." in client.get(url).content.decode()
+
+
+# --- The joining page in two tables (decision 0041) ---------------------------
+
+
+def _package(gym, name, price, services_, count=1, unit="month", kind="time", visits=None):
+    return services.create_package(
+        by=gym.assignment,
+        name=name,
+        price_rwf=price,
+        services=services_,
+        duration_count=count,
+        duration_unit=unit,
+        **({"kind": kind, "visit_count": visits} if kind == "count" else {}),
+    )
+
+
+def test_prices_are_two_tables_and_the_rest_is_listed_under_them(gym, monthly, gym_service):
+    sauna = services.create_service(by=gym.assignment, name="Sauna", price_rwf=6000)
+    services.create_service(by=gym.assignment, name="Massage", price_rwf=15000)
+    _package(gym, "Gym and sauna, a day", 8000, [gym_service, sauna], count=1, unit="day")
+    _package(gym, "Gym and sauna, monthly", 70000, [gym_service, sauna])
+    _package(gym, "Gym, two weeks", 30000, [gym_service], count=2, unit="week")
+    _package(gym, "10 saunas", 50000, [sauna], kind="count", visits=10)
+
+    offer = services.join_page(gym.gym)
+
+    assert offer["columns"] == ["Day pass", "Monthly", "Quarterly", "Annual"]
+    facilities = {row.name: [c.price_rwf for c in row.cells] for row in offer["facility_rows"]}
+    # Every facility with its day pass; a plain "Massage" stays out of the table.
+    assert facilities == {"Gym": [5000, 50000, None, None], "Sauna": [6000, None, None, None]}
+    # The one-day and the monthly package for the same facilities share a row.
+    (row,) = offer["package_rows"]
+    assert row.name == "Gym + Sauna" and [c.price_rwf for c in row.cells] == [
+        8000,
+        70000,
+        None,
+        None,
+    ]
+    assert [t.name for t in offer["tickets"]] == ["10 saunas"]
+    assert [p.name for p in offer["other"]] == ["Gym, two weeks"]
+    assert [m["name"] for m in offer["massages"]] == ["Massage"]
+
+
+def test_a_day_pass_is_read_not_tapped(gym, monthly, client):
+    page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
+
+    assert f'data-pick="{monthly.public_id}"' in page  # the monthly price starts joining
+    row = services.join_page(gym.gym)["facility_rows"][0]
+    assert row.cells[0].price_rwf == 5000 and not row.cells[0].can_pick
+    assert "A day pass is paid at reception on the day." in page
+
+
+def _paid_member(gym, package, phone, name):
+    import uuid
+
+    from django.utils import timezone
+
+    from apps.billing import services as billing
+    from apps.billing.services import PaymentInput
+
+    member = services.register_member(
+        by=gym.assignment, phone=phone, details=MemberDetails(full_name=name)
+    )
+    billing.sell_membership(
+        by=gym.assignment,
+        member=member,
+        package=package,
+        start_date=timezone.localdate(),
+        idempotency_key=uuid.uuid4(),
+        payment=PaymentInput(method="cash", amount_rwf=None, reference=""),
+    )
+    return member
+
+
+def test_the_page_never_says_how_many_members_the_gym_has(gym, monthly, client):
+    """Anybody can open it, competitors included."""
+    _paid_member(gym, monthly, "0788123456", "Grace Kamanzi")
+
+    page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
+    assert "member_count" not in services.join_page(gym.gym)
+    assert "members who train here" not in page
+
+
+def test_most_popular_needs_real_sales(gym, monthly, monkeypatch):
+    def popular():
+        row = services.join_page(gym.gym)["facility_rows"][0]
+        return [c.popular for c in row.cells]
+
+    assert popular() == [False, False, False, False]
+    for n, phone in enumerate(["0788100001", "0788100002", "0788100003"]):
+        _paid_member(gym, monthly, phone, f"Person {n}")
+    assert popular() == [False, True, False, False]
+
+
+def test_what_members_get_lists_only_what_the_gym_has(gym, monthly, client):
+    from apps.members import portal
+
+    rules = portal.settings_for(gym.gym)
+    rules.referral_percent = 0
+    rules.save()
+    page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
+    assert "Your card on your phone" in page and "Your weekly streak" in page
+    assert "Bring a friend" not in page and "Book classes" not in page
+
+    rules.referral_percent = 10
+    rules.save()
+    page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
+    assert "Bring a friend" in page and "10% off a month" in page
+
+
+def test_joining_needs_only_a_name_and_a_phone(gym, monthly, client):
+    form = {
+        "full_name": "Grace Kamanzi",
+        "phone": "0788123456",
+        "package": str(monthly.public_id),
+        "pay_method": "desk",
+        "agrees": "on",
+    }
+    client.post(reverse("members:join", args=[gym.gym.public_id]), form)
+
+    signup = SignUp.objects.get()
+    assert signup.gender == "" and signup.date_of_birth is None
+    assert signup.emergency_contact_name == ""  # optional, but asked here, not at reception
+
+
+def test_the_emergency_contact_is_asked_on_the_phone(gym, monthly, client):
+    form = join_form(
+        monthly, emergency_contact_name="Jeanne Kamanzi", emergency_contact_phone="0788765432"
+    )
+    client.post(reverse("members:join", args=[gym.gym.public_id]), form)
+
+    assert SignUp.objects.get().emergency_contact_name == "Jeanne Kamanzi"
+
+
+def test_the_welcome_screen_shows_the_card_and_the_first_goal(gym, monthly, client):
+    response = client.post(
+        reverse("members:join", args=[gym.gym.public_id]), join_form(monthly), follow=True
+    )
+    page = response.content.decode()
+
+    assert "Grace Kamanzi" in page and "Ready once your payment is confirmed" in page
+    assert "Come 4 times in your first four weeks." in page
+    assert "Your streak grows each week you come at least once." in page

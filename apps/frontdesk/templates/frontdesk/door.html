@@ -1,12 +1,12 @@
 {% extends "layouts/gym.html" %}
 {% load i18n %}
-{% block title %}{% translate "Sell a ticket" %} · {{ gym.name }}{% endblock %}
+{% block title %}{% translate "Sell a day pass" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <a class="back-link" href="{% url 'frontdesk:desk' %}">← {% translate "Desk" %}</a>
   <div class="page-head">
     <div>
-      <h1>{% translate "Sell a ticket" %}</h1>
-      <p class="muted">{% translate "For somebody who is not a member and wants one visit. They pay the whole amount now." %}</p>
+      <h1>{% translate "Sell a day pass" %}</h1>
+      <p class="muted">{% translate "For somebody who is not a member and wants to come today. They pay the whole amount now." %}</p>
     </div>
   </div>
 

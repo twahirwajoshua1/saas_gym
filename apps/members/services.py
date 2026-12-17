@@ -1566,6 +1566,151 @@ def what_we_offer(gym: Gym) -> dict:
     }
 
 
+# The columns of the two price tables on the joining page. A day pass is the
+# same thing as one visit (decision 0041): the facility's own price, or a
+# package that lasts one day.
+JOIN_DAY = ("day", 1, DurationUnit.DAY, "Day pass")
+# A package is "Most popular" when it sold at least this often in this many days.
+POPULAR_MIN_SALES = 3
+POPULAR_DAYS = 90
+
+
+@dataclass(frozen=True)
+class JoinCell:
+    """One price in a joining table. Day passes are read, not tapped."""
+
+    key: str
+    price_rwf: int | None
+    package: Package | None = None
+    popular: bool = False
+
+    @property
+    def can_pick(self) -> bool:
+        return self.package is not None and self.key != "day"
+
+
+@dataclass(frozen=True)
+class JoinRow:
+    name: str
+    cells: list[JoinCell]
+
+
+def join_page(gym: Gym) -> dict:
+    """
+    What the joining page shows, in the shape it shows it.
+
+    Two tables with the same columns (day pass, monthly, quarterly, annual):
+    one facility per row, then packages, one row per set of facilities, so a
+    one-day and a monthly package for the same facilities share a row. Only
+    what the gym has set up appears. Tickets, massages, and packages of an
+    unusual length go in short lists under the tables.
+    """
+    services_on = list(Service.objects.for_gym(gym).filter(is_active=True).order_by("name"))
+    massages = list(
+        Service.objects.for_gym(gym)
+        .filter(is_active=True, massage_type__isnull=False)
+        .select_related("massage_type")
+        .order_by("name")
+    )
+    massage_ids = {s.pk for s in massages}
+    # A plain facility called "Massage" is a massage too (as on company bills):
+    # massages stay out of the tables and are listed under them.
+    plain_massage = [s for s in services_on if s.name.strip().lower() == "massage"]
+    all_ids = frozenset(s.pk for s in services_on if s.pk not in massage_ids)
+    popular = _most_popular(gym)
+    owned = _single_service_packages(gym)
+    columns = (JOIN_DAY,) + GRID_LENGTHS
+
+    def cell(key, package):
+        return JoinCell(
+            key=key,
+            price_rwf=package.price_rwf if package else None,
+            package=package,
+            popular=bool(package and package.pk == popular),
+        )
+
+    facility_rows = []
+    for service in services_on:
+        if service.pk in massage_ids or service in plain_massage:
+            continue
+        cells = [JoinCell(key="day", price_rwf=service.price_rwf or None)]
+        cells += [cell(key, owned.get((service.pk, key))) for key, *_rest in GRID_LENGTHS]
+        facility_rows.append(JoinRow(name=service.name, cells=cells))
+
+    grid_owned = {p.pk for p in owned.values()}
+    by_set: dict[frozenset, dict[str, Package]] = {}
+    names: dict[frozenset, str] = {}
+    tickets, other = [], []
+    for package in packages_on_sale(gym).order_by("price_rwf"):
+        if package.pk in grid_owned:
+            continue
+        included = list(package.included_services.all())
+        if package.kind == PackageKind.COUNT:
+            tickets.append(package)
+            continue
+        key = next(
+            (
+                k
+                for k, count, unit, _label in columns
+                if package.duration_count == count and package.duration_unit == unit
+            ),
+            None,
+        )
+        ids = frozenset(s.pk for s in included)
+        if key is None or len(ids) == 1:
+            other.append(package)  # an unusual length, or one facility for an odd time
+            continue
+        if not ids or ids == all_ids:
+            ids, label = all_ids, "All facilities"
+        else:
+            label = " + ".join(s.name for s in sorted(included, key=lambda s: s.name))
+        names.setdefault(ids, label)
+        by_set.setdefault(ids, {}).setdefault(key, package)
+
+    package_rows = [
+        JoinRow(
+            name=names[ids],
+            cells=[cell(key, by_set[ids].get(key)) for key, *_rest in columns],
+        )
+        for ids in sorted(by_set, key=lambda ids: (len(ids), names[ids]))
+    ]
+    # No member count: anybody can open this page, competitors included.
+    return {
+        "columns": [label for _key, _count, _unit, label in columns],
+        "facility_rows": facility_rows,
+        "package_rows": package_rows,
+        "tickets": tickets,
+        "other": other,
+        "massages": [
+            {"name": s.name, "price_rwf": s.price_rwf, "minutes": None}
+            for s in plain_massage
+            if s.price_rwf and not massages
+        ]
+        + [
+            {"name": s.name, "price_rwf": s.price_rwf, "minutes": s.massage_type.minutes}
+            for s in massages
+        ],
+    }
+
+
+def _most_popular(gym: Gym) -> int | None:
+    """The package sold most in the last few months, if it sold often enough."""
+    since = timezone.localdate() - timedelta(days=POPULAR_DAYS)
+    top = (
+        Membership.objects.for_gym(gym)
+        .filter(
+            cancelled_at__isnull=True,
+            start_date__gte=since,
+            duration_unit__in=[DurationUnit.MONTH, DurationUnit.YEAR],
+        )
+        .values("package_id")
+        .annotate(sold=Count("id"))
+        .order_by("-sold", "package_id")
+        .first()
+    )
+    return top["package_id"] if top and top["sold"] >= POPULAR_MIN_SALES else None
+
+
 def packages_on_sale(gym: Gym):
     return Package.objects.for_gym(gym).filter(is_active=True).prefetch_related("included_services")
 
@@ -1800,8 +1945,8 @@ def spend_ticket_at_tablet(
 
 # The lengths a gym sells a single service for. The order is the order the
 # columns appear in, shortest first, which is how an owner thinks about price.
-# There is no day pass: one visit (the service's own price) is the same thing
-# to the person paying, so a gym sets one price for it, not two.
+# The day pass is not a column here: it is the service's own price (one visit
+# and a day pass are the same thing to the person paying, decision 0041).
 GRID_LENGTHS = (
     ("month", 1, DurationUnit.MONTH, "Monthly"),
     ("quarter", 3, DurationUnit.MONTH, "Quarterly"),

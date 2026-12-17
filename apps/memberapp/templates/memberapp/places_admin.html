@@ -30,7 +30,7 @@
       </div>
       <div class="field"><label for="s">{% translate "Included in packages that have this service" %}</label>
         <select id="s" name="service"><option value="">{% translate "Any running membership" %}</option>{% for sv in services %}<option value="{{ sv.public_id }}" {% if editing.service_id == sv.pk %}selected{% endif %}>{{ sv.name }}</option>{% endfor %}</select>
-        <p class="small muted">{% translate "Members whose package does not include the service see it greyed out, with a price for one visit." %}</p></div>
+        <p class="small muted">{% translate "Members whose package does not include the service see it greyed out, with the price of a day pass." %}</p></div>
       <div class="form-actions"><button class="btn btn-primary" type="submit">{% translate "Save" %}</button>{% if editing %}<a class="btn" href="{% url 'memberapp:places_admin' %}">{% translate "Cancel" %}</a>{% endif %}</div>
     </form>
   </section>

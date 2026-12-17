@@ -12,7 +12,7 @@
       {% if role_is_front_desk %}
         <a class="btn btn-primary" href="{% url 'members:member_register' %}">{% translate "+ Register member" %}</a>
         {% if payments_on %}
-          <a class="btn" href="{% url 'frontdesk:door' %}">{% translate "Sell a ticket" %}</a>
+          <a class="btn" href="{% url 'frontdesk:door' %}">{% translate "Sell a day pass" %}</a>
         {% endif %}
       {% endif %}
       {% if tablets %}

@@ -46,6 +46,8 @@ from apps.members.models import (
     SignUpPay,
     TicketUse,
 )
+from apps.modules import services as module_services
+from apps.modules.catalog import TRAINING_CLASSES
 
 PAGE_SIZE = 25
 
@@ -419,14 +421,14 @@ def facilities_save(request):
 def facility_add(request):
     """
     Add something the gym has that is not on the list yet, with its prices:
-    one visit (required) and, if it sells them, monthly, quarterly, annual.
+    the day pass (required) and, if it sells them, monthly, quarterly, annual.
     A wrong number saves nothing, and the message says which box.
     """
     name = request.POST.get("name", "")
     price = parse_rwf(request.POST.get("price_rwf"))
     if not price:
         messages.error(
-            request, _("Give the price for one visit as a whole number, for example 5000.")
+            request, _("Give the price of a day pass as a whole number, for example 5000.")
         )
         return redirect("members:package_list")
     lengths: dict[str, int | None] = {}
@@ -646,6 +648,11 @@ def freeze_end(request, public_id):
 # --- Signing up on your own phone -------------------------------------------
 
 
+# Members who come four times in their first month are far more likely to stay
+# (decision 0041), so the welcome screen sets that as the first goal.
+FIRST_MONTH_VISITS = 4
+
+
 def _gym_for_join(public_id):
     """
     The gym behind a sign-up link. Nobody is signed in, so the database is
@@ -671,9 +678,9 @@ def join(request, public_id):
     """
     The gym's own page, reached by the QR poster. No sign-in.
 
-    It opens on what the gym offers, with prices, so nobody has to fill in a
-    form to see a price. "Join" (or "Join with this" on something tapped)
-    opens three short steps: about you, your choice, how you will pay.
+    It opens on what the gym offers, with prices in two tables, so nobody has
+    to fill in a form to see a price. Tapping a price (or "Become a member")
+    opens two short steps: your choice, then you and how you will pay.
     """
     gym = _gym_for_join(public_id)
     rules = member_portal.settings_for(gym)
@@ -716,7 +723,8 @@ def join(request, public_id):
             "gym": gym,
             "rules": rules,
             "form": form,
-            "offer": services.what_we_offer(gym),
+            "offer": services.join_page(gym),
+            "perks": _member_perks(gym, rules),
             "already": already,
             "invite": invite,
             # Coming back with mistakes opens the steps again, at the first one wrong.
@@ -724,6 +732,58 @@ def join(request, public_id):
             "picked": request.GET.get("pick", ""),
         },
     )
+
+
+def _member_perks(gym, rules) -> list[dict]:
+    """
+    What members of this gym really get, for the joining page. Only things the
+    app does today and the gym has switched on: nothing is promised that is
+    not there.
+    """
+    perks = [
+        {
+            "icon": "card",
+            "title": _("Your card on your phone"),
+            "text": _("Show it at the entrance. No paper, nothing to lose."),
+        },
+        {
+            "icon": "flame",
+            "title": _("Your weekly streak"),
+            "text": ngettext(
+                "Come once a week and watch it grow.",
+                "Come %(n)s times a week and watch it grow.",
+                rules.streak_visits_per_week,
+            )
+            % {"n": rules.streak_visits_per_week},
+        },
+    ]
+    if module_services.is_enabled(gym, TRAINING_CLASSES):
+        perks.append(
+            {
+                "icon": "calendar",
+                "title": _("Book classes"),
+                "text": _("See the timetable and keep your place from your phone."),
+            }
+        )
+    if rules.referral_percent:
+        perks.append(
+            {
+                "icon": "gift",
+                "title": _("Bring a friend"),
+                "text": _("%(p)s%% off a month for you when a friend you invite joins.")
+                % {"p": rules.referral_percent},
+            }
+        )
+    if rules.streak_reward_percent:
+        perks.append(
+            {
+                "icon": "star",
+                "title": _("Rewards for showing up"),
+                "text": _("%(p)s%% off a month after %(w)s weeks in a row.")
+                % {"p": rules.streak_reward_percent, "w": rules.streak_reward_weeks},
+            }
+        )
+    return perks
 
 
 def joined(request, gym_id, public_id):
@@ -756,6 +816,8 @@ def joined(request, gym_id, public_id):
             "signup": signup,
             "rules": rules,
             "code": member_portal.pay_code(dial, signup.price_rwf),
+            # The habit that keeps people: 4 visits in the first month.
+            "first_month_visits": FIRST_MONTH_VISITS,
         },
     )
 

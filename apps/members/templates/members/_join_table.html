@@ -1,0 +1,28 @@
+{% load i18n money %}
+{% comment %}
+  One price table on the joining page. A dash where the gym does not sell it.
+  Day passes are read only (paid at reception); the rest can be tapped to join.
+{% endcomment %}
+<div class="j-table-wrap">
+  <table class="j-table">
+    <thead><tr><th scope="col"><span class="visually-hidden">{% translate "Facility" %}</span></th>{% for label in columns %}<th scope="col">{% translate label %}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <th scope="row">{{ row.name }}</th>
+          {% for cell in row.cells %}
+            <td>
+              {% if cell.can_pick %}
+                <button type="button" class="j-price{% if cell.popular %} is-popular{% endif %}" data-pick="{{ cell.package.public_id }}">{% if cell.popular %}<em>{% translate "Most popular" %}</em>{% endif %}{{ cell.price_rwf|thousands }}</button>
+              {% elif cell.price_rwf %}
+                <span class="j-price is-day">{{ cell.price_rwf|thousands }}</span>
+              {% else %}
+                <span class="j-none" aria-label="{% translate 'Not sold' %}">—</span>
+              {% endif %}
+            </td>
+          {% endfor %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

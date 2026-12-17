@@ -83,4 +83,22 @@
       })();
     </script>
   {% endif %}
+
+  {# --- What being a member looks like: the card and the first goals ------ #}
+  <section class="j-member-card" aria-label="{% translate 'Your member card' %}">
+    <span class="j-kicker">{{ gym.name }}</span>
+    <div>
+      <strong>{{ signup.full_name }}</strong><br>
+      <small>{{ signup.package_name }}</small>
+    </div>
+    <span class="j-pill">{% if signup.status == "joined" %}{% translate "Member" %}{% else %}{% translate "Ready once your payment is confirmed" %}{% endif %}</span>
+  </section>
+
+  <section class="p-card">
+    <h2>{% translate "Your first month" %}</h2>
+    <p class="muted">{% blocktranslate count n=first_month_visits %}Come {{ n }} time in your first four weeks.{% plural %}Come {{ n }} times in your first four weeks.{% endblocktranslate %}
+      {% translate "People who do are far more likely to keep it up." %}</p>
+    <div class="j-goal-dots" aria-hidden="true">{% for i in "x"|rjust:first_month_visits %}<i></i>{% endfor %}</div>
+    <p class="small muted">{% blocktranslate count n=rules.streak_visits_per_week %}Your streak grows each week you come at least once.{% plural %}Your streak grows each week you come at least {{ n }} times.{% endblocktranslate %}</p>
+  </section>
 {% endblock %}

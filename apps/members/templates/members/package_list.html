@@ -36,7 +36,7 @@
           <div class="field"><label for="new-facility">{% translate "Name" %}</label>
             <input id="new-facility" name="name" data-suggest="facility-names" placeholder="{% translate 'Start typing, e.g. Bas…' %}" maxlength="80" autocomplete="off" required>
             <datalist id="facility-names">{% for n in suggested_names %}<option value="{{ n }}">{% endfor %}</datalist></div>
-          <div class="field"><label for="new-price-visit">{% translate "One visit" %}</label><input id="new-price-visit" name="price_rwf" class="num-input" inputmode="numeric" data-number placeholder="RWF" required></div>
+          <div class="field"><label for="new-price-visit">{% translate "Day pass" %}</label><input id="new-price-visit" name="price_rwf" class="num-input" inputmode="numeric" data-number placeholder="RWF" required></div>
           {% for key, label in grid_keys %}
             <div class="field"><label for="new-price-{{ key }}">{{ label }} <span class="optional">({% translate "optional" %})</span></label><input id="new-price-{{ key }}" name="price_{{ key }}" class="num-input" inputmode="numeric" data-number placeholder="—"></div>
           {% endfor %}
@@ -55,7 +55,7 @@
     {% if grid %}
       <details class="card fold" open>
         <summary><span><strong>{% translate "Prices" %}</strong>
-          <span class="sub">{% translate "One row per facility. One visit is required; fill in what else you sell and leave the rest empty. Whole francs only." %}</span></span></summary>
+          <span class="sub">{% translate "One row per facility. The day pass is required; fill in what else you sell and leave the rest empty. Whole francs only." %}</span></span></summary>
         <form method="post" action="{% url 'members:price_grid_save' %}" class="stack">
           {% csrf_token %}
           <div class="table-wrap">
@@ -63,7 +63,7 @@
               <thead>
                 <tr>
                   <th>{% translate "Facility" %}</th>
-                  <th class="num">{% translate "One visit" %}</th>
+                  <th class="num">{% translate "Day pass" %}</th>
                   {% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}
                 </tr>
               </thead>
@@ -71,7 +71,7 @@
                 {% for row in price_rows %}
                   <tr>
                     <td class="strong"><a href="{% url 'members:service_edit' row.service.public_id %}" title="{% translate 'Rename' %}">{{ row.name }}</a></td>
-                    <td class="num"><input name="door-{{ row.service.public_id }}" value="{{ row.service.price_rwf }}" class="num-input" inputmode="numeric" data-number required aria-label="{{ row.name }} · {% translate 'One visit' %}"></td>
+                    <td class="num"><input name="door-{{ row.service.public_id }}" value="{{ row.service.price_rwf }}" class="num-input" inputmode="numeric" data-number required aria-label="{{ row.name }} · {% translate 'Day pass' %}"></td>
                     {% for cell in row.cells %}
                       <td class="num"><input name="{{ cell.field_name }}" value="{% if cell.price_rwf %}{{ cell.price_rwf }}{% endif %}" class="num-input" inputmode="numeric" data-number placeholder="—" aria-label="{{ row.name }} · {{ cell.label }}"></td>
                     {% endfor %}
@@ -119,10 +119,10 @@
     {# The desk's price list: three short parts, in words she can read out to someone at the counter or on the phone. #}
     {% if price_rows %}
       <section class="card stack">
-        <div><h2>{% translate "Prices" %}</h2><p class="sub">{% translate "What one facility costs, for one visit or for a length of time." %}</p></div>
+        <div><h2>{% translate "Prices" %}</h2><p class="sub">{% translate "What one facility costs, for a day pass or for a length of time." %}</p></div>
         <div class="table-wrap">
           <table class="data">
-            <thead><tr><th>{% translate "Facility" %}</th><th class="num">{% translate "One visit" %}</th>{% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
+            <thead><tr><th>{% translate "Facility" %}</th><th class="num">{% translate "Day pass" %}</th>{% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
             <tbody>
               {% for row in price_rows %}
                 <tr><td class="strong">{{ row.name }}</td><td class="num">{{ row.service.price_rwf|thousands }}</td>

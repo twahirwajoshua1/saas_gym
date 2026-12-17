@@ -177,7 +177,7 @@ GYMS = [
         "football": True,
         "masseuses": 4,
         "packages": [
-            ("Daily pass", 5000, 1, "day"),
+            ("Day pass", 5000, 1, "day"),
             ("Monthly", 50000, 1, "month"),
             ("Quarterly", 135000, 3, "month"),
             ("Annual", 480000, 1, "year"),
@@ -194,7 +194,7 @@ GYMS = [
         "football": False,
         "masseuses": 3,
         "packages": [
-            ("Daily pass", 4000, 1, "day"),
+            ("Day pass", 4000, 1, "day"),
             ("Monthly", 40000, 1, "month"),
             ("Quarterly", 110000, 3, "month"),
             ("Annual", 400000, 1, "year"),
@@ -210,7 +210,7 @@ GYMS = [
         "football": False,
         "masseuses": 2,
         "packages": [
-            ("Daily pass", 4000, 1, "day"),
+            ("Day pass", 4000, 1, "day"),
             ("Monthly", 45000, 1, "month"),
             ("Quarterly", 120000, 3, "month"),
             ("Student monthly", 25000, 1, "month"),
@@ -226,7 +226,7 @@ GYMS = [
         "football": False,
         "masseuses": 1,
         "packages": [
-            ("Daily pass", 3000, 1, "day"),
+            ("Day pass", 3000, 1, "day"),
             ("Weekly", 10000, 1, "week"),
             ("Monthly", 30000, 1, "month"),
             ("Quarterly", 80000, 3, "month"),
@@ -242,7 +242,7 @@ GYMS = [
         "football": False,
         "masseuses": 0,
         "packages": [
-            ("Daily pass", 2000, 1, "day"),
+            ("Day pass", 2000, 1, "day"),
             ("Weekly", 8000, 1, "week"),
             ("Monthly", 20000, 1, "month"),
             ("Student monthly", 15000, 1, "month"),

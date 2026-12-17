@@ -316,7 +316,7 @@ class Generator:
     def package_for(self, sim: SimGym, kind: str):
         p = sim.packages
         if kind == "dropin":
-            return p["Daily pass"]
+            return p["Day pass"]
         if kind == "student":
             return p.get("Student monthly", p["Monthly"])
         if kind == "long":

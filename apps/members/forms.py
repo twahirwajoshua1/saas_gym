@@ -303,7 +303,11 @@ MONTHS = [
 class JoinForm(forms.Form):
     """
     The gym's own sign-up page, filled in by the person on their phone, in
-    three steps: about you, your choice, how you will pay.
+    two steps: what you would like, then you and how you will pay.
+
+    Only the name and phone are needed. Gender, date of birth and an emergency
+    contact are optional but asked here, so nobody queues at reception to
+    give them later.
 
     The date of birth is three lists (day, month, year), which a phone shows as
     scroll wheels, instead of a calendar that starts at today and makes people
@@ -325,8 +329,9 @@ class JoinForm(forms.Form):
         ),
     )
     gender = forms.ChoiceField(
-        label=_("Gender"),
-        choices=[("", _("Prefer not to say"))] + list(Gender.choices),
+        label=_("You are"),
+        choices=[(Gender.FEMALE, _("A woman")), (Gender.MALE, _("A man"))],
+        widget=forms.RadioSelect,
         required=False,
     )
     dob_day = forms.TypedChoiceField(label=_("Day"), coerce=int, required=False, empty_value=None)
