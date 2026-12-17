@@ -18,14 +18,14 @@
 
   <div class="cal-bar">
     <div class="row">
-      <a class="btn btn-small" href="?week={{ previous_week|date:'Y-m-d' }}{% if branch %}&branch={{ branch.public_id }}{% else %}&branch=all{% endif %}">← {% translate "Earlier" %}</a>
-      <a class="btn btn-small" href="{% url 'classes:timetable' %}{% if branch %}?branch={{ branch.public_id }}{% else %}?branch=all{% endif %}">{% translate "This week" %}</a>
-      <a class="btn btn-small" href="?week={{ next_week|date:'Y-m-d' }}{% if branch %}&branch={{ branch.public_id }}{% else %}&branch=all{% endif %}">{% translate "Later" %} →</a>
+      {# This week and next week only: nothing that is over is offered. #}
+      <a class="btn btn-small {% if not is_next_week %}btn-primary{% endif %}" href="?{% if branch %}branch={{ branch.public_id }}{% else %}branch=all{% endif %}">{% translate "This week" %}</a>
+      <a class="btn btn-small {% if is_next_week %}btn-primary{% endif %}" href="?week=next&{% if branch %}branch={{ branch.public_id }}{% else %}branch=all{% endif %}">{% translate "Next week" %}</a>
     </div>
     {% if branches|length > 1 %}
       <div class="row">
-        <a class="btn btn-small {% if not branch %}btn-primary{% endif %}" href="?week={{ week_start|date:'Y-m-d' }}&branch=all">{% translate "All" %}</a>
-        {% for b in branches %}<a class="btn btn-small {% if b == branch %}btn-primary{% endif %}" href="?week={{ week_start|date:'Y-m-d' }}&branch={{ b.public_id }}">{{ b.name }}</a>{% endfor %}
+        <a class="btn btn-small {% if not branch %}btn-primary{% endif %}" href="?{% if is_next_week %}week=next&{% endif %}branch=all">{% translate "All" %}</a>
+        {% for b in branches %}<a class="btn btn-small {% if b == branch %}btn-primary{% endif %}" href="?{% if is_next_week %}week=next&{% endif %}branch={{ b.public_id }}">{{ b.name }}</a>{% endfor %}
       </div>
     {% endif %}
     <p class="small muted cal-key"><span class="key key-open"></span>{% translate "Open" %} <span class="key key-booked"></span>{% translate "Booked: locked" %} <span class="key key-full"></span>{% translate "Full" %}</p>
@@ -35,7 +35,7 @@
     <div class="cal" style="--hh: {{ hour_height }}px">
       <div class="cal-corner"></div>
       {% for col in calendar.columns %}
-        <div class="cal-dayhead {% if col.day == today %}is-today{% endif %}">
+        <div class="cal-dayhead {% if col.day == today %}is-today{% elif col.day < today %}is-past{% endif %}">
           <span>{{ col.day|date:"D j" }}</span>
           {% if is_manager and col.day >= today %}<a class="cal-add" href="{% url 'classes:schedule' %}?day={{ col.day|date:'Y-m-d' }}" title="{% translate 'Add a class on this day' %}" aria-label="{% translate 'Add a class on this day' %}">+</a>{% endif %}
         </div>
@@ -44,7 +44,7 @@
         {% for h in calendar.hours %}<span style="top: calc({{ forloop.counter0 }} * var(--hh))">{{ h|stringformat:"02d" }}:00</span>{% endfor %}
       </div>
       {% for col in calendar.columns %}
-        <div class="cal-col {% if col.day == today %}is-today{% endif %}" style="height: {{ calendar.height }}px">
+        <div class="cal-col {% if col.day == today %}is-today{% elif col.day < today %}is-past{% endif %}" style="height: {{ calendar.height }}px">
           {% for b in col.blocks %}
             {% with s=b.session %}
               <a class="cal-block {% if b.height < 72 %}is-short {% endif %}{% if b.width < 100 %}is-narrow {% endif %}{% if s.cancelled_at %}is-off{% elif s.taken >= s.places %}is-full{% elif s.taken %}is-booked{% endif %}"

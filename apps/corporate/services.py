@@ -1968,12 +1968,26 @@ def mark_notifications_seen(officer: CompanyOfficer) -> None:
     officer.save(update_fields=["notifications_seen_at"])
 
 
-def lines_by_service(bill: CorporateBill) -> list[tuple[str, list[BillLine], int]]:
-    """The bill's lines grouped by service, like the paper lists: (service, lines, total)."""
+def lines_by_service(bill: CorporateBill) -> list[dict]:
+    """
+    The bill's lines grouped by service, like the paper lists. Every kind of
+    massage (and its credits) is one "Massage" group, each line still saying
+    which kind it was. Only the showing is grouped: the lines are as written.
+    """
+    massages = massage_names(bill.gym)
     groups: dict[str, list[BillLine]] = {}
     for line in bill.lines.all():
-        groups.setdefault(line.service_name, []).append(line)
-    return [(name, lines, sum(x.amount_rwf for x in lines)) for name, lines in groups.items()]
+        plain = line.service_name.removeprefix("Credit: ").lower()
+        groups.setdefault(MASSAGE if plain in massages else line.service_name, []).append(line)
+    return [
+        {
+            "name": name,
+            "lines": lines,
+            "total": sum(x.amount_rwf for x in lines),
+            "show_kind": name == MASSAGE,
+        }
+        for name, lines in groups.items()
+    ]
 
 
 @transaction.atomic
@@ -2404,6 +2418,7 @@ class ReportLine:
     how: str
     cancelled: bool
     cancel_note: str
+    is_massage: bool = False  # any kind of massage: grouped as one "Massage" line
 
     @property
     def amount_rwf(self) -> int:
@@ -2431,6 +2446,7 @@ def report_lines(
         activities = activities.filter(company=company)
     if service is not None:
         activities = activities.filter(service=service)
+    massages = massage_names(gym)
 
     return [
         ReportLine(
@@ -2445,21 +2461,64 @@ def report_lines(
             how=VisitMethod(activity.visit.method).label,
             cancelled=activity.cancelled_at is not None,
             cancel_note=activity.cancel_reason,
+            is_massage=activity.service_name.lower() in massages,
         )
         for activity in activities
     ]
 
 
-def report_totals(lines: list[ReportLine]) -> list[tuple[str, int, int]]:
-    """Per service: how many times it was used and what that comes to."""
+MASSAGE = "Massage"
+
+
+def massage_names(gym: Gym) -> set[str]:
+    """
+    The names (lower case) of everything that is a massage at this gym: every
+    massage type, and a plain facility called "Massage". Companies think of
+    all of them as one thing, so reports and bills show them as one line.
+    """
+    names = {
+        name.lower()
+        for name in Service.objects.for_gym(gym)
+        .filter(massage_type__isnull=False)
+        .values_list("name", flat=True)
+    }
+    names.add(MASSAGE.lower())
+    return names
+
+
+class ServiceTotal(tuple):
+    """
+    (service, times used, amount), as before, plus `details`: for the grouped
+    "Massage" line, the same three figures for each kind of massage.
+    """
+
+    def __new__(cls, name: str, times: int, amount: int, details=()):
+        row = super().__new__(cls, (name, times, amount))
+        row.details = list(details)
+        return row
+
+
+def report_totals(lines: list[ReportLine]) -> list[ServiceTotal]:
+    """
+    Per service: how many times it was used and what that comes to. Every kind
+    of massage is added up into one "Massage" line, with the kinds as details.
+    """
     counted: dict[str, list[int]] = {}
+    massages: dict[str, list[int]] = {}
     for line in lines:
         if line.cancelled:
             continue
-        row = counted.setdefault(line.service_name, [0, 0])
+        into = massages if line.is_massage else counted
+        row = into.setdefault(line.service_name, [0, 0])
         row[0] += 1
         row[1] += line.amount_rwf
-    return [(name, times, amount) for name, (times, amount) in sorted(counted.items())]
+    totals = [ServiceTotal(name, t, a) for name, (t, a) in counted.items()]
+    if massages:
+        details = [ServiceTotal(name, t, a) for name, (t, a) in sorted(massages.items())]
+        totals.append(
+            ServiceTotal(MASSAGE, sum(r[1] for r in details), sum(r[2] for r in details), details)
+        )
+    return sorted(totals, key=lambda row: row[0])
 
 
 @dataclass
@@ -2472,6 +2531,7 @@ class Participation:
     amount_rwf: int  # what those visits come to under the contract
     by_service: list  # (service, times used, amount)
     people: list  # one dict per person who came, most visits first
+    check_ins: list  # every visit, newest first: when, who, what they used
 
     @property
     def share(self) -> int:
@@ -2492,8 +2552,20 @@ def company_participation(gym: Gym, company, start: date, end: date) -> Particip
     lines = report_lines(gym, start=start, end=end, company=company)
     visits = visits_for_gym(gym, start, end, company.id)
     people: dict[str, dict] = {}
-    for visit in visits:
+    check_ins = []
+    for visit in visits.order_by("-checked_in_at"):
         employee = visit.employee
+        check_ins.append(
+            {
+                "at": visit.checked_in_at,
+                "name": employee.person.full_name,
+                "number": employee.employee_number,
+                "branch": visit.branch.name,
+                "used": ", ".join(
+                    a.service_name for a in visit.activities.all() if a.cancelled_at is None
+                ),
+            }
+        )
         row = people.setdefault(
             employee.public_id,
             {
@@ -2520,6 +2592,7 @@ def company_participation(gym: Gym, company, start: date, end: date) -> Particip
         amount_rwf=sum(amount for _, _, amount in by_service),
         by_service=by_service,
         people=sorted(people.values(), key=lambda row: (-row["visits"], row["name"])),
+        check_ins=check_ins,
     )
 
 

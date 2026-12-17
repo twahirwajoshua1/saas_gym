@@ -631,3 +631,35 @@ def test_a_number_of_visits_needs_how_many(alpha, swimming, sign_in):
     )
     assert "How many visits does it give?" in page
     assert not Package.objects.for_gym(alpha.gym).filter(name="Some swims").exists()
+
+
+def test_the_desk_reads_prices_tickets_and_packages_in_plain_words(
+    alpha, swimming, sauna, add_staff, sign_in
+):
+    services.save_price_grid(by=alpha.assignment, prices={(swimming.pk, "month"): 42000})
+    services.create_package(
+        by=alpha.assignment,
+        name="15 swims",
+        price_rwf=72000,
+        services=[swimming],
+        kind="count",
+        visit_count=15,
+        duration_count=3,
+        duration_unit="month",
+    )
+    services.create_package(
+        by=alpha.assignment,
+        name="Swim and sauna",
+        price_rwf=60000,
+        services=[swimming, sauna],
+        kind="time",
+        duration_count=1,
+        duration_unit="month",
+    )
+    desk = add_staff(alpha.gym, "0788000044", Role.RECEPTIONIST)
+    page = sign_in(desk).get(reverse("members:package_list")).content.decode()
+    assert "42,000" in page and "6,000" in page  # monthly and one visit
+    assert "15 visits" in page and "use them within 3 months" in page and "72,000 RWF" in page
+    assert "Swim and sauna" in page and "One price that covers several facilities" in page
+    # Nothing to change and nothing archived on the desk's list.
+    assert "No longer sold" not in page and "Save prices" not in page

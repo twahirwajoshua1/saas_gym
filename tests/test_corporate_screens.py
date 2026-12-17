@@ -478,6 +478,7 @@ def test_the_report_for_one_company_shows_its_staff_taking_part(
     ).content.decode()
     assert "Staff on the list" in page and "Came at least once" in page
     assert "Grace Uwimana" in page and "1 never came" in page and "50%" in page
+    assert "Kigali Bank check-ins" in page and "1 check-in in these days" in page
     # The gym's own money and packages are not about the company: left out.
     assert "Subscriptions sold" not in page
 

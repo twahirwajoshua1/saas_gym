@@ -386,7 +386,7 @@ def test_the_monthly_bill_lists_each_service_and_holds_back_questioned_visits(
     with in_month(31):
         [bill] = corp.issue_due_bills()
     assert bill.total_rwf == 6500 and bill.due_on == date(2026, 11, 30)
-    groups = {name: total for name, _, total in corp.lines_by_service(bill)}
+    groups = {g["name"]: g["total"] for g in corp.lines_by_service(bill)}
     assert groups == {"Gym": 2500, "Sauna": 4000}
     line = bill.lines.first()
     assert line.employee_number == "BK-001" and line.department == "Finance"
@@ -793,3 +793,51 @@ def test_a_contract_without_a_paper_number_is_still_fine(alpha, officer):
     contract, _gym_service, _sauna = make_contract(alpha, officer)
 
     assert contract.contract_number == ""
+
+
+# --- Every kind of massage is one line for the company -------------------------
+
+
+def test_every_kind_of_massage_is_one_line_with_the_kinds_inside(alpha, officer, employee):
+    from apps.massage import services as massage
+    from apps.modules.catalog import TRAINING_CLASSES
+
+    module_services.enable_module(gym=alpha.gym, code=TRAINING_CLASSES)
+    deep = massage.create_type(by=alpha.assignment, name="Deep tissue", minutes=60, price_rwf=20000)
+    swedish = massage.create_type(by=alpha.assignment, name="Swedish", minutes=30, price_rwf=12000)
+    gym_service, _ = add_services(alpha)
+    branch = Branch.objects.for_gym(alpha.gym).first()
+    today = timezone.localdate()
+    contract = corp.propose_contract(
+        by=alpha.assignment,
+        company_code=officer.company.code,
+        terms=ContractTerms(
+            start_date=today.replace(day=1),
+            end_date=today + timedelta(days=365),
+            payment_days=30,
+            # Each kind at the price both sides agreed.
+            prices={
+                (gym_service.id, branch.id): 2500,
+                (deep.service.id, branch.id): 15000,
+                (swedish.service.id, branch.id): 9000,
+            },
+        ),
+    )
+    corp.decide_contract(by=officer, contract=contract, approve=True)
+    corp.check_in_employee(
+        by=alpha.assignment,
+        employee=employee,
+        service_ids=[gym_service.id, deep.service.id, swedish.service.id],
+        phone_code_ok=True,
+    )
+
+    lines = corp.report_lines(alpha.gym, start=today, end=today)
+    totals = {row[0]: row for row in corp.report_totals(lines)}
+    assert set(totals) == {"Gym", "Massage"}
+    assert totals["Massage"][1:] == (2, 24000)
+    assert [tuple(d) for d in totals["Massage"].details] == [
+        ("Deep tissue", 1, 15000),
+        ("Swedish", 1, 9000),
+    ]
+    # Each line still says which kind it was: only the showing is grouped.
+    assert {line.service_name for line in lines} == {"Gym", "Deep tissue", "Swedish"}

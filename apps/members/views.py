@@ -267,6 +267,7 @@ def package_list(request):
             "price_rows": [row for row in grid if row.service.pk not in massages],
             "lengths": [label for _key, _count, _unit, label in services.GRID_LENGTHS],
             "grid_keys": [(key, label) for key, _count, _unit, label in services.GRID_LENGTHS],
+            "bundle_rows": [row for row in grid if row.bundles],
             # The grid already shows these, so the list below it holds only
             # what the grid cannot express: bundles across several services.
             "active_packages": [p for p in packages if p.is_active and p.pk not in from_grid],

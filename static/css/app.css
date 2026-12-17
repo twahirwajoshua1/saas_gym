@@ -733,3 +733,23 @@ table.data tfoot th, table.data tfoot td { font-weight: 600; background: var(--s
 /* Add or edit a package: the visits boxes appear only for "A number of visits". */
 .form .visits-only { display: none; }
 .form:has(select[name="valid_for"] option[value="visits"]:checked) .visits-only { display: grid; }
+
+/* Days of this week that are over: still there (today's earlier classes can
+   be marked), but faded, so the eye goes to what is coming. */
+.cal-col.is-past { background-color: #fbfbfc; }
+.cal-col.is-past .cal-block { opacity: .5; }
+.cal-dayhead.is-past { color: var(--faint); }
+.scan-main { min-height: 54px; font-size: 1.05rem; gap: 10px; }
+.scan-note { margin: -4px 0 0; }
+
+/* The desk's price list: one line each, name, what it is, price on the right. */
+.price-lines { list-style: none; margin: 0; padding: 0; }
+.price-lines li { display: grid; grid-template-columns: minmax(140px, 1fr) 2fr auto; gap: 4px 16px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); }
+.price-lines li:first-child { border-top: 0; }
+.price-lines span { color: var(--muted); }
+.price-lines b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 700px) { .price-lines li { grid-template-columns: 1fr auto; } .price-lines span { grid-column: 1 / -1; grid-row: 2; } }
+
+/* "Massage" in a report: one line; click it to see each kind. */
+details.kinds > summary { cursor: pointer; font-weight: 600; }
+details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color: var(--muted); font-size: 0.84rem; }

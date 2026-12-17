@@ -41,8 +41,8 @@
             <tr><th>{% translate "Activity" %}</th><th class="num">{% translate "Times used" %}</th><th class="num">{% translate "Amount (RWF)" %}</th></tr>
           </thead>
           <tbody>
-            {% for name, times, amount in totals %}
-              <tr><td class="strong">{{ name }}</td><td class="num">{{ times }}</td><td class="num">{{ amount|thousands }}</td></tr>
+            {% for row in totals %}
+              <tr><td class="strong">{% if row.details %}<details class="kinds"><summary>{{ row.0 }}</summary><ul>{% for d in row.details %}<li>{{ d.0 }} · {{ d.1 }} · {{ d.2|thousands }}</li>{% endfor %}</ul></details>{% else %}{{ row.0 }}{% endif %}</td><td class="num">{{ row.1 }}</td><td class="num">{{ row.2|thousands }}</td></tr>
             {% endfor %}
             <tr class="total"><td>{% translate "Total" %}</td><td class="num">{{ total_times }}</td><td class="num">{{ total_amount|thousands }}</td></tr>
           </tbody>

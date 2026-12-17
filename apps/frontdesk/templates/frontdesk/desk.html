@@ -50,15 +50,19 @@
     </div>
     <aside class="side-col">
       <section class="card stack">
-        <h2>{% translate "Find someone" %}</h2>
+        {# Scanning is the desk's main job, so it is the first and biggest thing here. #}
+        <button type="button" class="btn btn-primary btn-big btn-block scan-main" id="scan-start" data-jsqr="{% static 'vendor/jsQR.js' %}"
+                data-error="{% translate 'The camera could not be opened. Allow the camera for this site, or type the name below.' %}"
+                data-unsupported="{% translate 'This browser cannot open the camera here. Type the name or phone below, or use a USB scanner.' %}">{% icon "camera" 22 %}{% translate "Scan a card" %}</button>
+        <p class="small muted scan-note" id="scan-note" hidden></p>
+        <div class="scan-area stack" id="scan-area" hidden><video id="scan-video" playsinline muted></video><div><button type="button" class="btn btn-small" id="scan-stop">{% translate "Stop camera" %}</button></div></div>
+        <h2>{% translate "Or find someone" %}</h2>
         <form method="get" action="{% url 'attendance:home' %}" class="search search-big" role="search" style="max-width:none" onsubmit="return false">
           <label class="visually-hidden" for="checkin-search">{% translate "Name, phone or card" %}</label>
           {# One search for everybody: members and company staff come back together. #}
           <input id="checkin-search" type="search" name="q" autocomplete="off" value="{{ request.GET.q }}" placeholder="{% if corporate_on %}{% translate 'Name, phone or card, members or company staff' %}{% else %}{% translate 'Name, phone or card' %}{% endif %}"
                  hx-get="{% url 'frontdesk:desk_search' %}" hx-trigger="input changed delay:300ms, search{% if request.GET.q %}, load{% endif %}" hx-target="#desk-results" hx-sync="this:replace">
         </form>
-        <button type="button" class="btn btn-primary btn-block" id="scan-start" data-jsqr="{% static 'vendor/jsQR.js' %}" data-error="{% translate 'The camera could not be opened' %}" hidden>{% icon "camera" %}{% translate "Scan a card (QR code)" %}</button>
-        <div class="scan-area stack" id="scan-area" hidden><video id="scan-video" playsinline muted></video><div><button type="button" class="btn btn-small" id="scan-stop">{% translate "Stop camera" %}</button></div></div>
         <a class="small" href="{% url 'attendance:guest_new' %}">{% translate "Someone brought a friend: write them in" %}</a>
         <div id="desk-results" class="stack"></div>
       </section>

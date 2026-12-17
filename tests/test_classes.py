@@ -908,3 +908,15 @@ def test_a_class_clicked_on_the_calendar_opens_as_a_panel(classes_on, session, s
     assert "class-panel" in panel and "Who has booked" in panel and "Coach" in panel
     assert "<html" not in panel  # just the panel, not a whole page
     assert "Change or call off" in panel
+
+
+def test_the_calendar_shows_this_week_and_next_week_only(classes_on, sign_in):
+    page = sign_in(classes_on).get(reverse("classes:timetable")).content.decode()
+    assert "This week" in page and "Next week" in page and "Earlier" not in page
+    today = timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    nxt = sign_in(classes_on).get(reverse("classes:timetable"), {"week": "next"})
+    assert nxt.context["week_start"] == monday + timedelta(days=7)
+    # An old address with a date in it just opens this week.
+    old = sign_in(classes_on).get(reverse("classes:timetable"), {"week": "2020-01-06"})
+    assert old.context["week_start"] == monday

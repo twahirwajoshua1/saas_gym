@@ -77,16 +77,14 @@ def _show_error(form, error: InvalidDetails) -> None:
 
 
 def _week_start(request):
-    """The Monday of the week being looked at, from ?week=YYYY-MM-DD."""
+    """
+    The Monday of the week being looked at: this week, or next week with
+    ?week=next. Like a cinema, nothing that is over is offered; past classes
+    are counted in Reports. Next week is there because members book ahead.
+    """
     today = timezone.localdate()
-    asked = request.GET.get("week")
-    if asked:
-        try:
-            day = timezone.datetime.strptime(asked, "%Y-%m-%d").date()
-            return day - timedelta(days=day.weekday())
-        except ValueError:
-            pass
-    return today - timedelta(days=today.weekday())
+    this_monday = today - timedelta(days=today.weekday())
+    return this_monday + timedelta(days=7) if request.GET.get("week") == "next" else this_monday
 
 
 # --- The timetable ----------------------------------------------------------
@@ -111,8 +109,7 @@ def timetable(request):
         {
             "week_start": start,
             "week_end": start + timedelta(days=6),
-            "previous_week": start - timedelta(days=7),
-            "next_week": start + timedelta(days=7),
+            "is_next_week": start > timezone.localdate(),
             "calendar": services.week_calendar(sessions, start),
             "pattern": services.weekly_pattern(request.gym, branch),
             "branch": branch,

@@ -18,18 +18,19 @@
     <div class="stat {% if state.overdue %}stat-warn{% endif %}"><span class="stat-label">{% translate "Still owed" %}</span><span class="stat-value">{{ state.owed_rwf|rwf }}</span></div>
   </div>
 
-  {% for name, lines, total in groups %}
-    <div class="card stack">
-      <div class="card-head"><h2>{{ name }}</h2><strong class="amount">{{ total|rwf }}</strong></div>
+  {% for group in groups %}
+    {% with name=group.name lines=group.lines total=group.total %}
+    <details class="card stack fold" {% if not group.show_kind %}open{% endif %}>
+      <summary class="card-head"><span><strong>{{ name }}</strong>{% if group.show_kind %} <span class="sub">{% blocktranslate count n=lines|length %}{{ n }} line, every kind of massage together. Open to see each.{% plural %}{{ n }} lines, every kind of massage together. Open to see each.{% endblocktranslate %}</span>{% endif %}</span><strong class="amount">{{ total|rwf }}</strong></summary>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Time" %}</th><th>{% translate "Name" %}</th><th>{% translate "Employee no." %}</th><th>{% translate "Department" %}</th><th>{% translate "Phone" %}</th><th>{% translate "Branch" %}</th><th>{% translate "Confirmed" %}</th><th>{% translate "Amount" %}</th>{% if side == "gym" %}<th></th>{% endif %}</tr></thead>
+          <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Time" %}</th><th>{% translate "Name" %}</th><th>{% translate "Employee no." %}</th><th>{% translate "Department" %}</th><th>{% translate "Phone" %}</th><th>{% translate "Branch" %}</th>{% if group.show_kind %}<th>{% translate "Kind" %}</th>{% endif %}<th>{% translate "Confirmed" %}</th><th>{% translate "Amount" %}</th>{% if side == "gym" %}<th></th>{% endif %}</tr></thead>
           <tbody>
             {% for line in lines %}
               <tr>
                 <td>{{ line.visit_date|date:"j M" }}</td><td>{{ line.check_in_time|time:"H:i" }}</td>
                 <td>{{ line.employee_name }}</td><td>{{ line.employee_number }}</td><td>{{ line.department }}</td><td class="nowrap">{{ line.phone }}</td>
-                <td>{{ line.branch_name }}</td><td>{% if line.confirmed %}{% translate "Yes" %}{% else %}<span class="muted">{% translate "No" %}</span>{% endif %}</td>
+                <td>{{ line.branch_name }}</td>{% if group.show_kind %}<td>{{ line.service_name }}</td>{% endif %}<td>{% if line.confirmed %}{% translate "Yes" %}{% else %}<span class="muted">{% translate "No" %}</span>{% endif %}</td>
                 <td class="amount">{{ line.amount_rwf|rwf }}</td>
                 {% if side == "gym" %}
                   <td>{% if line.activity_id and not line.credited_by %}
@@ -45,7 +46,8 @@
           </tbody>
         </table>
       </div>
-    </div>
+    </details>
+    {% endwith %}
   {% endfor %}
 
   {% comment %}

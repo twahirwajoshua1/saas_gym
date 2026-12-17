@@ -115,45 +115,57 @@
     {% endif %}
   {% endif %}
 
-  {% if not role_is_owner and grid %}
-    {# The same prices, to read rather than to change: she is asked them at the desk. #}
-    <div class="card stack">
-      <div class="card-head">
-        <div><h2>{% translate "Prices" %}</h2></div>
-      </div>
-      <div class="table-wrap">
-        <table class="data">
-          <thead>
-            <tr>
-              <th>{% translate "Facility" %}</th>
-              <th class="num">{% translate "One visit" %}</th>
-              {% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}
-              <th>{% translate "Tickets" %}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in price_rows %}
-              <tr>
-                <td class="strong">{{ row.name }}</td>
-                <td class="num">{{ row.service.price_rwf|thousands }}</td>
-                {% for cell in row.cells %}
-                  <td class="num">{% if cell.price_rwf %}{{ cell.price_rwf|thousands }}{% else %}<span class="muted">—</span>{% endif %}</td>
-                {% endfor %}
-                <td class="muted small">
-                  {% for bundle in row.bundles %}
-                    {% blocktranslate with n=bundle.visit_count price=bundle.price_rwf|rwf %}{{ n }} for {{ price }}{% endblocktranslate %}{% if not forloop.last %}<br>{% endif %}
-                  {% empty %}—{% endfor %}
-                </td>
-              </tr>
+  {% if not role_is_owner %}
+    {# The desk's price list: three short parts, in words she can read out to someone at the counter or on the phone. #}
+    {% if price_rows %}
+      <section class="card stack">
+        <div><h2>{% translate "Prices" %}</h2><p class="sub">{% translate "What one facility costs, for one visit or for a length of time." %}</p></div>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th>{% translate "Facility" %}</th><th class="num">{% translate "One visit" %}</th>{% for label in lengths %}<th class="num">{{ label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+              {% for row in price_rows %}
+                <tr><td class="strong">{{ row.name }}</td><td class="num">{{ row.service.price_rwf|thousands }}</td>
+                  {% for cell in row.cells %}<td class="num">{% if cell.price_rwf %}{{ cell.price_rwf|thousands }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small muted">{% translate "All prices in Rwandan francs. “—” means the gym does not sell it that way." %}</p>
+      </section>
+    {% endif %}
+
+    {% if bundle_rows %}
+      <section class="card stack">
+        <div><h2>{% translate "Tickets" %}</h2>
+          <p class="sub">{% translate "Several visits paid at once, cheaper than paying each time. Every visit uses one ticket; the member sees how many are left on their phone." %}</p></div>
+        <ul class="price-lines">
+          {% for row in bundle_rows %}
+            {% for bundle in row.bundles %}
+              <li><strong>{{ row.name }}</strong><span>{% blocktranslate with n=bundle.visit_count %}{{ n }} visits{% endblocktranslate %}{% if bundle.expires %} · {% blocktranslate with d=bundle.duration_label %}use them within {{ d }}{% endblocktranslate %}{% else %} · {% translate "they never run out" %}{% endif %}</span><b>{{ bundle.price_rwf|thousands }} RWF</b></li>
             {% endfor %}
-          </tbody>
-        </table>
-      </div>
-      <p class="help muted small">{% translate "All amounts in Rwandan francs." %}</p>
-    </div>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if active_packages %}
+      <section class="card stack">
+        <div><h2>{% translate "Packages" %}</h2>
+          <p class="sub">{% translate "One price that covers several facilities." %}</p></div>
+        <ul class="price-lines">
+          {% for package in active_packages %}
+            <li><strong>{{ package.name }}</strong>
+              <span>{% for service in package.included_services.all %}{{ service.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Everything the gym has" %}{% endfor %} · {{ package.rule_label }}</span>
+              <b>{{ package.price_rwf|thousands }} RWF</b></li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
   {% endif %}
 
-  <details class="card fold" {% if not role_is_owner %}open{% endif %}>
+  {% if role_is_owner %}
+  <details class="card fold">
     <summary><span><strong>{% translate "Packages across several facilities" %}</strong>
       <span class="sub">{% blocktranslate count n=active_packages|length %}{{ n }} on sale, for example gym plus sauna at one price.{% plural %}{{ n }} on sale, for example gym plus sauna at one price.{% endblocktranslate %}</span></span>
       {% if role_is_owner %}<a class="btn btn-small btn-primary" href="{% url 'members:package_create' %}">{% icon "plus" 14 %}{% translate "Add package" %}</a>{% endif %}</summary>
@@ -206,7 +218,9 @@
     {% endif %}
   </details>
 
-  {% if archived_packages %}
+  {% endif %}
+
+  {% if role_is_owner and archived_packages %}
     <details class="card fold">
       <summary><span><strong>{% translate "No longer sold" %}</strong>
         <span class="sub">{% blocktranslate count n=archived_packages|length %}{{ n }} package. Nobody who already bought one is affected.{% plural %}{{ n }} packages. Nobody who already bought one is affected.{% endblocktranslate %}</span></span></summary>

@@ -31,7 +31,17 @@
   // A USB or Bluetooth scanner "types" the link into the box.
   input.addEventListener("input", function () { routeEmployeeCard(input.value); });
 
-  if (!start || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  if (!start) return;
+  var note = document.getElementById("scan-note");
+  function say(text) {
+    if (note) { note.textContent = text; note.hidden = false; }
+  }
+  // The button is always shown. Where the camera cannot work (an http:// page,
+  // an old browser), pressing it says why instead of the button vanishing.
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    start.addEventListener("click", function () { say(start.getAttribute("data-unsupported")); });
+    return;
+  }
   start.hidden = false;
 
   var stream = null;
@@ -99,8 +109,7 @@
 
   function fail() {
     finish();
-    start.textContent = start.getAttribute("data-error");
-    start.disabled = true;
+    say(start.getAttribute("data-error"));
   }
 
   start.addEventListener("click", function () {

@@ -53,6 +53,24 @@
       <div class="p-meter" role="img" aria-label="{% blocktranslate with s=p.share %}{{ s }}% of the staff came{% endblocktranslate %}"><i style="width: {{ p.share }}%"></i></div>
 
       <section class="card stack">
+        <div class="card-head"><div><h2>{% blocktranslate with c=report.company.name %}{{ c }} check-ins{% endblocktranslate %}</h2><p class="sub">{% blocktranslate count n=p.check_ins|length %}{{ n }} check-in in these days, newest first{% plural %}{{ n }} check-ins in these days, newest first{% endblocktranslate %}</p></div></div>
+        {% if p.check_ins %}
+          <div class="table-wrap">
+            <table class="data">
+              <thead><tr><th>{% translate "Day" %}</th><th>{% translate "Time" %}</th><th>{% translate "Name" %}</th><th>{% translate "Staff no." %}</th><th>{% translate "Used" %}</th><th>{% translate "Branch" %}</th></tr></thead>
+              <tbody>
+                {% for c in p.check_ins %}
+                  <tr><td>{{ c.at|date:"D j M" }}</td><td>{{ c.at|time:"H:i" }}</td><td class="strong">{{ c.name }}</td><td>{{ c.number }}</td><td class="muted">{{ c.used|default:"—" }}</td><td class="muted">{{ c.branch }}</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted">{% translate "None of their staff checked in in these days." %}</p>
+        {% endif %}
+      </section>
+
+      <section class="card stack">
         <div class="card-head"><div><h2>{% blocktranslate with c=report.company.name %}{{ c }} staff who came{% endblocktranslate %}</h2><p class="sub">{% translate "Most visits first" %}</p></div></div>
         {% if p.people %}
           <div class="table-wrap">
@@ -178,8 +196,8 @@
             </tr>
           </thead>
           <tbody>
-            {% for name, times, amount in report.companies %}
-              <tr><td>{{ name }}</td><td>{{ times }}</td><td class="amount">{{ amount|rwf }}</td></tr>
+            {% for row in report.companies %}
+              <tr><td>{% if row.details %}<details class="kinds"><summary>{{ row.0 }}</summary><ul>{% for d in row.details %}<li>{{ d.0 }} · {{ d.1 }} · {{ d.2|rwf }}</li>{% endfor %}</ul></details>{% else %}{{ row.0 }}{% endif %}</td><td>{{ row.1 }}</td><td class="amount">{{ row.2|rwf }}</td></tr>
             {% endfor %}
           </tbody>
           <tfoot>
