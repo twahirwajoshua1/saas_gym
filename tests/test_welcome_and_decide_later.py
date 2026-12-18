@@ -5,9 +5,11 @@ desk chooses the package with them.
 """
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.frontdesk import services as frontdesk
 from apps.gyms.models import Role
@@ -71,7 +73,7 @@ def test_a_member_on_their_own_phone_is_welcomed_by_name(alpha, clarisse, client
 
     page = client.get(join_url(alpha)).content.decode()
 
-    assert "Welcome back, Clarisse." in page and 'name="full_name"' not in page
+    assert "Welcome, Clarisse." in page and 'name="full_name"' not in page
 
 
 def test_a_stranger_sees_no_welcome_and_the_form_asks_for_details(alpha, clarisse, client):
@@ -269,3 +271,74 @@ def test_somebody_already_a_member_cannot_decide_later_as_a_new_sign_up(alpha, c
             phone="0788111111",
             decide_later=True,
         )
+
+
+# --- How long it has been ----------------------------------------------------------------
+
+
+def checked_in(alpha, member, days_ago):
+    from apps.attendance.models import CheckIn
+    from apps.gyms.models import Branch
+
+    return CheckIn.objects.create(
+        gym=alpha.gym,
+        member=member,
+        branch=Branch.objects.for_gym(alpha.gym).first(),
+        checked_in_on=timezone.localdate() - timedelta(days=days_ago),
+    )
+
+
+def test_somebody_who_never_visited_is_welcomed_but_not_welcomed_back(alpha, clarisse, client):
+    client.cookies[COOKIE] = clarisse.card_token
+
+    page = client.get(join_url(alpha)).content.decode()
+
+    assert "Welcome, Clarisse." in page and "Welcome back" not in page and "a while" not in page
+
+
+def test_somebody_who_came_lately_is_welcomed_back_without_a_number(alpha, clarisse, client):
+    checked_in(alpha, clarisse, 3)
+    client.cookies[COOKIE] = clarisse.card_token
+
+    page = client.get(join_url(alpha)).content.decode()
+
+    assert "Welcome back, Clarisse." in page and "a while" not in page
+
+
+def test_somebody_away_for_weeks_is_told_how_long(alpha, clarisse, client):
+    checked_in(alpha, clarisse, 25)
+    client.cookies[COOKIE] = clarisse.card_token
+
+    page = client.get(join_url(alpha)).content.decode()
+
+    assert "Welcome back, Clarisse." in page and "been a while: 3 weeks" in page
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"),
+    [(13, "back"), (14, "while"), (59, "while"), (60, "while")],
+)
+def test_the_greeting_changes_at_fourteen_days(alpha, clarisse, days, expected):
+    checked_in(alpha, clarisse, days)
+
+    assert services.greeting_for(clarisse).kind == expected
+
+
+def test_after_two_months_it_counts_months(alpha, clarisse):
+    checked_in(alpha, clarisse, 95)
+
+    greeting = services.greeting_for(clarisse)
+
+    assert (greeting.amount, greeting.unit) == (3, "month")
+
+
+def test_the_booking_pages_greet_the_same_way(alpha, clarisse, client):
+    from apps.modules.catalog import TRAINING_CLASSES
+
+    module_services.enable_module(gym=alpha.gym, code=TRAINING_CLASSES)
+    checked_in(alpha, clarisse, 30)
+    client.cookies[COOKIE] = clarisse.card_token
+
+    page = client.get(reverse("members:join", args=[alpha.gym.public_id])).content.decode()
+
+    assert "a while: 4 weeks" in page

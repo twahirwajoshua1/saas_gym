@@ -70,9 +70,11 @@ def _filled(request, known):
 
 
 def _page(request, gym, form, **extra):
+    known = _known(request, gym)
     context = {
         "gym": gym,
-        "known": _known(request, gym),
+        "known": known,
+        "greeting": members.greeting_for(known) if known else None,
         "form": form,
         "brand": member_portal.brand_for(gym),
         "rules": member_portal.settings_for(gym),

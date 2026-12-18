@@ -1,0 +1,13 @@
+{% load i18n %}
+{% comment %}
+  The line that greets somebody on their own phone. Never says "back" to a person
+  who has never visited, and says how long it has been only when it really has.
+{% endcomment %}
+<p class="j-welcome">
+  {% if greeting.kind == "new" %}{% blocktranslate with name=greeting.name %}Welcome, {{ name }}.{% endblocktranslate %}
+  {% elif greeting.kind == "while" %}{% blocktranslate with name=greeting.name %}Welcome back, {{ name }}.{% endblocktranslate %}
+    {% if greeting.unit == "week" %}{% blocktranslate count n=greeting.amount %}It's been a while: {{ n }} week since your last visit.{% plural %}It's been a while: {{ n }} weeks since your last visit.{% endblocktranslate %}
+    {% else %}{% blocktranslate count n=greeting.amount %}It's been a while: {{ n }} month since your last visit.{% plural %}It's been a while: {{ n }} months since your last visit.{% endblocktranslate %}{% endif %}
+  {% else %}{% blocktranslate with name=greeting.name %}Welcome back, {{ name }}.{% endblocktranslate %}{% endif %}
+  <a class="small" href="?not_me=1">{% translate "Not you?" %}</a>
+</p>

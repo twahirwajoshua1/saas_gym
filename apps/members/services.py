@@ -1795,6 +1795,52 @@ def known_visitor(gym: Gym, token: str) -> Member | None:
     return Member.objects.for_gym(gym).filter(card_token=token).select_related("person").first()
 
 
+# --- The greeting for somebody on their own phone ----------------------------------------
+
+# How many days without a visit before the greeting says "it's been a while".
+A_WHILE_DAYS = 14
+
+# Visits are recorded by the attendance module, which sits above this one and so
+# cannot be imported here. The member app (above both) hands this module a way to
+# ask for the last visit when the application starts.
+_last_visit_source = None
+
+
+def register_last_visit_source(source) -> None:
+    """source(gym, member_ids) -> {member_id: date of last visit}."""
+    global _last_visit_source
+    _last_visit_source = source
+
+
+@dataclass(frozen=True)
+class Greeting:
+    """
+    What to say to a recognised member. `kind` is "new" (never visited: just
+    "Welcome", never "back"), "back" (visited lately) or "while" (not for
+    A_WHILE_DAYS days or more, with how long as `amount` of `unit`).
+    """
+
+    name: str
+    kind: str
+    amount: int = 0
+    unit: str = ""
+
+
+def greeting_for(member: Member, *, today: date | None = None) -> Greeting:
+    name = (member.full_name or "").split(" ")[0]
+    last = (
+        _last_visit_source(member.gym, [member.pk]).get(member.pk) if _last_visit_source else None
+    )
+    if last is None:
+        return Greeting(name, "new")
+    days = ((today or timezone.localdate()) - last).days
+    if days < A_WHILE_DAYS:
+        return Greeting(name, "back")
+    if days < 60:
+        return Greeting(name, "while", days // 7, "week")
+    return Greeting(name, "while", days // 30, "month")
+
+
 def day_pass_services(gym: Gym):
     """
     What a day pass can be bought for on the joining page: an active facility

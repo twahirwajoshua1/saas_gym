@@ -875,6 +875,7 @@ def join(request, public_id):
             "picked_service": request.GET.get("pick_service", ""),
             "day_services": services.day_pass_services(gym),
             "known": known,
+            "greeting": services.greeting_for(known) if known else None,
         },
     )
 

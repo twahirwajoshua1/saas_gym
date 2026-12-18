@@ -117,8 +117,7 @@
       <legend class="j-legend">{% translate "Sign up" %}</legend>
       <p class="j-choice-note" id="j-choice-note" hidden><span></span> <button type="button" class="j-change" data-back>{% translate "Change" %}</button></p>
       {% if known %}
-        <p class="j-welcome">{% blocktranslate with name=known.full_name.split.0 %}Welcome back, {{ name }}.{% endblocktranslate %}
-          <a class="small" href="?not_me=1">{% translate "Not you?" %}</a></p>
+        {% include "members/_welcome.html" %}
       {% else %}
         <p class="small muted j-why">{% translate "Your name and phone number are for your receipt and your card." %}</p>
         {% include "members/_join_field.html" with field=form.full_name required=True %}

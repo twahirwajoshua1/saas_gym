@@ -64,3 +64,18 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     `/g/<short address>` on our domain. Should a gym be able to point its own
     domain (for example `uptownngym.rw`) at it, and is that a paid extra? It needs
     DNS and a certificate per gym.
+25. **An AI assistant inside the product.** Ideas: a receptionist helper that
+    drafts follow-up messages (she sends them herself from the gym's own
+    WhatsApp), an owner advisor, and a trainer/nutritionist for members.
+    Undecided: (a) whether to do it at all, since running our own model needs a
+    GPU server in Rwanda (a 24 GB card is about US$1,600 before the server, power
+    and upkeep) and somebody to maintain it; (b) whether a hosted model may see
+    member data at all (law 058/2021, article 50: personal data stays in Rwanda
+    unless the NCSA authorises); (c) who pays, the gym or us; (d) the
+    nutritionist idea conflicts with "health content is not built". Paused by
+    Joshua on 2026-12-18. Nothing is built.
+26. **Who writes and checks the health, nutrition and training content.** The
+    sample library is written only as general, clearly marked sample material.
+    Before real gyms' members see it, who reviews it (a qualified trainer or
+    nutritionist?), who writes the real tutorials, and who is responsible if a
+    tip is wrong?
