@@ -331,3 +331,26 @@ def test_the_notifications_page_lists_and_marks_read(alpha, client, add_staff, s
 
     assert "@coach_eric verified your post." in first and "New" in first
     assert "New" not in second
+
+
+def test_the_owners_page_shows_counts_for_their_gym_only_and_no_names(
+    alpha, bravo, client, add_staff, sign_in
+):
+    from django.test import Client
+
+    grace = make_member(alpha, client, "0788111111", "grace")
+    make_coach(add_staff, sign_in, alpha, "0788333333", "coach_eric")
+    make_coach(add_staff, sign_in, bravo, "0788333334", "far_coach")
+    near = posts.create_post(
+        profile_of("coach_eric"), kind="tutorial", topic="training", text="Near tutorial"
+    )
+    posts.create_post(profile_of("far_coach"), kind="tip", topic="training", text="Far tip")
+    client.get(url("post", grace, near.public_id))
+
+    owner = Client()
+    owner.force_login(alpha.user)
+    owner.get(reverse("gyms:enter"))
+    page = owner.get(reverse("dashboard:community")).content.decode()
+
+    assert "Near tutorial" in page and "Far tip" not in page
+    assert "grace" not in page and "coach_eric" not in page

@@ -8,6 +8,7 @@ from django.shortcuts import render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from apps.community import challenges as community_figures
 from apps.core import heavy
 from apps.corporate import services as corporate
 from apps.dashboard import reportfiles, services
@@ -16,7 +17,7 @@ from apps.dashboard.services import PREVIEW_ROWS, RenewalView
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES
 from apps.gyms.tenancy import gym_required
 from apps.modules import services as modules
-from apps.modules.catalog import CORPORATE_WELLNESS
+from apps.modules.catalog import COMMUNITY, CORPORATE_WELLNESS
 
 
 @gym_required(*MANAGER_ROLES)
@@ -205,3 +206,15 @@ def report_download(request, suffix):
     )
     response["Content-Disposition"] = f'attachment; filename="{name}"'
     return response
+
+
+@gym_required(*MANAGER_ROLES)
+def community(request):
+    """How the community posts of this gym's coaches are doing. Counts only, never names."""
+    if not modules.is_enabled(request.gym, COMMUNITY):
+        raise Http404("Community is not switched on for this gym.")
+    return render(
+        request,
+        "dashboard/community.html",
+        {"rows": community_figures.gym_trainer_figures(request.assignment)},
+    )

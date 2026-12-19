@@ -51,3 +51,9 @@
 .c-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .c-tabs .p-chip.on { background: var(--p-ok-bg); color: var(--p-ok); }
 .c-board small { flex-basis: 100%; }
+/* Links in lists, boards and cards are tap targets: at least 36px tall. */
+.c-wrap .p-list a, .c-wrap .c-board a, .c-wrap .c-post-who a, .c-wrap .c-actions a,
+.c-wrap .p-link, .c-wrap .back-link, .c-wrap p > a.small, .c-wrap .c-post a.small,
+.c-wrap .c-thread a { display: inline-flex; align-items: center; min-height: 36px; }
+.c-wrap .p-list a strong { display: inline; }
+.c-wrap h1 a, .c-wrap .c-person a.small { display: inline-flex; align-items: center; min-height: 36px; }

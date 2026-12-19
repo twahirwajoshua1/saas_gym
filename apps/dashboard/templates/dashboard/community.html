@@ -1,0 +1,16 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "Community" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><div>
+    <h1>{% translate "Your coaches' community posts" %}</h1>
+    <p class="muted">{% translate "How many people opened, finished and liked each post by your coaches. Counts only: nobody's name is shown, to you or to anyone." %}</p>
+  </div></div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">{% translate "Post" %}</th><th scope="col">{% translate "Opened" %}</th><th scope="col">{% translate "Finished" %}</th><th scope="col">{% translate "Marked done" %}</th><th scope="col">{% translate "Likes" %}</th></tr></thead>
+    <tbody>{% for p in rows %}
+      <tr><td>{{ p.get_kind_display }} · {{ p.created_at|date:"j M Y" }}<br><span class="muted">{{ p.text|truncatechars:60 }}</span></td>
+        <td>{{ p.opened }}</td><td>{{ p.finished }}</td><td>{{ p.done }}</td><td>{{ p.like_count }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">{% translate "Your coaches have not posted yet." %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+{% endblock %}
