@@ -50,6 +50,9 @@ PAGES = [
     ("inbox", "messages/", views.inbox),
     ("thread", "messages/<str:username>/", views.thread),
     ("report_new", "report/<str:what>/<str:ref>/", views.report_new),
+    ("push_subscribe", "push/subscribe/", views.push_subscribe),
+    ("push_unsubscribe", "push/unsubscribe/", views.push_unsubscribe),
+    ("install", "install/", views.install),
     ("request_answer", "messages/<str:username>/answer/", views.request_answer),
 ]
 
@@ -66,4 +69,4 @@ def _routes():
             yield path(prefix + address, view, {"kind": kind}, name=f"{kind}_{name}")
 
 
-urlpatterns = list(_routes())
+urlpatterns = [path("sw.js", views.service_worker, name="service_worker"), *_routes()]

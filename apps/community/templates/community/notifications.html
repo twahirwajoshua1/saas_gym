@@ -2,6 +2,18 @@
 {% load i18n community %}
 {% block content %}
   <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  {% if push_key %}
+  <div class="p-card" id="push-box" hidden data-key="{{ push_key }}"
+       data-subscribe="{% curl 'push_subscribe' %}" data-unsubscribe="{% curl 'push_unsubscribe' %}"
+       data-denied="{% translate 'Notifications are blocked for this site in your phone settings.' %}"
+       data-failed="{% translate 'That did not work. Please try again.' %}">
+    <button id="push-on" class="p-btn p-btn-main" type="button">{% translate "Turn on notifications" %}</button>
+    <button id="push-off" class="p-btn" type="button" hidden>{% translate "Turn off notifications" %}</button>
+    <p id="push-note" class="small muted" role="status"></p>
+    <p class="small muted">{% translate "The message on your lock screen never shows names or what was written." %}</p>
+  </div>
+  {% endif %}
+  <p><a class="small" href="{% curl 'install' %}">{% translate "Put this on your home screen" %}</a></p>
   <div class="p-card">
     <h1>{% translate "Notifications" %}</h1>
     <ul class="p-list">

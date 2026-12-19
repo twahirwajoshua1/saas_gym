@@ -9,7 +9,7 @@
   <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
   <script src="{% asset 'js/numbers.js' %}" defer></script>
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="{% block body_class %}{% endblock %}"{% block body_attrs %}{% endblock %}>
   {% block body %}{% endblock %}
   {% block scripts %}{% endblock %}
 </body>

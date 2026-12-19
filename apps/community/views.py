@@ -5,6 +5,7 @@ coach login); `community_page` works out who is asking and hands the page an
 services.py.
 """
 
+import json
 from dataclasses import dataclass
 from functools import wraps
 
@@ -18,7 +19,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import challenges, images, moderation, posts, social
+from apps.community import challenges, images, moderation, posts, push, social
 from apps.community import services as community
 from apps.community.models import (
     Message,
@@ -728,7 +729,15 @@ def notifications(request, actor):
     rows = community.notifications_for(actor.profile)
     shown = list(rows)
     community.mark_notifications_read(actor.profile)
-    return show(request, actor, "community/notifications.html", tab="home", rows=shown)
+    return show(
+        request,
+        actor,
+        "community/notifications.html",
+        tab="home",
+        rows=shown,
+        push_key=push.public_key(),
+        subscribed=push.is_subscribed(actor.profile),
+    )
 
 
 # --- Crew, meet-ups, messages ----------------------------------------------------------------
@@ -925,3 +934,55 @@ def report_new(request, actor, what, ref):
         reasons=ReportReason.choices,
         picked=request.POST,
     )
+
+
+# --- Phone notifications and the installable app ------------------------------------------------
+
+
+def _json_body(request):
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+@community_page
+@require_POST
+def push_subscribe(request, actor):
+    data = _json_body(request)
+    keys = data.get("keys") if isinstance(data.get("keys"), dict) else {}
+    try:
+        push.subscribe(
+            actor.profile,
+            endpoint=str(data.get("endpoint", "")),
+            p256dh=str(keys.get("p256dh", "")),
+            auth=str(keys.get("auth", "")),
+            open_url=_url(actor, "home"),
+        )
+    except InvalidDetails:
+        return HttpResponse(status=400)
+    return HttpResponse(status=204)
+
+
+@community_page
+@require_POST
+def push_unsubscribe(request, actor):
+    push.unsubscribe(actor.profile, str(_json_body(request).get("endpoint", "")))
+    return HttpResponse(status=204)
+
+
+@community_page
+@require_GET
+def install(request, actor):
+    """How to put this on the phone's home screen, step by step."""
+    return show(request, actor, "community/install.html", tab="me")
+
+
+@require_GET
+def service_worker(request):
+    """The service worker. It must come from the top of the site so it covers every page."""
+    response = render(request, "community/sw.js", content_type="text/javascript; charset=utf-8")
+    response["Service-Worker-Allowed"] = "/"
+    response["Cache-Control"] = "no-cache"
+    return response

@@ -14,6 +14,7 @@
   <meta name="mobile-web-app-capable" content="yes">
 {% endblock %}
 {% block body_class %}portal{% endblock %}
+{% block body_attrs %}{% if actor %} data-unread="{{ unread }}"{% endif %}{% endblock %}
 {% block body %}
   <main class="p-wrap c-wrap">
     <div class="p-top"><span class="p-gym">{% translate "Community" %}</span>
@@ -32,4 +33,5 @@
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>{% translate "Me" %}</a>
   </div></nav>
   {% endif %}
+  <script src="{% asset 'js/pwa.js' %}" defer></script>
 {% endblock %}

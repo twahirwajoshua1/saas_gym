@@ -450,3 +450,23 @@ class Report(models.Model):
 
     def __str__(self):
         return f"report {self.pk}"
+
+
+class PushSubscription(models.Model):
+    """
+    One phone (browser) that agreed to receive notifications for one profile. The
+    endpoint and keys come from the browser. `open_url` is the page that opens when
+    the notification is tapped (the same door the person used to subscribe).
+    """
+
+    profile = models.ForeignKey(
+        Profile, on_delete=models.CASCADE, related_name="push_subscriptions"
+    )
+    endpoint = models.TextField(unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    open_url = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"push for {self.profile_id}"

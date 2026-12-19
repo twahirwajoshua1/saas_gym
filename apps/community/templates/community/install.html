@@ -1,0 +1,23 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'me' %}">← {% translate "Me" %}</a>
+  <div class="p-card">
+    <h1>{% translate "Put this on your home screen" %}</h1>
+    <p class="muted">{% translate "Then it opens like any other app on your phone, with no address bar. Your card opens even without internet." %}</p>
+    <h2>{% translate "iPhone (Safari)" %}</h2>
+    <ol>
+      <li>{% translate "Open this page in Safari, not inside another app." %}</li>
+      <li>{% translate "Tap the Share button: a square with an arrow pointing up, at the bottom of the screen." %}</li>
+      <li>{% translate "Scroll down and tap “Add to Home Screen”." %}</li>
+      <li>{% translate "Tap “Add”. The icon appears on your home screen." %}</li>
+      <li>{% translate "Open it from the home screen, then go to Notifications and turn them on. iPhones can only do this from the home screen icon." %}</li>
+    </ol>
+    <h2>{% translate "Android (Chrome)" %}</h2>
+    <ol>
+      <li>{% translate "Tap the three dots at the top right of Chrome." %}</li>
+      <li>{% translate "Tap “Install app” or “Add to Home screen”." %}</li>
+      <li>{% translate "Tap “Install”. The icon appears on your home screen." %}</li>
+    </ol>
+  </div>
+{% endblock %}

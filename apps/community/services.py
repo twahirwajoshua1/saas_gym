@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.billing import services as billing
+from apps.community import push
 from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
     CrewLink,
@@ -321,10 +322,15 @@ def crew_ids(profile: Profile) -> set[int]:
 
 
 def notify(recipient: Profile, kind: str, text: str, link_name: str = "", link_arg: str = ""):
-    """Put something in a person's notifications. Nothing personal goes in a push (stage 6)."""
-    return Notification.objects.create(
+    """
+    Put something in a person's notifications and, once the action is saved, push a
+    short generic message to their phones (if push is set up).
+    """
+    made = Notification.objects.create(
         recipient=recipient, kind=kind, text=text[:200], link_name=link_name, link_arg=link_arg
     )
+    transaction.on_commit(lambda: push.send_for(made))
+    return made
 
 
 def unread_count(profile: Profile) -> int:

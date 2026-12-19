@@ -11,6 +11,7 @@
       <a class="p-btn" href="{% curl 'stats' %}">{% translate "How my posts are doing" %}</a>
       <a class="p-btn" href="{% curl 'crew' %}">{% blocktranslate with n=crew_size max=21 %}My crew ({{ n }} of {{ max }}){% endblocktranslate %}</a>
       <a class="p-btn" href="{% curl 'inbox' %}">{% translate "Messages" %}</a>
+      <a class="p-btn" href="{% curl 'install' %}">{% translate "Put this on my home screen" %}</a>
     {% else %}
       {% if crew_state == "none" and can_take_part %}
         <form method="post" action="{% curl 'crew_ask' person.username %}" class="c-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">

@@ -289,6 +289,15 @@ HEAVY_FILES_AT_ONCE = env.int("HEAVY_FILES_AT_ONCE", default=2)
 HEAVY_FILES_WAIT_SECONDS = env.int("HEAVY_FILES_WAIT_SECONDS", default=15)
 
 
+# --- Notifications on phones (web push) -------------------------------------
+
+# A key pair made with `python manage.py make_push_keys`, put into the server's
+# .env by hand. Without them push is switched off and nothing is sent.
+VAPID_PUBLIC_KEY = env("VAPID_PUBLIC_KEY", default="")
+VAPID_PRIVATE_KEY = env("VAPID_PRIVATE_KEY", default="")
+VAPID_SUBJECT = env("VAPID_SUBJECT", default="")
+
+
 # --- Error log --------------------------------------------------------------
 
 # Errors are written to a file, so problems can be found on a server with no
