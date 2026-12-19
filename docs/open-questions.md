@@ -93,3 +93,12 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     may do), yearly rebuilds and store reviews, a privacy policy. Server impact is
     small. It is the only way to read the phone's step count. Until then the member
     app imitates a store app as an installable web app.
+30. **A scheduler on the Windows server.** Some jobs must run on their own, for
+    example removing names from viewing records after 12 months, cleanup, and
+    sending reminders. The idea is Windows' built-in Task Scheduler running one
+    nightly command. Joshua wants this discussed in detail first: what runs, when,
+    under which account, and what happens if a run fails.
+31. **Streak targets, bonuses and promotions.** The community streak mechanism is
+    built with placeholders (2 visits a week, badges at 4, 12, 52 weeks, no
+    rewards). What the real targets are, and whether streaks earn bonuses,
+    discounts or promotions, and who pays for them, is to be discussed.

@@ -48,6 +48,38 @@ before launch; whether a gym gets it is a separate decision (module switch).
 
 - **Crew limit: 21 people.** Private messages only between crew members.
 
+- **Profile**: one community profile per person, never tied to one gym (a
+  contract employee may use several gyms). Shows a **username the person
+  chooses** (unique) and an optional photo; no gym list on the profile.
+- **Trainers** sign in with their staff login and have a trainer profile, kept
+  separate from any member profile ("a trainer is always a trainer").
+- **Who enters Community**: anyone who has ever paid at any gym, plus trainers.
+- A gym removing a member does not remove their community profile. Bad behaviour
+  (e.g. assault) is reported; our admin can remove the person and everything they
+  posted from the community entirely.
+- **Find a gym near me**: a member (e.g. an employee working in Kayonza) can find
+  the nearest sport facility. Instead of listing gyms on profiles.
+- **Date of birth is required** at sign-up (phone and reception). Under-18s get
+  the parent-consent tick on both.
+- **Gym finder** lists only gyms that switched on their public page.
+- **Push notifications** approved; the key pair is created on the server and kept
+  in the server's settings file, never in chat or the repository.
+- **English only** for now, including the blocked-words list.
+- **Scheduler**: sensitive, to be discussed in detail (Q30). Until then the
+  nightly jobs exist as commands but are not scheduled.
+- **Building**: Sonnet builds from one instruction document, commits after each
+  stage, pushes at the end.
+
+- **No gym labels on posts.** A coach verifies entries of people who train at a
+  gym where the coach works; the badge shows only the coach.
+- **"Hide my activity"** works like WhatsApp's last seen: hide yours and you
+  cannot see others'. Crew sees your progress unless you hide it.
+- **Gym leaderboards: top 5** per category: attendance, weight loss, weight gain
+  (percentage change and progress to goal, never kg), and each class type.
+- **Message requests**: one message to someone outside your crew, until accepted.
+- **Corporate employees** enter Community like paying members.
+- **Call my coach** removed; replaced by "Ask a coach to witness".
+
 ## Still being discussed
 
 - Whether the app suggests people at a similar level (opt-in, same gym).
