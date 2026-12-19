@@ -1,0 +1,26 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Badge request · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{{ credential.person.full_name }}: {{ credential.get_profession_display }}</h1>
+    <p class="muted"><a href="{% url 'platformadmin:expert_list' %}">← All requests</a></p></div></div>
+  <div class="card stack">
+    <p><strong>Status:</strong> {{ credential.get_status_display }}{% if credential.reason %} ({{ credential.reason }}){% endif %}<br>
+      {% if credential.note %}<strong>Their note:</strong> {{ credential.note }}<br>{% endif %}
+      <strong>Asked:</strong> {{ credential.applied_at|date:"j M Y H:i" }}</p>
+    {% if credential.status == "pending" %}
+      <img src="{% url 'platformadmin:expert_proof' credential.pk %}" alt="Picture of their proof" style="max-width:100%;height:auto">
+      <form method="post" action="{% url 'platformadmin:expert_act' credential.pk %}" class="form">{% csrf_token %}
+        <div class="field"><label for="why">If you refuse: why (they will see this)</label>
+          <input id="why" name="reason" maxlength="150"></div>
+        <div class="form-row">
+          <button class="btn btn-primary" name="action" value="approve" type="submit">Approve</button>
+          <button class="btn" name="action" value="refuse" type="submit">Refuse</button></div>
+      </form>
+    {% elif credential.status == "approved" %}
+      <form method="post" action="{% url 'platformadmin:expert_act' credential.pk %}" class="form">{% csrf_token %}
+        <div class="field"><label for="why">Why the badge is taken away</label><input id="why" name="reason" maxlength="150"></div>
+        <button class="btn btn-danger" name="action" value="revoke" type="submit">Take the badge away</button>
+      </form>
+    {% else %}<p class="muted">The picture was deleted when this was decided.</p>{% endif %}
+  </div>
+{% endblock %}

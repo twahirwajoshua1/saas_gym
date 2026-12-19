@@ -42,6 +42,7 @@ PAGES = [
     ("post_seen", "posts/<uuid:public_id>/seen/", views.post_seen),
     ("stats", "stats/", views.stats),
     ("notifications", "notifications/", views.notifications),
+    ("verify", "me/verified/", views.verify_apply),
     ("crew", "crew/", views.crew),
     ("crew_detail", "crew/<uuid:public_id>/", views.crew_detail),
     ("crew_invite", "crew/<uuid:public_id>/invite/", views.crew_invite),

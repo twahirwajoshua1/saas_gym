@@ -51,6 +51,10 @@ class Profile(models.Model):
     birth_date = models.DateField(null=True, blank=True)
     parent_consent = models.BooleanField(default=False)
 
+    # "Nutritionist", "Doctor"...: set only when platform staff have checked a person's
+    # proof. Shown as a badge next to their name on every profile they have.
+    verified_as = models.CharField(max_length=20, blank=True)
+
     posting_blocked = models.BooleanField(default=False)
     # "Hide my activity", like WhatsApp's last seen: hide yours and you cannot see others'.
     hide_activity = models.BooleanField(default=False)
@@ -561,3 +565,41 @@ class WeekTally(models.Model):
 
     def __str__(self):
         return f"{self.profile_id} at {self.gym_id} on {self.day}"
+
+
+class Profession(models.TextChoices):
+    NUTRITIONIST = "nutritionist", "Nutritionist"
+    DOCTOR = "doctor", "Doctor"
+    PHYSIOTHERAPIST = "physio", "Physiotherapist"
+    PERSONAL_TRAINER = "trainer", "Personal trainer"
+
+
+class ExpertStatus(models.TextChoices):
+    PENDING = "pending", "Waiting for a check"
+    APPROVED = "approved", "Verified"
+    REFUSED = "refused", "Not verified"
+    REVOKED = "revoked", "Taken away"
+
+
+class ExpertCredential(models.Model):
+    """
+    A person's request to wear a verified badge (like a tick on Instagram): the
+    profession they claim and a picture of their proof. Platform staff check it. The
+    picture is deleted as soon as the decision is made; only who decided, and when,
+    is kept. One request per person, shown on every profile they have.
+    """
+
+    person = models.OneToOneField(Person, on_delete=models.PROTECT, related_name="credential")
+    profession = models.CharField(max_length=20, choices=Profession.choices)
+    note = models.CharField(max_length=150, blank=True)
+    proof = models.BinaryField(null=True, blank=True)
+    status = models.CharField(
+        max_length=10, choices=ExpertStatus.choices, default=ExpertStatus.PENDING
+    )
+    reason = models.CharField(max_length=150, blank=True)  # why it was refused or taken away
+    applied_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(Person, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    def __str__(self):
+        return f"{self.person_id}: {self.profession} ({self.status})"

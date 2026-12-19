@@ -7,6 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -14,7 +15,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts import services as accounts
 from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
-from apps.community import moderation
+from apps.community import experts, moderation
 from apps.corporate import services as corporate
 from apps.corporate.models import Company, CompanyOfficer, CompanyRequest
 from apps.gyms.models import Branch, Gym
@@ -516,3 +517,53 @@ def nightly(request):
         "platformadmin/nightly.html",
         {"runs": jobs.recent_runs(), "steps": [label for label, _ in jobs.STEPS]},
     )
+
+
+@platform_staff_required
+def expert_list(request):
+    return render(
+        request, "platformadmin/expert_list.html", {"rows": experts.waiting(request.user)}
+    )
+
+
+@platform_staff_required
+def expert_detail(request, credential_id):
+    credential = get_object_or_404(experts.ExpertCredential, pk=credential_id)
+    return render(
+        request,
+        "platformadmin/expert_detail.html",
+        {"credential": experts.one(request.user, credential.pk)},
+    )
+
+
+@platform_staff_required
+def expert_proof(request, credential_id):
+    """The picture of the proof, for the person checking it. It is gone once decided."""
+    credential = get_object_or_404(experts.ExpertCredential, pk=credential_id)
+    picture = experts.one(request.user, credential.pk).proof
+    if not picture:
+        raise Http404("No picture is kept.")
+    response = HttpResponse(bytes(picture), content_type="image/jpeg")
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@platform_staff_required
+@require_POST
+def expert_act(request, credential_id):
+    credential = get_object_or_404(experts.ExpertCredential, pk=credential_id)
+    actions = {
+        "approve": lambda: experts.approve(request.user, credential),
+        "refuse": lambda: experts.refuse(request.user, credential, request.POST.get("reason", "")),
+        "revoke": lambda: experts.revoke(request.user, credential, request.POST.get("reason", "")),
+    }
+    action = actions.get(request.POST.get("action", ""))
+    if action is None:
+        raise PermissionDenied("Unknown action.")
+    try:
+        action()
+    except InvalidDetails:
+        messages.error(request, "That does not apply to this request any more.")
+        return redirect("platformadmin:expert_detail", credential_id=credential.pk)
+    messages.success(request, "Done.")
+    return redirect("platformadmin:expert_list")

@@ -5,7 +5,7 @@
     <a href="{% curl 'person' card.author.username %}">{% include "community/_avatar.html" with person=card.author %}</a>
     <div class="c-post-who">
       <a href="{% curl 'person' card.author.username %}"><strong>@{{ card.author.username }}</strong></a>
-      {% if card.author.is_trainer %}<span class="p-chip">{% translate "Coach" %}</span>{% elif card.author.is_gym %}<span class="p-chip">{% translate "Gym" %}</span>{% endif %}
+      {% if card.author.is_trainer %}<span class="p-chip">{% translate "Coach" %}</span>{% elif card.author.is_gym %}<span class="p-chip">{% translate "Gym" %}</span>{% endif %}{% if card.author.verified_as %} <span class="p-chip">✓ {{ card.author.verified_as }}</span>{% endif %}
       <small class="muted">{{ card.get_kind_display }} · {{ card.get_topic_display }} · {{ card.created_at|timesince }} {% translate "ago" %}</small>
     </div>
     {% if card.is_new %}<span class="c-new">{% translate "New" %}</span>{% endif %}

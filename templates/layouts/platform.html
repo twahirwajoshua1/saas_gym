@@ -10,6 +10,7 @@
       <a href="{% url 'platformadmin:account_list' %}">Accounts</a>
       <a href="{% url 'platformadmin:sign_in_log' %}">Sign-in log</a>
       <a href="{% url 'platformadmin:report_list' %}">Reports{% open_reports as waiting %}{% if waiting %} ({{ waiting }}){% endif %}</a>
+      <a href="{% url 'platformadmin:expert_list' %}">Badges{% open_experts as asking %}{% if asking %} ({{ asking }}){% endif %}</a>
       <a href="{% url 'platformadmin:alert_emails' %}">Report emails</a>
       <a href="{% url 'platformadmin:nightly' %}">Nightly job</a>
       <a href="{% url 'admin:index' %}">Database admin</a>

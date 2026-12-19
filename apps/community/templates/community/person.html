@@ -3,7 +3,7 @@
 {% block content %}
   <div class="p-card c-person">
     {% include "community/_avatar.html" with person=person %}
-    <h1>@{{ person.username }}{% if person.is_trainer %} <span class="p-chip">{% translate "Coach" %}</span>{% elif person.is_gym %} <span class="p-chip">{% translate "Gym" %}</span>{% endif %}</h1>
+    <h1>@{{ person.username }}{% if person.is_trainer %} <span class="p-chip">{% translate "Coach" %}</span>{% elif person.is_gym %} <span class="p-chip">{% translate "Gym" %}</span>{% endif %}{% if person.verified_as %} <span class="p-chip">✓ {{ person.verified_as }}</span>{% endif %}</h1>
     {% if person.about %}<p>{{ person.about }}</p>{% endif %}
     {% if own %}
       <a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>
@@ -11,6 +11,7 @@
       <a class="p-btn" href="{% curl 'stats' %}">{% translate "How my posts are doing" %}</a>
       <a class="p-btn" href="{% curl 'crew' %}">{% blocktranslate with n=crew_count max=5 %}My crews ({{ n }} of {{ max }}){% endblocktranslate %}</a>
       <a class="p-btn" href="{% curl 'inbox' %}">{% translate "Messages" %}</a>
+      {% if profile.person_id %}<a class="p-btn" href="{% curl 'verify' %}">{% translate "Verified badge" %}</a>{% endif %}
       <a class="p-btn" href="{% curl 'leaderboards' %}">{% translate "Leaderboards" %}</a>
       <p class="small">{% blocktranslate with n=my_streak %}{{ n }} weeks in a row{% endblocktranslate %}{% for b in my_badges %} 🏅{{ b }}{% endfor %}</p>
       {% if reliability %}<p class="small">{% blocktranslate with came=reliability.came of=reliability.joined %}You showed up {{ came }} of {{ of }} times{% endblocktranslate %}</p>{% endif %}

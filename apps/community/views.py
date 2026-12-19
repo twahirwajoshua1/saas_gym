@@ -20,13 +20,23 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import challenges, competitions, images, moderation, posts, push, social
+from apps.community import (
+    challenges,
+    competitions,
+    experts,
+    images,
+    moderation,
+    posts,
+    push,
+    social,
+)
 from apps.community import services as community
 from apps.community.models import (
     Crew,
     Message,
     Post,
     PostKind,
+    Profession,
     Profile,
     ReportReason,
     Topic,
@@ -194,6 +204,8 @@ def _problem(error: InvalidDetails) -> str:
         ("crew", "already_in"): _("They are already in this crew."),
         ("crew", "no_invite"): _("That invitation is no longer there."),
         ("crew", "invalid"): _("That did not work. Check the name and try again."),
+        ("profession", "invalid"): _("Pick your profession."),
+        ("profession", "already_asked"): _("You have already asked, or you are already verified."),
         ("name", "required"): _("Give the crew a name."),
         ("name", "too_long"): _("Keep the crew's name to 40 characters."),
         ("name", "blocked"): _("Please leave out rude or abusive words."),
@@ -515,6 +527,39 @@ def _person_page(request, actor, other):
 @require_GET
 def me(request, actor):
     return _person_page(request, actor, actor.profile)
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def verify_apply(request, actor):
+    """Ask for a verified badge: pick a profession and send a picture of the proof."""
+    if actor.profile.person_id is None:
+        raise Http404("The gym has no professional badge.")
+    error = ""
+    if request.method == "POST":
+        try:
+            upload = request.FILES.get("proof")
+            experts.apply(
+                actor.profile,
+                profession=request.POST.get("profession", ""),
+                proof=upload.read() if upload is not None else None,
+                note=request.POST.get("note", ""),
+            )
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            messages.success(request, _("Sent. We will check it and tell you."))
+            return redirect(_url(actor, "verify"))
+    return show(
+        request,
+        actor,
+        "community/verify.html",
+        tab="me",
+        credential=experts.credential_of(actor.profile),
+        professions=Profession.choices,
+        error=error,
+        picked=request.POST,
+    )
 
 
 @community_page

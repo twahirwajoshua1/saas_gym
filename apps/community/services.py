@@ -21,6 +21,7 @@ from apps.community import push
 from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
     CrewMember,
+    ExpertCredential,
     GymLink,
     Notification,
     Profile,
@@ -67,7 +68,13 @@ def _link(profile: Profile, gym: Gym) -> None:
 
 
 def _profile_for(person, kind: str) -> Profile:
-    profile, _ = Profile.objects.get_or_create(person=person, kind=kind)
+    profile, made = Profile.objects.get_or_create(person=person, kind=kind)
+    if made:
+        # A person who is already verified keeps the badge on a profile made later.
+        found = ExpertCredential.objects.filter(person=person, status="approved").first()
+        if found is not None:
+            profile.verified_as = found.get_profession_display()
+            profile.save(update_fields=["verified_as"])
     if profile.removed_at is not None:
         raise MayNotEnter("removed")
     return profile

@@ -133,3 +133,10 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     platform pages. An email cannot come from the job itself when the job is not running; it
     would need a second, separate check. Not built.
 
+37. **Expert sign-up without a gym.** Built: any member or coach can ask for a verified badge
+    (profession plus a picture of the proof, checked by platform staff, picture deleted after
+    the decision). NOT built: a stranger creating a brand-new account as a nutritionist. The
+    system has no public sign-up today, and cannot confirm a phone number is really theirs
+    (no real SMS check), so anybody could register with somebody else's number and block that
+    person. Options: (a) platform staff create the expert's account after speaking to them;
+    (b) open sign-up, accepting the risk; (c) wait for a real SMS or email check. Joshua decides.

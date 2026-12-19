@@ -1,6 +1,6 @@
 from django import template
 
-from apps.community import moderation
+from apps.community import experts, moderation
 from apps.platformadmin import jobs
 
 register = template.Library()
@@ -16,3 +16,9 @@ def open_reports(context):
 def nightly_warning():
     """A warning when the nightly job has not succeeded for 26 hours (empty when all is well)."""
     return jobs.late_warning()
+
+
+@register.simple_tag(takes_context=True)
+def open_experts(context):
+    """How many badge requests are waiting."""
+    return experts.open_count(context["request"].user)
