@@ -1,0 +1,28 @@
+{% extends "community/base.html" %}
+{% load i18n assets community %}
+{% block content %}
+  <div class="p-card">
+    <h1>{% translate "Find a gym" %}</h1>
+    {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="get" class="c-form" id="find-form">
+      <div class="p-field"><label for="d">{% translate "District" %}</label>
+        <select id="d" name="district" class="p-input"><option value="">{% translate "Any district" %}</option>
+          {% for d in districts %}<option value="{{ d }}" {% if district == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div>
+      <input type="hidden" name="lat" id="lat"><input type="hidden" name="lon" id="lon">
+      <button class="p-btn p-btn-main" type="submit">{% translate "Show gyms" %}</button>
+      <button class="p-btn" type="button" id="locate" hidden>{% translate "Use my location" %}</button>
+      <p class="small muted">{% translate "Your location is used once to sort this list. It is not saved." %}</p>
+    </form>
+  </div>
+  <div class="p-card">
+    <h2>{% if located %}{% translate "Nearest first" %}{% else %}{% translate "Gyms" %}{% endif %}</h2>
+    <ul class="p-list">
+      {% for g in found %}
+        <li><span><a href="{% url 'memberapp:site' g.site_slug %}" target="_blank" rel="noopener"><strong>{{ g.name }}</strong></a>
+          <br><small class="muted">{{ g.district }}{% if g.district and g.street_address %} · {% endif %}{{ g.street_address }}</small></span>
+          {% if g.kilometres is not None %}<b>{{ g.kilometres }} km</b>{% endif %}</li>
+      {% empty %}<li class="muted">{% translate "No gyms to show here yet." %}</li>{% endfor %}
+    </ul>
+  </div>
+  <script src="{% asset 'js/community.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "community/base.html" %}
+{% load i18n %}
+{% block content %}
+  <div class="p-card">
+    <h1>{% translate "The community is not open to you" %}</h1>
+    {% if why == "never_paid" %}
+      <p>{% translate "The community is for people who have paid for something at their gym. Once you have, it opens here." %}</p>
+    {% elif why == "removed" %}
+      <p>{% translate "This profile was removed from the community." %}</p>
+    {% else %}
+      <p>{% translate "You cannot use the community right now." %}</p>
+    {% endif %}
+  </div>
+{% endblock %}

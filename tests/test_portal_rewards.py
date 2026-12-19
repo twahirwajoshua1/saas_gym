@@ -94,6 +94,9 @@ def test_the_join_page_remembers_who_invited_and_the_desk_keeps_it(alpha, invite
             "package": pack.public_id,
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
     signup = SignUp.objects.for_gym(alpha.gym).get()

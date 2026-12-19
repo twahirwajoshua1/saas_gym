@@ -1,0 +1,10 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <div class="p-card c-person">
+    {% include "community/_avatar.html" with person=person %}
+    <h1>@{{ person.username }}{% if person.is_trainer %} <span class="p-chip">{% translate "Coach" %}</span>{% endif %}</h1>
+    {% if person.about %}<p>{{ person.about }}</p>{% endif %}
+    {% if own %}<a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>{% endif %}
+  </div>
+{% endblock %}

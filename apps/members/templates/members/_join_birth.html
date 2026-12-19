@@ -1,0 +1,11 @@
+{% load i18n %}
+{# Date of birth (required) and, for somebody under 18, the parent's tick. Needs `form` (BirthFields). #}
+<div class="p-field" data-birth-block>
+  <label>{% translate "Date of birth" %}</label>
+  <div class="j-dob">{{ form.dob_day }}{{ form.dob_month }}{{ form.dob_year }}</div>
+  {% for e in form.dob_day.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+  {% for e in form.dob_year.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+  <label class="j-agree" data-parent-tick {% if not form.under_18 %}hidden{% endif %}>
+    <input type="checkbox" name="parent_consent" {% if form.parent_consent.value %}checked{% endif %}>
+    <span>{{ form.fields.parent_consent.label }}</span></label>
+</div>

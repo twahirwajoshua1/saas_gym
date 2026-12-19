@@ -17,7 +17,8 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.core import tenant_db
-from apps.gyms.models import Gym, StaffAssignment
+from apps.gyms.districts import DISTRICTS
+from apps.gyms.models import Gym, PublicListing, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY, require_role
 from apps.members.models import (
     Announcement,
@@ -36,7 +37,7 @@ from apps.members.models import (
     SupportMessage,
     new_card_code,
 )
-from apps.members.services import InvalidDetails
+from apps.members.services import InvalidDetails, is_under_18
 from apps.people.phones import InvalidPhoneNumber, normalize_phone
 
 MAX_PHOTO_UPLOAD = 8 * 1024 * 1024
@@ -81,6 +82,24 @@ def _save_site_slug(gym: Gym, value) -> None:
             raise InvalidDetails("site_slug", "taken")
     gym.site_slug = slug or None
     gym.save(update_fields=["site_slug"])
+
+
+def sync_public_listing(gym: Gym, row: PortalSettings) -> None:
+    """Keep the "find a gym" list in step with the public page: on means listed, off means not."""
+    if row.site_on and gym.site_slug:
+        PublicListing.objects.update_or_create(
+            gym=gym,
+            defaults={
+                "name": gym.name,
+                "site_slug": gym.site_slug,
+                "district": row.district,
+                "street_address": row.street_address,
+                "latitude": row.gym_latitude,
+                "longitude": row.gym_longitude,
+            },
+        )
+    else:
+        PublicListing.objects.filter(gym=gym).delete()
 
 
 def site_gym(slug: str) -> Gym | None:
@@ -164,6 +183,12 @@ def update_settings(*, by: StaffAssignment, **given) -> PortalSettings:
         if field in given:
             setattr(row, field, " ".join(str(given[field] or "").split())[:size])
             changed.append(field)
+    if "district" in given:
+        district = str(given["district"] or "").strip()
+        if district and district not in DISTRICTS:
+            raise InvalidDetails("district", "invalid")
+        row.district = district
+        changed.append("district")
     if "site_on" in given:
         row.site_on = bool(given["site_on"])
         changed.append("site_on")
@@ -200,6 +225,10 @@ def update_settings(*, by: StaffAssignment, **given) -> PortalSettings:
 
     row.updated_by = by.person
     row.save(update_fields=[*changed, "updated_by", "updated_at"])
+    if {"site_on", "site_slug", "district", "street_address", "gym_latitude", "gym_longitude"} & (
+        set(changed) | set(given)
+    ):
+        sync_public_listing(by.gym, row)
     audit.record(
         action="portal.settings_changed",
         summary="Settings for the members' app were changed: " + ", ".join(changed),
@@ -776,7 +805,9 @@ def update_own_details(
     return member
 
 
-def add_age_and_gender(*, member: Member, gender="", date_of_birth=None) -> Member:
+def add_age_and_gender(
+    *, member: Member, gender="", date_of_birth=None, parent_consent=False
+) -> Member:
     """
     Fill in the age (and gender) a member left out when they joined. Only what
     is given is changed; the emergency contact and everything else stay as
@@ -795,7 +826,12 @@ def add_age_and_gender(*, member: Member, gender="", date_of_birth=None) -> Memb
     )
     member.gender = values["gender"]
     member.date_of_birth = values["date_of_birth"]
-    member.save(update_fields=["gender", "date_of_birth", "updated_at"])
+    update = ["gender", "date_of_birth", "updated_at"]
+    if parent_consent:
+        # The tick for somebody under 18; it only counts when they really are.
+        member.parent_consent = bool(parent_consent) and is_under_18(member.date_of_birth)
+        update.append("parent_consent")
+    member.save(update_fields=update)
     audit.record(
         action="member.details_changed_by_member",
         summary=f"{member.full_name} added their age",

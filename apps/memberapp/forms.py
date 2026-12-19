@@ -3,9 +3,11 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from apps.members.forms import BirthFields
 
-class PhoneBookingForm(forms.Form):
-    """Name, phone, how they will pay, and the terms: nothing else is needed to book."""
+
+class PhoneBookingForm(BirthFields):
+    """Name, phone, date of birth, how they will pay, and the terms."""
 
     full_name = forms.CharField(
         label=_("Full name"),
@@ -35,3 +37,6 @@ class PhoneBookingForm(forms.Form):
         self.fields["pay_method"].choices = list(pay_methods)
         if len(pay_methods) == 1:
             self.fields["pay_method"].initial = pay_methods[0][0]
+
+    def clean(self):
+        return self.clean_birth(super().clean())

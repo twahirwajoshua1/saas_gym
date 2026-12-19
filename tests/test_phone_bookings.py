@@ -270,6 +270,9 @@ def test_the_massage_page_lists_free_times_and_signs_somebody_up(
             "phone": "0788111111",
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
 
@@ -295,6 +298,9 @@ def test_a_time_taken_a_moment_ago_is_refused_with_a_message(
             "phone": "0788111111",
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
 
@@ -316,6 +322,9 @@ def test_the_class_page_shows_places_left_and_marks_a_full_class(alpha, aerobics
             "phone": "0788111111",
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
 

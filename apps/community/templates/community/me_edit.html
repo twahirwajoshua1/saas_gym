@@ -1,0 +1,20 @@
+{% extends "community/base.html" %}
+{% load i18n assets community %}
+{% block content %}
+  <div class="p-card">
+    <h1>{% translate "Edit my profile" %}</h1>
+    {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="c-form">
+      {% csrf_token %}
+      <div class="p-field"><label for="a">{% translate "About you" %}</label>
+        <textarea id="a" class="p-input" name="about" maxlength="150" rows="3">{{ profile.about }}</textarea>
+        <small class="muted">{% translate "Up to 150 characters." %}</small></div>
+      <div class="p-field"><label for="p">{% translate "A new picture" %}</label>
+        <input id="p" type="file" name="photo" accept="image/*" data-shrink></div>
+      {% if profile.photo %}<label class="j-agree"><input type="checkbox" name="remove_photo"><span>{% translate "Remove my picture" %}</span></label>{% endif %}
+      <button class="p-btn p-btn-main" type="submit">{% translate "Save" %}</button>
+      <a class="p-btn" href="{% curl 'me' %}">{% translate "Cancel" %}</a>
+    </form>
+  </div>
+  <script src="{% asset 'js/community.js' %}" defer></script>
+{% endblock %}

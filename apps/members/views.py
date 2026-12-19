@@ -121,6 +121,7 @@ def _member_details(form) -> services.MemberDetails:
         branch=data.get("branch"),
         gender=data["gender"],
         date_of_birth=data["date_of_birth"],
+        parent_consent=data.get("parent_consent", False),
         emergency_contact_name=data["emergency_contact_name"],
         emergency_contact_phone=data["emergency_contact_phone"],
         notes=data["notes"],
@@ -188,6 +189,7 @@ def member_edit(request, public_id):
         "branch": member.branch.public_id,
         "gender": member.gender,
         "date_of_birth": member.date_of_birth,
+        "parent_consent": member.parent_consent,
         "emergency_contact_name": member.emergency_contact_name,
         "emergency_contact_phone": member.emergency_contact_phone,
         "notes": member.notes,
@@ -817,6 +819,12 @@ def join(request, public_id):
         posted = posted.copy()
         posted["full_name"] = known.full_name
         posted["phone"] = known.person.phone
+        if known.date_of_birth:
+            # Already on file: they are not asked again.
+            posted["dob_day"] = known.date_of_birth.day
+            posted["dob_month"] = known.date_of_birth.month
+            posted["dob_year"] = known.date_of_birth.year
+            posted["parent_consent"] = "on" if known.parent_consent else ""
         if not posted.get("service"):
             # Joining or renewing a package is done in their own app, not here.
             return redirect("memberapp:card_renew", token=known.card_token)
@@ -841,6 +849,7 @@ def join(request, public_id):
                 decide_later=data["later"],
                 gender=data["gender"],
                 date_of_birth=data["date_of_birth"],
+                parent_consent=data["parent_consent"],
                 emergency_contact_name=data["emergency_contact_name"],
                 emergency_contact_phone=data["emergency_contact_phone"],
                 pay_method=data["pay_method"],
@@ -875,6 +884,7 @@ def join(request, public_id):
             "picked_service": request.GET.get("pick_service", ""),
             "day_services": services.day_pass_services(gym),
             "known": known,
+            "birth_known": bool(known and known.date_of_birth),
             "greeting": services.greeting_for(known) if known else None,
         },
     )

@@ -28,6 +28,7 @@ from apps.core import streaks, tenant_db
 from apps.core.templatetags.phones import phone_masked
 from apps.frontdesk import services as frontdesk
 from apps.frontdesk.models import ProblemKind, ScanProblem
+from apps.gyms.districts import DISTRICTS
 from apps.gyms.models import Branch
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY
 from apps.gyms.tenancy import gym_required
@@ -1097,6 +1098,7 @@ SETTING_ERRORS = {
     ("site_slug", "invalid"): "The short address needs 3 to 40 small letters, digits or hyphens.",
     ("site_slug", "reserved"): "That short address is kept for the system. Please pick another.",
     ("site_slug", "taken"): "Another gym already uses that short address. Please pick another.",
+    ("district", "invalid"): "Pick one of the districts in the list.",
     ("site_slug", "needed_to_switch_on"): "Pick a short address before switching the page on.",
 }
 
@@ -1130,6 +1132,7 @@ def settings(request):
                 site_slug=data.get("site_slug", ""),
                 about_text=data.get("about_text", ""),
                 street_address=data.get("street_address", ""),
+                district=data.get("district", ""),
                 site_on=data.get("site_on") == "on",
             )
         except members.InvalidDetails as problem:
@@ -1152,6 +1155,7 @@ def settings(request):
             "deals": member_portal.deals_for_owner(request.gym),
             "max_photos": member_portal.MAX_GYM_PHOTOS,
             "branches": branches,
+            "districts": DISTRICTS,
             "notes": member_portal.announcements(request.gym),
         },
     )

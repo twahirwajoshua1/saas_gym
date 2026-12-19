@@ -1,0 +1,9 @@
+/* Community pages. Built on the member app's look (portal.css). */
+.c-wrap .c-form { display: flex; flex-direction: column; gap: 12px; }
+.c-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--p-raised); border: 1px solid var(--p-line); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--p-dim); flex: none; }
+.c-person { align-items: flex-start; }
+.c-person h1 { font-size: 1.3rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.c-wrap select, .c-wrap textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+.c-wrap .j-dob { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 6px; }
+.c-wrap input[type="file"] { max-width: 100%; }
+.c-wrap .p-list b { white-space: nowrap; }

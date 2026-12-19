@@ -1,5 +1,5 @@
 {% extends "layouts/gym.html" %}
-{% load i18n phones %}
+{% load i18n phones assets %}
 {% block title %}{% if member %}{% translate "Edit member" %}{% else %}{% translate "Register member" %}{% endif %} · {{ gym.name }}{% endblock %}
 {% block content %}
   {% if member %}
@@ -41,6 +41,9 @@
       <div class="form-row">
         {% include "components/field.html" with field=form.gender %}
         {% include "components/field.html" with field=form.date_of_birth %}
+      </div>
+      <div class="form-row" data-parent-tick {% if not form.under_18 %}hidden{% endif %}>
+        {% include "components/field.html" with field=form.parent_consent %}
       </div>
       <div class="form-row">
         {% include "components/field.html" with field=form.emergency_contact_name %}
@@ -84,4 +87,5 @@
       </ul>
     </div>
   {% endif %}
+  <script src="{% asset 'js/birth.js' %}" defer></script>
 {% endblock %}

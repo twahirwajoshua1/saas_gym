@@ -1,0 +1,1 @@
+{% load community %}{% if person.photo %}<img class="c-avatar" src="{% curl 'photo' person.username %}" alt="">{% else %}<span class="c-avatar c-avatar-empty" aria-hidden="true">{{ person.username|slice:":1"|upper }}</span>{% endif %}

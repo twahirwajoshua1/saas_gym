@@ -177,6 +177,9 @@ def test_the_form_signs_somebody_up_for_a_day_pass(alpha, pool, client):
             "service": str(pool.public_id),
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
 
@@ -199,6 +202,9 @@ def test_choosing_nothing_is_refused_and_so_is_choosing_two(alpha, pool, client)
         "phone": "0788111111",
         "pay_method": "desk",
         "agrees": "on",
+        "dob_day": "14",
+        "dob_month": "3",
+        "dob_year": "1996",
     }
     url = reverse("members:join", args=[alpha.gym.public_id])
 

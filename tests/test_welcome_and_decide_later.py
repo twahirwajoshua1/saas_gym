@@ -117,6 +117,9 @@ def test_a_member_buys_a_day_pass_without_typing_and_it_goes_on_their_own_record
             "service": str(pool.public_id),
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
             "full_name": "Somebody Else",
             "phone": "0788999999",
         },
@@ -151,6 +154,9 @@ def test_deciding_at_reception_signs_somebody_up_with_no_price_yet(alpha, monthl
             "phone": "0788222222",
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
 
@@ -179,6 +185,9 @@ def test_it_is_one_choice_not_two(alpha, monthly, client):
             "phone": "0788222222",
             "pay_method": "desk",
             "agrees": "on",
+            "dob_day": "14",
+            "dob_month": "3",
+            "dob_year": "1996",
         },
     )
 

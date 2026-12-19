@@ -230,7 +230,12 @@ def test_register_through_the_form_then_see_the_member_page(alpha, sign_in):
 
     response = client.post(
         reverse("members:member_register"),
-        {"full_name": "Eric Mugisha", "phone": "0788 111 222", "gender": "male"},
+        {
+            "full_name": "Eric Mugisha",
+            "phone": "0788 111 222",
+            "gender": "male",
+            "date_of_birth": "1990-05-01",
+        },
         follow=True,
     )
 
@@ -246,7 +251,12 @@ def test_the_form_asks_for_a_branch_when_there_are_several(alpha, sign_in):
 
     response = client.post(
         reverse("members:member_register"),
-        {"full_name": "Eric Mugisha", "phone": "0788111222", "branch": str(remera.public_id)},
+        {
+            "full_name": "Eric Mugisha",
+            "phone": "0788111222",
+            "branch": str(remera.public_id),
+            "date_of_birth": "1990-05-01",
+        },
     )
 
     assert response.status_code == 302
@@ -272,7 +282,8 @@ def test_a_duplicate_phone_shows_a_warning_with_a_link_to_the_member(alpha, sign
     client = sign_in(alpha)
 
     response = client.post(
-        reverse("members:member_register"), {"full_name": "Another Name", "phone": "0788111222"}
+        reverse("members:member_register"),
+        {"full_name": "Another Name", "phone": "0788111222", "date_of_birth": "1990-05-01"},
     )
 
     page = response.content.decode()
@@ -285,7 +296,8 @@ def test_an_invalid_phone_is_explained_on_the_form(alpha, sign_in):
     client = sign_in(alpha)
 
     response = client.post(
-        reverse("members:member_register"), {"full_name": "Eric", "phone": "12345"}
+        reverse("members:member_register"),
+        {"full_name": "Eric", "phone": "12345", "date_of_birth": "1990-05-01"},
     )
 
     assert "Enter a valid phone number, for example 0788 123 456." in response.content.decode()
@@ -301,7 +313,13 @@ def test_edit_through_the_form(alpha, sign_in):
     assert 'name="phone"' not in edit_page  # the phone cannot be changed here
 
     response = client.post(
-        url, {"full_name": "Eric M. Mugisha", "notes": "Prefers mornings"}, follow=True
+        url,
+        {
+            "full_name": "Eric M. Mugisha",
+            "notes": "Prefers mornings",
+            "date_of_birth": "1990-05-01",
+        },
+        follow=True,
     )
 
     page = response.content.decode()

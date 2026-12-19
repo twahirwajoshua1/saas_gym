@@ -1,5 +1,5 @@
 """
-The nine applications a gym can switch on, and what each one needs.
+The ten applications a gym can switch on, and what each one needs.
 
 This is the structure of the product, so it lives in code and is reviewed like
 code. Prices and plans are configurable data and will live in the database
@@ -28,6 +28,7 @@ SALES_GROWTH = "sales_growth"
 TRAINING_CLASSES = "training_classes"
 INVENTORY_MAINTENANCE = "inventory_maintenance"
 CORPORATE_WELLNESS = "corporate_wellness"
+COMMUNITY = "community"
 
 CATALOG: tuple[AppModule, ...] = (
     AppModule(
@@ -83,6 +84,12 @@ CATALOG: tuple[AppModule, ...] = (
         "Corporate Wellness",
         "Employer accounts, employee benefits and corporate billing.",
         requires=(GYM_OPERATIONS, PAYMENTS_FINANCE, ATTENDANCE_ACCESS),
+    ),
+    AppModule(
+        COMMUNITY,
+        "Community",
+        "Members, coaches and employees meeting across gyms: tips, challenges, crews.",
+        requires=(GYM_OPERATIONS, ATTENDANCE_ACCESS),
     ),
 )
 

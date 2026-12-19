@@ -244,7 +244,7 @@ def test_registering_a_number_that_is_a_member_elsewhere_reveals_nothing(
 
     response = client.post(
         reverse("members:member_register"),
-        {"full_name": "Name Typed At Alpha", "phone": "0788222333"},
+        {"full_name": "Name Typed At Alpha", "phone": "0788222333", "date_of_birth": "1990-05-01"},
         follow=True,
     )
 

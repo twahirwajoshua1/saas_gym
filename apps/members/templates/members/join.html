@@ -167,12 +167,7 @@
       </div>
       {% include "members/_join_field.html" with field=form.emergency_contact_name %}
       {% include "members/_join_field.html" with field=form.emergency_contact_phone %}
-      <div class="p-field">
-        <label>{% translate "Date of birth" %} <span class="j-opt">{% translate "optional" %}</span></label>
-        <div class="j-dob">{{ form.dob_day }}{{ form.dob_month }}{{ form.dob_year }}</div>
-        {% for e in form.dob_day.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
-        {% for e in form.dob_year.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
-      </div>
+      {% if not birth_known %}{% include "members/_join_birth.html" %}{% endif %}
 
       <p class="j-legend">{% translate "How will you pay?" %}</p>
       {% for e in form.pay_method.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
@@ -192,4 +187,5 @@
   </div>
   </div>
   <script src="{% asset 'js/join.js' %}" defer></script>
+  <script src="{% asset 'js/birth.js' %}" defer></script>
 {% endblock %}

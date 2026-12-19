@@ -66,6 +66,11 @@ def _filled(request, known):
     posted = request.POST.copy()
     posted["full_name"] = known.full_name
     posted["phone"] = known.person.phone
+    if known.date_of_birth:
+        posted["dob_day"] = known.date_of_birth.day
+        posted["dob_month"] = known.date_of_birth.month
+        posted["dob_year"] = known.date_of_birth.year
+        posted["parent_consent"] = "on" if known.parent_consent else ""
     return posted
 
 
@@ -74,6 +79,7 @@ def _page(request, gym, form, **extra):
     context = {
         "gym": gym,
         "known": known,
+        "birth_known": bool(known and known.date_of_birth),
         "greeting": members.greeting_for(known) if known else None,
         "form": form,
         "brand": member_portal.brand_for(gym),
@@ -144,6 +150,8 @@ def join_massage(request, gym_id, type_id):
                     full_name=form.cleaned_data["full_name"],
                     phone=form.cleaned_data["phone"],
                     pay_method=form.cleaned_data["pay_method"],
+                    date_of_birth=form.cleaned_data["date_of_birth"],
+                    parent_consent=form.cleaned_data["parent_consent"],
                 )
             except members.AlreadySignedUp as waiting:
                 return _done(gym, waiting.signup)
@@ -209,6 +217,8 @@ def join_class(request, gym_id, service_id):
                     full_name=form.cleaned_data["full_name"],
                     phone=form.cleaned_data["phone"],
                     pay_method=form.cleaned_data["pay_method"],
+                    date_of_birth=form.cleaned_data["date_of_birth"],
+                    parent_consent=form.cleaned_data["parent_consent"],
                 )
             except members.AlreadySignedUp as waiting:
                 return _done(gym, waiting.signup)

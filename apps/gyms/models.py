@@ -117,3 +117,28 @@ class StaffAssignment(GymOwnedModel):
 
     def __str__(self):
         return f"{self.person.full_name}: {self.get_role_display()} at {self.gym.name}"
+
+
+class PublicListing(models.Model):
+    """
+    A gym that switched its public page on, as the "find a gym" list shows it.
+
+    Not gym-owned: the list is read by every member in the country. It holds
+    only what the gym's public page already shows to anybody, and is written
+    when the page is saved and removed when the page is switched off.
+    """
+
+    gym = models.OneToOneField(Gym, on_delete=models.CASCADE, related_name="listing")
+    name = models.CharField(max_length=150)
+    site_slug = models.CharField(max_length=40)
+    district = models.CharField(max_length=30, blank=True)
+    street_address = models.CharField(max_length=200, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name

@@ -1,0 +1,14 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  {% if minor and not can_take_part %}
+    <p class="p-note">{% translate "You can look around, like, follow and save. To post, join challenges, meet-ups or crews and send messages, ask reception to record your parent or guardian's agreement." %}</p>
+  {% endif %}
+  <div class="p-card">
+    <h2>{% blocktranslate with name=profile.username %}Hello, {{ name }}{% endblocktranslate %}</h2>
+    <div class="p-more">
+      <a href="{% curl 'find_gym' %}">{% translate "Find a gym near you" %}</a>
+      <a href="{% curl 'me' %}">{% translate "Your profile" %}</a>
+    </div>
+  </div>
+{% endblock %}

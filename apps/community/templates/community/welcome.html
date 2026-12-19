@@ -1,0 +1,19 @@
+{% extends "community/base.html" %}
+{% load i18n assets %}
+{% block content %}
+  <div class="p-card">
+    <h1>{% translate "Welcome to the community" %}</h1>
+    <p class="muted">{% translate "Choose the name other people will see. Not your real name, unless you want that." %}</p>
+    {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="c-form">
+      {% csrf_token %}
+      <div class="p-field"><label for="u">{% translate "Your name here" %}</label>
+        <input id="u" class="p-input" name="username" value="{{ request.POST.username }}" minlength="3" maxlength="30" autocapitalize="none" autocomplete="off" required>
+        <small class="muted">{% translate "3 to 30 small letters, digits, full stops or underscores." %}</small></div>
+      <div class="p-field"><label for="p">{% translate "A picture" %} <span class="j-opt">{% translate "optional" %}</span></label>
+        <input id="p" type="file" name="photo" accept="image/*" data-shrink></div>
+      <button class="p-btn p-btn-main" type="submit">{% translate "Continue" %}</button>
+    </form>
+  </div>
+  <script src="{% asset 'js/community.js' %}" defer></script>
+{% endblock %}

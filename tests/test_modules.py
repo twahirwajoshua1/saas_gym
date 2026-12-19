@@ -1,4 +1,4 @@
-"""Tests for switching the nine applications on and off for a gym."""
+"""Tests for switching the ten applications on and off for a gym."""
 
 import io
 
@@ -47,9 +47,9 @@ def gym_b(owner_b):
 # --- The catalogue ----------------------------------------------------------
 
 
-def test_the_catalogue_has_the_nine_applications_from_the_plan():
-    assert len(catalog.CATALOG) == 9
-    assert len({m.code for m in catalog.CATALOG}) == 9
+def test_the_catalogue_has_the_ten_applications_from_the_plan():
+    assert len(catalog.CATALOG) == 10
+    assert len({m.code for m in catalog.CATALOG}) == 10
 
 
 def test_every_dependency_exists_and_nothing_depends_on_itself():

@@ -46,7 +46,7 @@ def _private(response):
 
 
 def _cookie_name(employee) -> str:
-    return f"{COOKIE}_{employee.pk}"
+    return services.card_cookie_name(employee)
 
 
 @require_GET

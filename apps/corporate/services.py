@@ -1035,6 +1035,11 @@ class CardPhone:
     OTHER = "other"  # set up on another phone
 
 
+def card_cookie_name(employee: Employee) -> str:
+    """The name of the cookie that keeps this employee's card secret on their phone."""
+    return f"gymos_card_{employee.pk}"
+
+
 def card_phone_status(employee: Employee, device_secret: str | None) -> str:
     if not employee.device_hash:
         return CardPhone.NEW

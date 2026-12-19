@@ -450,6 +450,21 @@ def set_facilities(*, by: StaffAssignment, offered: set[int]) -> int:
 # --- Members ----------------------------------------------------------------
 
 
+ADULT_AGE = 18
+
+
+def age_on(born: date, today: date) -> int:
+    """Whole years old on `today`."""
+    return today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+
+
+def is_under_18(born: date | None, today: date | None = None) -> bool:
+    """Is somebody born on this date younger than 18? An unknown date counts as adult."""
+    if born is None:
+        return False
+    return age_on(born, today or timezone.localdate()) < ADULT_AGE
+
+
 @dataclass(frozen=True)
 class MemberDetails:
     """The gym's own details about a member (everything except the phone number)."""
@@ -458,6 +473,7 @@ class MemberDetails:
     branch: Branch | None = None
     gender: str = ""
     date_of_birth: date | None = None
+    parent_consent: bool = False
     emergency_contact_name: str = ""
     emergency_contact_phone: str = ""
     notes: str = ""
@@ -512,6 +528,8 @@ def _clean_member(gym: Gym, details: MemberDetails, branch_later: bool = False) 
         "branch": branch,
         "gender": details.gender or "",
         "date_of_birth": details.date_of_birth,
+        # The tick only means something for somebody under 18.
+        "parent_consent": bool(details.parent_consent) and is_under_18(details.date_of_birth),
         "emergency_contact_name": _clean_text(details.emergency_contact_name),
         "emergency_contact_phone": emergency_phone,
         "notes": (details.notes or "").strip(),
@@ -2163,6 +2181,7 @@ def create_signup(
     decide_later: bool = False,
     gender: str = "",
     date_of_birth=None,
+    parent_consent: bool = False,
     emergency_contact_name: str = "",
     emergency_contact_phone: str = "",
     branch=None,
@@ -2187,6 +2206,7 @@ def create_signup(
         full_name=full_name,
         gender=gender,
         date_of_birth=date_of_birth,
+        parent_consent=parent_consent,
         emergency_contact_name=emergency_contact_name,
         emergency_contact_phone=emergency_contact_phone,
         branch=branch,
@@ -2202,6 +2222,7 @@ def create_signup(
             "full_name",
             "gender",
             "date_of_birth",
+            "parent_consent",
             "emergency_contact_name",
             "emergency_contact_phone",
             "branch",
@@ -2346,6 +2367,7 @@ def register_from_signup(*, by: StaffAssignment, signup: SignUp, branch=None) ->
             full_name=signup.full_name,
             gender=signup.gender,
             date_of_birth=signup.date_of_birth,
+            parent_consent=signup.parent_consent,
             emergency_contact_name=signup.emergency_contact_name,
             emergency_contact_phone=signup.emergency_contact_phone,
             branch=signup.branch or branch or by.branch,

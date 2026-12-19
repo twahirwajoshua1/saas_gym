@@ -130,6 +130,9 @@
       <p class="small muted">{% translate "3 to 40 small letters, digits and hyphens. Your page is then at" %} <strong>/g/{{ gym.site_slug|default:"…" }}/</strong></p>
       <div class="field"><label for="ab">{% translate "A few words about the gym" %}</label><input id="ab" name="about_text" value="{{ rules.about_text }}" maxlength="500"></div>
       <div class="field"><label for="sa">{% translate "Where you are, in words" %}</label><input id="sa" name="street_address" value="{{ rules.street_address }}" placeholder="KG 11 Ave, Kimihurura, Kigali"></div>
+      <div class="field"><label for="di">{% translate "District" %}</label>
+        <select id="di" name="district"><option value="">—</option>{% for d in districts %}<option value="{{ d }}" {% if rules.district == d %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></div>
+      <p class="small muted">{% translate "People looking for a gym in the community find you by district." %}</p>
       <label class="check"><input type="checkbox" name="site_on" {% if rules.site_on %}checked{% endif %}> {% translate "Switch the page on" %}</label>
       {% if rules.site_on and gym.site_slug %}<p><a href="{% url 'memberapp:site' gym.site_slug %}" target="_blank" rel="noopener">{% translate "Open my page" %}</a></p>{% endif %}
       </div>

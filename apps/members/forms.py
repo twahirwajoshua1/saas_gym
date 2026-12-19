@@ -203,7 +203,13 @@ class MemberForm(forms.Form):
         label=_("Gender"), required=False, choices=[("", "—"), *Gender.choices]
     )
     date_of_birth = forms.DateField(
-        label=_("Date of birth"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+        label=_("Date of birth"),
+        widget=forms.DateInput(attrs={"type": "date", "data-birth": ""}),
+        error_messages={"required": _("Enter the date of birth.")},
+    )
+    parent_consent = forms.BooleanField(
+        label=_("The parent or guardian agrees that they can post in the community"),
+        required=False,
     )
     emergency_contact_name = forms.CharField(
         label=_("Emergency contact"), max_length=150, required=False
@@ -232,6 +238,21 @@ class MemberForm(forms.Form):
     joined_note = forms.CharField(
         label=_("Which coach, company or campaign"), max_length=120, required=False
     )
+
+    @property
+    def under_18(self) -> bool:
+        """Does the date written in the box make this person under 18? (Shows the tick.)"""
+        from apps.members.services import is_under_18
+
+        value = (
+            self.data.get("date_of_birth") if self.is_bound else self.initial.get("date_of_birth")
+        )
+        if isinstance(value, str):
+            try:
+                value = date.fromisoformat(value)
+            except ValueError:
+                return False
+        return isinstance(value, date) and is_under_18(value)
 
     def __init__(self, *args, gym, editing=False, at_branch=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -300,7 +321,75 @@ MONTHS = [
 ]  # fmt: skip
 
 
-class JoinForm(forms.Form):
+class BirthFields(forms.Form):
+    """
+    Date of birth as three lists (day, month, year), which a phone shows as
+    scroll wheels, plus the parent's tick for somebody under 18.
+
+    The date is required: the community needs to know who is under 18. The tick
+    is shown only to somebody under 18 and is ignored for anybody else.
+    """
+
+    dob_day = forms.TypedChoiceField(label=_("Day"), coerce=int, required=False, empty_value=None)
+    dob_month = forms.TypedChoiceField(
+        label=_("Month"), coerce=int, required=False, empty_value=None
+    )
+    dob_year = forms.TypedChoiceField(label=_("Year"), coerce=int, required=False, empty_value=None)
+    parent_consent = forms.BooleanField(
+        label=_("My parent or guardian agrees that I can post in the community"),
+        required=False,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        today = timezone.localdate()
+        self.fields["dob_day"].choices = [("", _("Day"))] + [(d, d) for d in range(1, 32)]
+        self.fields["dob_month"].choices = [("", _("Month"))] + MONTHS
+        # Newest first, from about ten years old: a person scrolls a short way
+        # to their year rather than a long way back from today.
+        self.fields["dob_year"].choices = [("", _("Year"))] + [
+            (y, y) for y in range(today.year - 10, today.year - 100, -1)
+        ]
+
+    def clean_birth(self, cleaned):
+        """Fill in cleaned["date_of_birth"] and cleaned["parent_consent"]; add errors if wrong."""
+        from apps.members.services import is_under_18
+
+        parts = [cleaned.get("dob_day"), cleaned.get("dob_month"), cleaned.get("dob_year")]
+        cleaned["date_of_birth"] = None
+        if not all(parts):
+            self.add_error("dob_year", _("Choose the day, the month and the year."))
+        else:
+            try:
+                born = date(parts[2], parts[1], parts[0])
+            except ValueError:
+                self.add_error("dob_day", _("That day does not exist in that month."))
+            else:
+                if born > timezone.localdate():
+                    self.add_error("dob_year", _("The date of birth cannot be in the future."))
+                cleaned["date_of_birth"] = born
+        cleaned["parent_consent"] = bool(cleaned.get("parent_consent")) and is_under_18(
+            cleaned["date_of_birth"]
+        )
+        return cleaned
+
+    @property
+    def under_18(self) -> bool:
+        """Does what was typed make this person under 18? (Shows the parent's tick.)"""
+        from apps.members.services import is_under_18
+
+        try:
+            born = date(
+                int(self.data.get("dob_year")),
+                int(self.data.get("dob_month")),
+                int(self.data.get("dob_day")),
+            )
+        except (TypeError, ValueError):
+            return False
+        return is_under_18(born)
+
+
+class JoinForm(BirthFields):
     """
     The gym's own sign-up page, filled in by the person on their phone, in
     two steps: what you would like, then you and how you will pay.
@@ -334,11 +423,6 @@ class JoinForm(forms.Form):
         widget=forms.RadioSelect,
         required=False,
     )
-    dob_day = forms.TypedChoiceField(label=_("Day"), coerce=int, required=False, empty_value=None)
-    dob_month = forms.TypedChoiceField(
-        label=_("Month"), coerce=int, required=False, empty_value=None
-    )
-    dob_year = forms.TypedChoiceField(label=_("Year"), coerce=int, required=False, empty_value=None)
     emergency_contact_name = forms.CharField(
         label=_("Emergency contact: name"), max_length=150, required=False
     )
@@ -389,14 +473,6 @@ class JoinForm(forms.Form):
         self.fields["pay_method"].choices = list(pay_methods)
         if len(pay_methods) == 1:  # only one way to pay: nothing to choose
             self.fields["pay_method"].initial = pay_methods[0][0]
-        today = timezone.localdate()
-        self.fields["dob_day"].choices = [("", _("Day"))] + [(d, d) for d in range(1, 32)]
-        self.fields["dob_month"].choices = [("", _("Month"))] + MONTHS
-        # Newest first, from about ten years old: a person scrolls a short way
-        # to their year rather than a long way back from today.
-        self.fields["dob_year"].choices = [("", _("Year"))] + [
-            (y, y) for y in range(today.year - 10, today.year - 100, -1)
-        ]
 
     def clean(self):
         cleaned = super().clean()
@@ -405,21 +481,7 @@ class JoinForm(forms.Form):
             self.add_error("package", _("Choose what you would like."))
         if cleaned.get("later") and cleaned.get("pay_method") not in ("", None, "desk"):
             self.add_error("pay_method", _("Choosing at reception means paying at reception."))
-        parts = [cleaned.get("dob_day"), cleaned.get("dob_month"), cleaned.get("dob_year")]
-        cleaned["date_of_birth"] = None
-        if any(parts):
-            if not all(parts):
-                self.add_error("dob_year", _("Choose the day, the month and the year."))
-            else:
-                try:
-                    born = date(parts[2], parts[1], parts[0])
-                except ValueError:
-                    self.add_error("dob_day", _("That day does not exist in that month."))
-                else:
-                    if born > timezone.localdate():
-                        self.add_error("dob_year", _("The date of birth cannot be in the future."))
-                    cleaned["date_of_birth"] = born
-        return cleaned
+        return self.clean_birth(cleaned)
 
 
 class PromotionForm(forms.Form):

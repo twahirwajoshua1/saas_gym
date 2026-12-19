@@ -92,7 +92,7 @@ See `docs/decisions/0001-architecture.md`.
   `MANAGER_ROLES` is owner and branch manager.
 - Only two views of the gym: the owner view (owner and branch manager) and the
   desk view (receptionist). Do not invent a third.
-- Each of the nine applications can be switched on per gym; check with
+- Each of the ten applications can be switched on per gym; check with
   `module_services.is_enabled(gym, CODE)` before showing a feature.
 
 ## Finishing a piece of work

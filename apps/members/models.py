@@ -193,6 +193,9 @@ class Member(GymOwnedModel):
 
     gender = models.CharField(max_length=6, choices=Gender.choices, blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
+    # Ticked at sign-up for somebody under 18: a parent or guardian agrees that
+    # they may post in the community. Without it they may only look.
+    parent_consent = models.BooleanField(default=False)
     emergency_contact_name = models.CharField(max_length=150, blank=True)
     emergency_contact_phone = models.CharField(max_length=16, blank=True)
     notes = models.TextField(blank=True)
@@ -551,6 +554,7 @@ class SignUp(GymOwnedModel):
     phone = models.CharField(max_length=16)
     gender = models.CharField(max_length=6, choices=Gender.choices, blank=True)
     date_of_birth = models.DateField(null=True, blank=True)
+    parent_consent = models.BooleanField(default=False)
     emergency_contact_name = models.CharField(max_length=150, blank=True)
     emergency_contact_phone = models.CharField(max_length=16, blank=True)
 
@@ -688,6 +692,8 @@ class PortalSettings(GymOwnedModel):
     # point, photos and logo are the ones above.
     about_text = models.CharField(max_length=500, blank=True)
     street_address = models.CharField(max_length=200, blank=True)
+    # Which district of Rwanda the gym is in: how somebody finds it in the community.
+    district = models.CharField(max_length=30, blank=True)
     site_on = models.BooleanField(default=False)
 
     updated_by = models.ForeignKey(

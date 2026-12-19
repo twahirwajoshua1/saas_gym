@@ -1058,6 +1058,8 @@ def sign_up_for(
     phone: str,
     pay_method: str = "",
     gender: str = "",
+    date_of_birth: date | None = None,
+    parent_consent: bool = False,
     invited_by: Member | None = None,
 ) -> SignUp:
     """
@@ -1104,6 +1106,8 @@ def sign_up_for(
         ),
         branch=branch,
         gender=gender,
+        date_of_birth=date_of_birth,
+        parent_consent=parent_consent,
         pay_method=pay_method,
         invited_by=invited_by,
     )

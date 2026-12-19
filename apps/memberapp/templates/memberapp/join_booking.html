@@ -51,6 +51,7 @@
           {% include "members/_join_field.html" with field=form.full_name required=True %}
           {% include "members/_join_field.html" with field=form.phone required=True %}
         {% endif %}
+        {% if not birth_known %}{% include "members/_join_birth.html" %}{% endif %}
         <p class="j-legend">{% translate "How will you pay?" %}</p>
         {% for e in form.pay_method.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
         {% for value, label in form.fields.pay_method.choices %}
@@ -65,4 +66,5 @@
       </fieldset>
     </form>
   </div>
+  <script src="{% asset 'js/birth.js' %}" defer></script>
 {% endblock %}

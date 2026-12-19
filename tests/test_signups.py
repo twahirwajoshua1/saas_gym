@@ -8,6 +8,8 @@ receptionist checks the money arrived and takes it in, and the membership
 starts then. That is the honest order while the system cannot take money.
 """
 
+from datetime import date
+
 import pytest
 from django.urls import reverse
 
@@ -480,18 +482,21 @@ def test_what_members_get_lists_only_what_the_gym_has(gym, monthly, client):
     assert "Bring a friend" in page and "10% off a month" in page
 
 
-def test_joining_needs_only_a_name_and_a_phone(gym, monthly, client):
+def test_joining_needs_a_name_a_phone_and_a_date_of_birth(gym, monthly, client):
     form = {
         "full_name": "Grace Kamanzi",
         "phone": "0788123456",
         "package": str(monthly.public_id),
         "pay_method": "desk",
         "agrees": "on",
+        "dob_day": "14",
+        "dob_month": "3",
+        "dob_year": "1996",
     }
     client.post(reverse("members:join", args=[gym.gym.public_id]), form)
 
     signup = SignUp.objects.get()
-    assert signup.gender == "" and signup.date_of_birth is None
+    assert signup.gender == "" and signup.date_of_birth == date(1996, 3, 14)
     assert signup.emergency_contact_name == ""  # optional, but asked here, not at reception
 
 
