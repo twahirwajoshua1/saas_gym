@@ -139,7 +139,7 @@ class Command(BaseCommand):
         for assignment in StaffAssignment.objects.for_gym(gym).filter(
             role=Role.TRAINER, is_active=True
         )[:2]:
-            profile = community.enter_as_trainer(assignment)
+            profile = community.enter_as_staff(assignment)
             if profile.birth_date is None:
                 community.set_birth_date(profile, born=date(1990, 6, 15))
             name = _slug(assignment.person.full_name, self.taken)

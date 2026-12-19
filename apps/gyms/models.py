@@ -106,6 +106,10 @@ class StaffAssignment(GymOwnedModel):
     # Switching this off removes the person's access at once, and keeps the history.
     is_active = models.BooleanField(default=True)
 
+    # The owner can always post in the community as the gym; this lets another
+    # staff member do it too, like whoever runs the gym's Instagram.
+    can_post_for_gym = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -117,6 +121,11 @@ class StaffAssignment(GymOwnedModel):
 
     def __str__(self):
         return f"{self.person.full_name}: {self.get_role_display()} at {self.gym.name}"
+
+    @property
+    def may_post_for_gym(self) -> bool:
+        """The owner always may; another staff member only when the owner allowed it."""
+        return self.is_active and (self.role == Role.OWNER or self.can_post_for_gym)
 
 
 class PublicListing(models.Model):

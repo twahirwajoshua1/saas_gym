@@ -119,6 +119,7 @@ def staff_edit(request, public_id):
     initial = {
         "role": assignment.role,
         "branch": assignment.branch.public_id if assignment.branch else None,
+        "can_post_for_gym": assignment.can_post_for_gym,
     }
     form = StaffForm(request.POST or None, gym=request.gym, editing=True, initial=initial)
     if request.method == "POST" and form.is_valid():
@@ -128,6 +129,11 @@ def staff_edit(request, public_id):
                 assignment=assignment,
                 role=form.cleaned_data["role"],
                 branch=form.cleaned_data.get("branch"),
+            )
+            services.set_can_post_for_gym(
+                by=request.assignment,
+                assignment=assignment,
+                allowed=form.cleaned_data["can_post_for_gym"],
             )
         except services.StaffProblem as problem:
             form.add_error(None, _message(problem.reason))

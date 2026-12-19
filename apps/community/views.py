@@ -95,7 +95,7 @@ def _resolve(request, kind, token) -> Actor:
     if assignment is None:
         raise PermissionDenied("Choose your gym first.")
     tenant_db.set_current_gym(assignment.gym_id)
-    profile = community.enter_as_trainer(assignment)
+    profile = community.enter_as_staff(assignment)
     return Actor(profile, "s", None, assignment.gym)
 
 
@@ -324,19 +324,25 @@ def home(request, actor):
 @community_page
 @require_http_methods(["GET", "POST"])
 def post_new(request, actor):
-    """Share a tip, a tutorial or a personal record."""
+    """Share a tip, a tutorial or a personal record (the gym: a tip or a tutorial)."""
     error = ""
+    # A coach the owner allowed may also post as the gym; the gym's own door always does.
+    staff = tenancy.current_assignment(request) if actor.kind == "s" else None
+    as_gym_allowed = bool(staff) and not actor.profile.is_gym and community.may_post_for_gym(staff)
     if request.method == "POST":
         try:
             upload = request.FILES.get("photo")
-            made = posts.create_post(
-                actor.profile,
-                kind=request.POST.get("kind", ""),
-                topic=request.POST.get("topic", ""),
-                text=request.POST.get("text", ""),
-                link_url=request.POST.get("link_url", ""),
-                photo=upload.read() if upload is not None else None,
-            )
+            details = {
+                "kind": request.POST.get("kind", ""),
+                "topic": request.POST.get("topic", ""),
+                "text": request.POST.get("text", ""),
+                "link_url": request.POST.get("link_url", ""),
+                "photo": upload.read() if upload is not None else None,
+            }
+            if actor.profile.is_gym or (as_gym_allowed and request.POST.get("as_gym")):
+                made = posts.create_gym_post(by=staff, **details)
+            else:
+                made = posts.create_post(actor.profile, **details)
         except InvalidDetails as problem:
             error = _problem(problem)
         else:
@@ -348,7 +354,11 @@ def post_new(request, actor):
         "community/post_new.html",
         tab="home",
         error=error,
-        kinds=[(k, PostKind(k).label) for k in posts.PLAIN_KINDS],
+        kinds=[
+            (k, PostKind(k).label)
+            for k in (posts.GYM_KINDS if actor.profile.is_gym else posts.PLAIN_KINDS)
+        ],
+        as_gym_allowed=as_gym_allowed,
         topics=Topic.choices,
         picked=request.POST,
     )
@@ -480,7 +490,7 @@ def _person_page(request, actor, other):
         tab="me" if own else "home",
         person=other,
         own=own,
-        following=other.is_trainer and posts.is_following(actor.profile, other),
+        following=other.is_official and posts.is_following(actor.profile, other),
         crew_state=None if own else social.crew_state(actor.profile, other),
         crew_size=social.crew_count(other) if own else None,
         reliability=competitions.meetup_reliability(other) if own else None,

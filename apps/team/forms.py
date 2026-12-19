@@ -30,12 +30,23 @@ class StaffForm(forms.Form):
         help_text=_("Owners always cover all branches."),
     )
 
+    can_post_for_gym = forms.BooleanField(
+        label=_("May post for the gym in the community"),
+        required=False,
+        help_text=_(
+            "Like whoever runs the gym's Instagram. Posts show the gym's name. "
+            "The owner can always do this."
+        ),
+    )
+
     def __init__(self, *args, gym, editing=False, **kwargs):
         super().__init__(*args, **kwargs)
         branches = Branch.objects.for_gym(gym).filter(is_active=True)
         self.fields["branch"].queryset = branches
         if branches.count() < 2:
             del self.fields["branch"]
+        if not editing:
+            del self.fields["can_post_for_gym"]
         if editing:
             del self.fields["full_name"]
             del self.fields["phone"]

@@ -40,6 +40,9 @@
           <span class="nav-label">{% translate "Insights" %}</span>
           <a href="{% url 'dashboard:growth' %}" {% if nav_section == 'growth' %}class="is-current" aria-current="page"{% endif %}>{% icon "trend" %}{% translate "Growth" %}</a>
           <a href="{% url 'dashboard:trials' %}" {% if nav_section == 'trials' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}{% translate "Trials" %}</a>
+          {% if 'community' in modules_on and role_may_post_for_gym %}
+            <a href="{% url 'community:s_home' %}">{% icon "users" %}{% translate "Post for the gym" %}</a>
+          {% endif %}
           {% if 'community' in modules_on %}
             <a href="{% url 'dashboard:community' %}" {% if nav_section == 'community' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "Community" %}</a>
           {% endif %}

@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, Value, When
 from django.utils import timezone
 
+from apps.audit import services as audit
 from apps.community import images
 from apps.community import services as community
 from apps.community.blocked_words import contains_blocked_word
@@ -21,7 +22,10 @@ from apps.community.models import (
     Topic,
     Verification,
 )
+from apps.gyms.models import StaffAssignment
 from apps.members.services import InvalidDetails
+from apps.modules import services as module_services
+from apps.modules.catalog import COMMUNITY
 
 TEXT_MAX = 2000
 PAGE_SIZE = 20
@@ -64,6 +68,45 @@ def create_post(
     if kind not in PLAIN_KINDS:
         raise InvalidDetails("kind", "invalid")
     return _make_post(profile, kind=kind, topic=topic, text=text, link_url=link_url, photo=photo)
+
+
+# What the gym itself may share: no personal records.
+GYM_KINDS = (PostKind.TIP, PostKind.TUTORIAL)
+
+
+@transaction.atomic
+def create_gym_post(
+    *,
+    by: StaffAssignment,
+    kind: str,
+    topic: str,
+    text: str = "",
+    link_url: str = "",
+    photo: bytes | None = None,
+) -> Post:
+    """
+    Share something as the gym. The owner may; so may any staff member the owner
+    allowed. The post shows the gym's name; the gym's activity log records who
+    actually posted it.
+    """
+    if not community.may_post_for_gym(by):
+        raise PermissionDenied("The owner has not allowed you to post for the gym.")
+    if not module_services.is_enabled(by.gym, COMMUNITY):
+        raise PermissionDenied("Community is not switched on for this gym.")
+    profile = community.gym_profile(by.gym)
+    if not community.can_post(profile):
+        raise PermissionDenied("The gym cannot post right now.")
+    if kind not in GYM_KINDS:
+        raise InvalidDetails("kind", "invalid")
+    made = _make_post(profile, kind=kind, topic=topic, text=text, link_url=link_url, photo=photo)
+    audit.record(
+        action="community.gym_post",
+        summary=f"{by.person.full_name} posted in the community as the gym",
+        gym=by.gym,
+        actor=by.person,
+        target=made,
+    )
+    return made
 
 
 def _make_post(profile, *, kind, topic, text="", link_url="", photo=None, **extra) -> Post:
@@ -147,8 +190,8 @@ def set_save(profile: Profile, post: Post, on: bool) -> None:
 
 @transaction.atomic
 def set_follow(profile: Profile, trainer: Profile, on: bool) -> None:
-    """Follow a coach. Only coach profiles can be followed; nobody follows themselves."""
-    if not trainer.is_trainer or trainer.removed_at is not None:
+    """Follow a coach or a gym. Nobody follows themselves."""
+    if not trainer.is_official or trainer.removed_at is not None:
         raise InvalidDetails("trainer", "not_a_coach")
     if trainer.pk == profile.pk:
         raise InvalidDetails("trainer", "yourself")

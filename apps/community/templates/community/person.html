@@ -3,7 +3,7 @@
 {% block content %}
   <div class="p-card c-person">
     {% include "community/_avatar.html" with person=person %}
-    <h1>@{{ person.username }}{% if person.is_trainer %} <span class="p-chip">{% translate "Coach" %}</span>{% endif %}</h1>
+    <h1>@{{ person.username }}{% if person.is_trainer %} <span class="p-chip">{% translate "Coach" %}</span>{% elif person.is_gym %} <span class="p-chip">{% translate "Gym" %}</span>{% endif %}</h1>
     {% if person.about %}<p>{{ person.about }}</p>{% endif %}
     {% if own %}
       <a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>
@@ -31,7 +31,7 @@
       {% if can_take_part %}<a class="p-btn" href="{% curl 'thread' person.username %}">{% translate "Send a message" %}</a>{% endif %}
     {% endif %}
     {% if not own %}<a class="small" href="{% curl 'report_new' 'person' person.username %}">{% translate "Report this person" %}</a>{% endif %}
-    {% if not own and person.is_trainer %}
+    {% if not own and person.is_official %}
       <form method="post" action="{% curl 'follow' person.username %}" class="c-inline">{% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
         <input type="hidden" name="on" value="{% if following %}0{% else %}1{% endif %}">

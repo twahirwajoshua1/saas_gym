@@ -19,6 +19,7 @@ from apps.people.models import Person
 class ProfileKind(models.TextChoices):
     MEMBER = "member", "Member"
     TRAINER = "trainer", "Coach"
+    GYM = "gym", "Gym"
 
 
 class Profile(models.Model):
@@ -29,7 +30,14 @@ class Profile(models.Model):
     """
 
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
-    person = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    # A gym's own profile (kind "gym") belongs to the gym and has no person: it
+    # only posts, and who actually posted is in the gym's activity log.
+    person = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    gym = models.ForeignKey(
+        "gyms.Gym", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     kind = models.CharField(max_length=7, choices=ProfileKind.choices)
 
     # Chosen on the first visit. Empty until then.
@@ -52,6 +60,16 @@ class Profile(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["person", "kind"], name="one_profile_per_kind"),
+            models.UniqueConstraint(
+                fields=["gym"], condition=models.Q(kind="gym"), name="one_profile_per_gym"
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(kind="gym", person__isnull=True, gym__isnull=False)
+                    | (~models.Q(kind="gym") & models.Q(person__isnull=False, gym__isnull=True))
+                ),
+                name="gym_profile_has_a_gym_others_a_person",
+            ),
         ]
 
     def __str__(self):
@@ -60,6 +78,15 @@ class Profile(models.Model):
     @property
     def is_trainer(self) -> bool:
         return self.kind == ProfileKind.TRAINER
+
+    @property
+    def is_gym(self) -> bool:
+        return self.kind == ProfileKind.GYM
+
+    @property
+    def is_official(self) -> bool:
+        """A coach or a gym: the profiles somebody can follow."""
+        return self.kind in (ProfileKind.TRAINER, ProfileKind.GYM)
 
 
 class GymLink(models.Model):

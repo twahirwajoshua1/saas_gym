@@ -149,6 +149,7 @@ def current_gym(request):
         "role_is_front_desk": assignment.role in FRONT_DESK_ROLES,
         "role_can_check_in": assignment.role in CHECK_IN_ROLES,
         "role_is_trainer": assignment.role == Role.TRAINER,
+        "role_may_post_for_gym": assignment.may_post_for_gym,
         "may_choose_branch": gym_session.may_choose_branch(request),
         "under_settings": settings_page is not None,
     }

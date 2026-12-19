@@ -132,16 +132,50 @@ def enter_as_employee(employee: Employee) -> tuple[Profile, list[Gym]]:
     return profile, gyms
 
 
+def may_post_for_gym(assignment: StaffAssignment | None) -> bool:
+    """The owner always may; another staff member only when the owner has allowed it."""
+    return assignment is not None and assignment.may_post_for_gym
+
+
+def _gym_username(gym: Gym) -> str:
+    """A free username made from the gym's name, for example "uptownn_gym"."""
+    base = re.sub(r"[^a-z0-9_.]+", "_", gym.name.lower()).strip("_.")[:24] or "gym"
+    base = (base + "_gym")[:26] if len(base) < 3 or base in RESERVED_USERNAMES else base
+    name, number = base, 1
+    while name in RESERVED_USERNAMES or Profile.objects.filter(username=name).exists():
+        number += 1
+        name = f"{base}{number}"
+    return name
+
+
+def gym_profile(gym: Gym) -> Profile:
+    """The gym's own community profile, made the first time it is needed."""
+    profile = Profile.objects.filter(kind=ProfileKind.GYM, gym=gym).first()
+    if profile is None:
+        profile = Profile.objects.create(kind=ProfileKind.GYM, gym=gym, username=_gym_username(gym))
+        _link(profile, gym)
+    if profile.removed_at is not None:
+        raise MayNotEnter("removed")
+    return profile
+
+
 @transaction.atomic
-def enter_as_trainer(assignment: StaffAssignment) -> Profile:
-    """A trainer enters with their staff login. A trainer is always a trainer."""
-    if assignment is None or not assignment.is_active or assignment.role != Role.TRAINER:
-        raise PermissionDenied("Only coaches use the community from the staff side.")
+def enter_as_staff(assignment: StaffAssignment) -> Profile:
+    """
+    Staff enter with their login. A coach is always a coach. Anybody else gets in
+    only to post as the gym, and only when they are allowed to.
+    """
+    if assignment is None or not assignment.is_active:
+        raise PermissionDenied("Only staff of this gym use the community from the staff side.")
+    if assignment.role != Role.TRAINER and not may_post_for_gym(assignment):
+        raise PermissionDenied("The owner has not allowed you to post for the gym.")
     if not module_services.is_enabled(assignment.gym, COMMUNITY):
         raise CommunityOff()
-    profile = _profile_for(assignment.person, ProfileKind.TRAINER)
-    _link(profile, assignment.gym)
-    return profile
+    if assignment.role == Role.TRAINER:
+        profile = _profile_for(assignment.person, ProfileKind.TRAINER)
+        _link(profile, assignment.gym)
+        return profile
+    return gym_profile(assignment.gym)
 
 
 # --- Age and what each age may do -------------------------------------------------
@@ -159,9 +193,17 @@ def is_minor(profile: Profile, today: date | None = None) -> bool:
 
 def can_take_part(profile: Profile) -> bool:
     """May post, enter challenges, join meet-ups, form a crew and message."""
-    if profile.removed_at is not None:
+    if profile.removed_at is not None or profile.kind == ProfileKind.GYM:
+        # A gym only posts (see can_post); it has no crew, challenges or messages.
         return False
     return not is_minor(profile) or profile.parent_consent
+
+
+def can_post(profile: Profile) -> bool:
+    """A person who may take part, or the gym itself (unless stopped by us)."""
+    if profile.kind == ProfileKind.GYM:
+        return profile.removed_at is None and not profile.posting_blocked
+    return can_take_part(profile) and not profile.posting_blocked
 
 
 def require_taking_part(profile: Profile) -> None:

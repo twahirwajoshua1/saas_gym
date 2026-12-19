@@ -18,6 +18,9 @@
         <small class="muted">{% translate "YouTube, Instagram, Facebook, Threads or TikTok. Only film people who agreed to be filmed." %}</small></div>
       <div class="p-field"><label for="p">{% translate "A picture" %} <span class="j-opt">{% translate "optional" %}</span></label>
         <input id="p" type="file" name="photo" accept="image/*" data-shrink></div>
+      {% if as_gym_allowed %}
+        <div class="p-field"><label><input type="checkbox" name="as_gym" value="1" {% if picked.as_gym %}checked{% endif %}> {% translate "Post as the gym, not as me" %}</label></div>
+      {% endif %}
       <p class="small muted">{% translate "Nutrition and health posts show: General guidance, not medical advice." %}</p>
       <button class="p-btn p-btn-main" type="submit">{% translate "Share" %}</button>
     </form>

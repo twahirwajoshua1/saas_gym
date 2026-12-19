@@ -22,6 +22,7 @@ from django.db.models import Q
 
 from apps.accounts import services as accounts
 from apps.accounts.models import User
+from apps.audit import services as audit
 from apps.gyms import services as gyms
 from apps.gyms.models import Branch, Gym, Role, StaffAssignment
 from apps.gyms.permissions import FRONT_DESK_ROLES, OWNER_ONLY, require_role
@@ -172,6 +173,31 @@ def change_staff(
         if gyms.other_active_owners(assignment) == 0:
             raise StaffProblem("last_owner")
     return gyms.change_staff(assignment=assignment, role=role, branch=branch, actor=by.person)
+
+
+@transaction.atomic
+def set_can_post_for_gym(
+    *, by: StaffAssignment, assignment: StaffAssignment, allowed: bool
+) -> StaffAssignment:
+    """Let a staff member post in the community as the gym, or take it away. Owner only."""
+    require_role(by, OWNER_ONLY)
+    if assignment.gym_id != by.gym_id:
+        raise PermissionDenied("That person works at a different gym.")
+    if assignment.can_post_for_gym == bool(allowed):
+        return assignment
+    assignment.can_post_for_gym = bool(allowed)
+    assignment.save(update_fields=["can_post_for_gym"])
+    audit.record(
+        action="staff.post_for_gym_changed",
+        summary=(
+            f"{assignment.person.full_name} "
+            f"{'may now post' if allowed else 'may no longer post'} for the gym in the community"
+        ),
+        gym=by.gym,
+        actor=by.person,
+        target=assignment,
+    )
+    return assignment
 
 
 @transaction.atomic
