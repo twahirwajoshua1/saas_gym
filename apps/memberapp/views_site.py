@@ -10,6 +10,7 @@ from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from apps.memberapp import services as memberapp
 from apps.members import portal as member_portal
 from apps.members import services as members
 from apps.modules import services as module_services
@@ -44,6 +45,9 @@ def site(request, slug):
             "brand": member_portal.brand_for(gym),
             "offer": offer,
             "massages_on": module_services.is_enabled(gym, TRAINING_CLASSES),
+            "timetable": memberapp.public_timetable(gym)
+            if module_services.is_enabled(gym, TRAINING_CLASSES)
+            else [],
             "map_link": _map_link(rules),
             "whatsapp": f"https://wa.me/{digits}" if digits else "",
             "page_url": request.build_absolute_uri(),

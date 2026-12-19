@@ -221,3 +221,37 @@ def mark_notices_seen(member) -> None:
     """Remember that the member has just looked at their notices."""
     member.notices_seen_at = timezone.now()
     member.save(update_fields=["notices_seen_at"])
+
+
+def public_timetable(gym, days: int = 7) -> list[dict]:
+    """
+    The classes anybody can see on the gym's public page: the next `days` days, without
+    the called-off ones, the ones no longer taught and the ones already closed for booking.
+    Only the class, the day, the time and the places left: no coach, no member.
+    """
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.classes import services as classes
+
+    held = classes.held_counts(gym)
+    closes = timezone.now() + timedelta(minutes=classes.CLOSES_MINUTES)
+    rows = []
+    sessions = classes.timetable(gym, timezone.localdate(), days=days).order_by(
+        "held_on", "starts_at"
+    )
+    for session in sessions:
+        if session.is_cancelled or not session.class_type.is_active:
+            continue
+        if classes.starts(session) <= closes:
+            continue
+        price = session.class_type.service
+        rows.append(
+            {
+                "session": session,
+                "left": max(0, session.places - session.taken - held.get(session.public_id, 0)),
+                "price": price if price and price.is_active and price.price_rwf else None,
+            }
+        )
+    return rows

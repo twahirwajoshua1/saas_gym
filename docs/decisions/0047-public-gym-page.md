@@ -15,3 +15,11 @@ Date: 2026-12-18.
   without an address. Clearing the address frees it.
 - No new gym-owned table, so no new row-level-security policy.
 - The gym's own domain (`uptownngym.rw`) is not built: open question 24.
+
+## Added 2026-12-19: the week's classes
+
+The page also lists the next 7 days of classes (day, time, places left), when the classes
+application is on. A class with a session price leads into class sign-up. No coach and no
+member is named. Called-off, no-longer-taught and already-closed classes are left out. There
+is no embedded map: "Get directions" opens the map app, so visitors' details are not sent to
+a map company just by opening the page.

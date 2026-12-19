@@ -56,6 +56,23 @@
       </section>
     {% endif %}
 
+    {% if timetable %}
+      <section class="p-card">
+        <h2>{% translate "Classes this week" %}</h2>
+        {% regroup timetable by session.held_on as days %}
+        {% for day in days %}
+          <p class="small muted"><strong>{{ day.grouper|date:"l j F" }}</strong></p>
+          {% for row in day.list %}
+            {% if row.price %}
+              <a class="j-line" href="{% url 'memberapp:join_class' gym.public_id row.price.public_id %}"><span><strong>{{ row.session.class_type.name }}</strong><small>{{ row.session.starts_at|time:"H:i" }} · {% if row.left %}{% blocktranslate with n=row.left %}{{ n }} places left{% endblocktranslate %}{% else %}{% translate "Full" %}{% endif %}</small></span><b>{{ row.price.price_rwf|thousands }}</b></a>
+            {% else %}
+              <div class="j-line j-info"><span><strong>{{ row.session.class_type.name }}</strong><small>{{ row.session.starts_at|time:"H:i" }}</small></span></div>
+            {% endif %}
+          {% endfor %}
+        {% endfor %}
+      </section>
+    {% endif %}
+
     {% if offer.massages and massages_on %}
       <section class="p-card">
         <h2>{% translate "Massages" %}</h2>

@@ -168,3 +168,107 @@ def test_clearing_the_address_frees_it(alpha, make_gym):
     portal.update_settings(by=bravo.assignment, site_slug="shared")
 
     assert bravo.gym.site_slug == "shared"
+
+
+# --- The class timetable on the page ---
+
+
+def switch_classes_on(staff):
+    from apps.modules import services as module_services
+    from apps.modules.catalog import ATTENDANCE_ACCESS, PAYMENTS_FINANCE, TRAINING_CLASSES
+
+    for code in (PAYMENTS_FINANCE, ATTENDANCE_ACCESS, TRAINING_CLASSES):
+        module_services.enable_module(gym=staff.gym, code=code)
+
+
+@pytest.fixture
+def classes_on(alpha):
+    switch_classes_on(alpha)
+    return alpha
+
+
+def timetable_class(staff, name="Aerobics", price=3000, places=5, first_day=None):
+    from datetime import time, timedelta
+
+    from django.utils import timezone
+
+    from apps.classes import services as classes
+    from apps.gyms.models import Branch
+
+    if price:
+        services.create_service(by=staff.assignment, name=name, price_rwf=price)
+    kind = classes.save_class_type(by=staff.assignment, name=name, places=places)
+    made = classes.add_to_timetable(
+        by=staff.assignment,
+        class_type=kind,
+        branch=Branch.objects.for_gym(staff.gym).first(),
+        first_day=first_day or timezone.localdate() + timedelta(days=1),
+        at=time(18, 0),
+    )
+    return made[0]
+
+
+def test_the_page_lists_the_coming_classes_with_places_left(classes_on, client):
+    timetable_class(classes_on)
+    publish(classes_on)
+
+    html = page(client).content.decode()
+
+    assert "Classes this week" in html and "Aerobics" in html and "18:00" in html
+    assert "5 places left" in html and "3,000" in html
+    assert "/class/" in html  # a priced class leads into signing up
+
+
+def test_a_class_without_a_price_is_listed_but_cannot_be_signed_up_for(classes_on, client):
+    timetable_class(classes_on, name="Yoga", price=0)
+    publish(classes_on)
+
+    html = page(client).content.decode()
+
+    assert "Yoga" in html and "/class/" not in html
+
+
+def test_called_off_and_far_away_classes_are_left_out(classes_on, client):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.classes import services as classes
+
+    called_off = timetable_class(classes_on, name="Boxing")
+    classes.cancel_session(by=classes_on.assignment, session=called_off, reason="Coach ill")
+    timetable_class(
+        classes_on, name="Spinning", first_day=timezone.localdate() + timedelta(days=20)
+    )
+    publish(classes_on)
+
+    html = page(client).content.decode()
+
+    # (The prices list still names the services; only the timetable section is checked.)
+    assert "Classes this week" not in html and "18:00" not in html
+
+
+def test_the_timetable_names_no_coach_and_no_other_gym(alpha, make_gym, add_staff, client):
+    other = make_gym("Beta Fitness", "0788000002", "Ben Kamali")
+    for staff in (alpha, other):
+        switch_classes_on(staff)
+    timetable_class(alpha, name="Aerobics")
+    timetable_class(other, name="Beta Pump")
+    publish(alpha)
+
+    html = page(client).content.decode()
+
+    assert "Aerobics" in html and "Beta Pump" not in html
+    assert "Aline Uwase" not in html
+
+
+def test_no_timetable_while_the_classes_module_is_off(alpha, client):
+    from apps.modules import services as module_services
+    from apps.modules.catalog import TRAINING_CLASSES
+
+    switch_classes_on(alpha)
+    timetable_class(alpha)
+    module_services.disable_module(gym=alpha.gym, code=TRAINING_CLASSES)
+    publish(alpha)
+
+    assert "Classes this week" not in page(client).content.decode()
