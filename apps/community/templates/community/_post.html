@@ -42,5 +42,6 @@
         <input type="hidden" name="next" value="{% curl 'home' %}">
         <button class="c-act" type="submit"><span>{% translate "Delete" %}</span></button></form>
     {% endif %}
+    {% if card.author_id != profile.pk %}<a class="c-act small" href="{% curl 'report_new' 'post' card.public_id %}">{% translate "Report" %}</a>{% endif %}
   </footer>
 </article>

@@ -381,3 +381,72 @@ class Message(models.Model):
 
     def __str__(self):
         return f"message {self.pk}"
+
+
+class ReportReason(models.TextChoices):
+    OFFENSIVE = "offensive", "Offensive or abusive"
+    NUDITY = "nudity", "Nudity or sexual content"
+    VIOLENCE = "violence", "Violence"
+    SPAM = "spam", "Spam"
+    NO_CONSENT = "in_this_video_without_consent", "I am in this video and did not agree"
+    OTHER = "other", "Something else"
+
+
+class ReportOutcome(models.TextChoices):
+    DISMISSED = "dismissed", "Dismissed"
+    POST_HIDDEN = "post_hidden", "Post hidden"
+    POST_RESTORED = "post_restored", "Post restored"
+    POSTING_STOPPED = "posting_stopped", "Person stopped from posting"
+    PERSON_REMOVED = "person_removed", "Person removed from the community"
+
+
+class Report(models.Model):
+    """
+    Somebody reports a post, a message sent to them, or a person. Only platform staff
+    read reports; the gym owner is never involved.
+    """
+
+    reporter = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="reports_made")
+    post = models.ForeignKey(
+        Post, null=True, blank=True, on_delete=models.CASCADE, related_name="reports"
+    )
+    message = models.ForeignKey(
+        Message, null=True, blank=True, on_delete=models.SET_NULL, related_name="reports"
+    )
+    profile = models.ForeignKey(
+        Profile, null=True, blank=True, on_delete=models.CASCADE, related_name="reports_about"
+    )
+    # The words of a reported message, kept so the report can still be read if the
+    # message is later wiped.
+    message_text = models.CharField(max_length=1000, blank=True)
+    reason = models.CharField(max_length=30, choices=ReportReason.choices)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    outcome = models.CharField(max_length=20, choices=ReportOutcome.choices, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["reporter", "post"],
+                condition=models.Q(post__isnull=False),
+                name="one_post_report",
+            ),
+            models.UniqueConstraint(
+                fields=["reporter", "message"],
+                condition=models.Q(message__isnull=False),
+                name="one_message_report",
+            ),
+            models.UniqueConstraint(
+                fields=["reporter", "profile"],
+                condition=models.Q(profile__isnull=False),
+                name="one_profile_report",
+            ),
+        ]
+
+    def __str__(self):
+        return f"report {self.pk}"

@@ -1,0 +1,18 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Reports · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div>
+    <h1>Community reports</h1>
+    <p class="muted">Posts, messages and people reported in the community. Gym owners do not see these.</p>
+  </div>
+  <a class="btn" href="?{% if not done %}done=1{% endif %}">{% if done %}Show open reports{% else %}Show resolved reports{% endif %}</a></div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">When</th><th scope="col">About</th><th scope="col">Reason</th><th scope="col">Reported by</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+    <tbody>{% for r in rows %}
+      <tr><td>{{ r.created_at|date:"j M H:i" }}</td>
+        <td>{% if r.post %}Post by @{{ r.post.author.username }}{% elif r.message %}Message from @{{ r.message.sender.username|default:"a person" }}{% elif r.profile %}Person @{{ r.profile.username }}{% endif %}</td>
+        <td>{{ r.get_reason_display }}</td><td>@{{ r.reporter.username }}</td>
+        <td><a class="btn btn-small" href="{% url 'platformadmin:report_detail' r.pk %}">Open</a></td></tr>
+    {% empty %}<tr><td colspan="5" class="muted">Nothing here.</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+{% endblock %}

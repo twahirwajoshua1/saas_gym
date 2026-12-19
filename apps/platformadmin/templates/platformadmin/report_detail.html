@@ -1,0 +1,33 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Report · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Report {{ report.pk }}</h1>
+    <p class="muted"><a href="{% url 'platformadmin:report_list' %}">← All reports</a></p></div></div>
+  <div class="card stack">
+    <p><strong>Reason:</strong> {{ report.get_reason_display }}{% if report.note %}<br><strong>Note:</strong> {{ report.note }}{% endif %}<br>
+      <strong>Reported by:</strong> @{{ report.reporter.username }} on {{ report.created_at|date:"j M Y H:i" }}</p>
+    {% if report.post %}
+      <h2>The post, by @{{ report.post.author.username }}{% if report.post.hidden_at %} (hidden: {{ report.post.hidden_reason }}){% endif %}</h2>
+      <p>{{ report.post.text|linebreaksbr }}</p>
+      {% if report.post.link_url %}<p class="muted">Link: {{ report.post.link_url }}</p>{% endif %}
+    {% elif report.message_text %}
+      <h2>The message{% if report.message.sender.username %}, from @{{ report.message.sender.username }}{% endif %}</h2>
+      <p>{{ report.message_text|linebreaksbr }}</p>
+    {% elif report.profile %}
+      <h2>The person: @{{ report.profile.username }}</h2><p>{{ report.profile.about }}</p>
+    {% endif %}
+    {% if report.resolved_at %}
+      <p><strong>Resolved</strong> {{ report.resolved_at|date:"j M Y H:i" }}: {{ report.get_outcome_display }}</p>
+    {% endif %}
+    <form method="post" action="{% url 'platformadmin:report_act' report.pk %}" class="form-row">
+      {% csrf_token %}
+      <button class="btn" name="action" value="dismiss" type="submit">Dismiss</button>
+      {% if report.post %}
+        {% if report.post.hidden_at %}<button class="btn" name="action" value="restore" type="submit">Restore post</button>
+        {% else %}<button class="btn" name="action" value="hide" type="submit">Hide post</button>{% endif %}
+      {% endif %}
+      <button class="btn" name="action" value="stop" type="submit">Stop this person posting</button>
+      <button class="btn btn-danger" name="action" value="remove" type="submit">Remove this person from the community</button>
+    </form>
+  </div>
+{% endblock %}

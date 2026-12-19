@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load platform_menu %}
 {% comment %}Layout for platform staff pages: a simple top bar and the page.{% endcomment %}
 {% block body %}
   <header class="platform-bar">
@@ -8,6 +9,7 @@
       <a href="{% url 'platformadmin:company_list' %}">Companies</a>
       <a href="{% url 'platformadmin:account_list' %}">Accounts</a>
       <a href="{% url 'platformadmin:sign_in_log' %}">Sign-in log</a>
+      <a href="{% url 'platformadmin:report_list' %}">Reports{% open_reports as waiting %}{% if waiting %} ({{ waiting }}){% endif %}</a>
       <a href="{% url 'admin:index' %}">Database admin</a>
       <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button type="submit" class="link-button">Sign out</button></form>
     </nav>

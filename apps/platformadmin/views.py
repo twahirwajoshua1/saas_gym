@@ -14,6 +14,7 @@ from django.views.decorators.http import require_POST
 from apps.accounts import services as accounts
 from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
+from apps.community import moderation
 from apps.corporate import services as corporate
 from apps.corporate.models import Company, CompanyOfficer, CompanyRequest
 from apps.gyms.models import Branch, Gym
@@ -428,3 +429,47 @@ def account_update(request, user_id):
     else:
         messages.success(request, "Saved.")
     return redirect("platformadmin:account_detail", user_id=account.pk)
+
+
+@platform_staff_required
+def report_list(request):
+    done = request.GET.get("done") == "1"
+    return render(
+        request,
+        "platformadmin/report_list.html",
+        {"rows": moderation.reports_list(request.user, show_resolved=done), "done": done},
+    )
+
+
+@platform_staff_required
+def report_detail(request, report_id):
+    report = get_object_or_404(moderation.Report, pk=report_id)
+    return render(
+        request,
+        "platformadmin/report_detail.html",
+        {"report": moderation.one_report(request.user, report.pk)},
+    )
+
+
+@platform_staff_required
+@require_POST
+def report_act(request, report_id):
+    """One button on a report: dismiss, hide, restore, stop posting, or remove the person."""
+    report = get_object_or_404(moderation.Report, pk=report_id)
+    actions = {
+        "dismiss": moderation.dismiss,
+        "hide": moderation.hide_post,
+        "restore": moderation.restore_post,
+        "stop": moderation.stop_posting,
+        "remove": moderation.remove_person,
+    }
+    action = actions.get(request.POST.get("action", ""))
+    if action is None:
+        raise PermissionDenied("Unknown action.")
+    try:
+        action(request.user, report)
+    except InvalidDetails:
+        messages.error(request, "That action does not apply to this report.")
+        return redirect("platformadmin:report_detail", report_id=report.pk)
+    messages.success(request, "Done.")
+    return redirect("platformadmin:report_list")

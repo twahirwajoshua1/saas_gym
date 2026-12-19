@@ -18,9 +18,18 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import challenges, images, posts, social
+from apps.community import challenges, images, moderation, posts, social
 from apps.community import services as community
-from apps.community.models import Post, PostKind, Profile, Topic, Unit, WitnessRequest
+from apps.community.models import (
+    Message,
+    Post,
+    PostKind,
+    Profile,
+    ReportReason,
+    Topic,
+    Unit,
+    WitnessRequest,
+)
 from apps.core import tenant_db
 from apps.corporate import services as corporate
 from apps.corporate.models import Employee
@@ -189,6 +198,15 @@ def _problem(error: InvalidDetails) -> str:
         ("message", "waiting"): _("You can write again once they accept your message."),
         ("message", "no_request"): _("There is no message request to answer."),
         ("message", "invalid"): _("That message could not be sent."),
+        ("text", "blocked"): _("Please leave out rude or abusive words."),
+        ("message", "blocked"): _("Please leave out rude or abusive words."),
+        ("username", "blocked"): _("Please pick a name without rude or abusive words."),
+        ("about", "blocked"): _("Please leave out rude or abusive words."),
+        ("place", "blocked"): _("Please leave out rude or abusive words."),
+        ("note", "blocked"): _("Please leave out rude or abusive words."),
+        ("report", "already"): _("You have already reported this. Thank you."),
+        ("report", "invalid"): _("That cannot be reported."),
+        ("reason", "invalid"): _("Pick a reason."),
         ("trainer", "not_a_coach"): _("You can follow coaches only."),
         ("trainer", "yourself"): _("You cannot follow yourself."),
     }
@@ -859,3 +877,51 @@ def request_answer(request, actor, username):
     if request.POST.get("answer") == "accept":
         return redirect(_url(actor, "thread", other.username))
     return redirect(_url(actor, "inbox"))
+
+
+# --- Reporting ---------------------------------------------------------------------------------
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def report_new(request, actor, what, ref):
+    """Report a post, a message sent to me, or a person. Staff read it; the gym never sees it."""
+    target = {}
+    if what == "post":
+        target["post"] = get_object_or_404(Post, public_id=ref)
+        label = _("this post")
+    elif what == "person":
+        target["profile"] = _person(ref)
+        label = f"@{ref}"
+    elif what == "message":
+        target["message"] = get_object_or_404(Message, pk=ref, recipient=actor.profile)
+        label = _("this message")
+    else:
+        raise Http404("Nothing to report.")
+    error = ""
+    if request.method == "POST":
+        try:
+            moderation.report(
+                actor.profile,
+                reason=request.POST.get("reason", ""),
+                note=request.POST.get("note", ""),
+                **target,
+            )
+        except InvalidDetails as problem:
+            error = _problem(problem)
+            if (problem.field, problem.reason) == ("report", "already"):
+                messages.info(request, error)
+                return redirect(_url(actor, "home"))
+        else:
+            messages.success(request, _("Thank you. Our team will look at it."))
+            return redirect(_url(actor, "home"))
+    return show(
+        request,
+        actor,
+        "community/report_new.html",
+        tab="home",
+        error=error,
+        label=label,
+        reasons=ReportReason.choices,
+        picked=request.POST,
+    )

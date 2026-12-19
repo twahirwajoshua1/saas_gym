@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.billing import services as billing
+from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
     CrewLink,
     CrewStatus,
@@ -198,6 +199,8 @@ def clean_username(text: str) -> str:
         raise InvalidDetails("username", "invalid")
     if username in RESERVED_USERNAMES:
         raise InvalidDetails("username", "reserved")
+    if contains_blocked_word(username):
+        raise InvalidDetails("username", "blocked")
     return username
 
 
@@ -246,6 +249,8 @@ def set_about(profile: Profile, about: str) -> Profile:
     text = " ".join((about or "").split())
     if len(text) > ABOUT_MAX:
         raise InvalidDetails("about", "too_long")
+    if contains_blocked_word(text):
+        raise InvalidDetails("about", "blocked")
     profile.about = text
     profile.save(update_fields=["about"])
     return profile

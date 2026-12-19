@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.community import posts
 from apps.community import services as community
+from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
     Conversation,
     ConversationStatus,
@@ -127,7 +128,7 @@ def crew_requests_for(profile: Profile) -> list[Profile]:
 def create_meetup(profile: Profile, *, topic: str, text: str, starts_at, place: str) -> Post:
     community.require_taking_part(profile)
     place = " ".join((place or "").split())
-    if not place or len(place) > 80:
+    if not place or len(place) > 80 or contains_blocked_word(place):
         raise InvalidDetails("place", "invalid")
     if starts_at is None or starts_at <= timezone.now():
         raise InvalidDetails("starts_at", "invalid")
@@ -164,6 +165,8 @@ def join_meetup(profile: Profile, post: Post, note: str = "") -> MeetupJoin:
     note = " ".join((note or "").split())
     if len(note) > NOTE_MAX:
         raise InvalidDetails("note", "too_long")
+    if contains_blocked_word(note):
+        raise InvalidDetails("note", "blocked")
     joined, _ = MeetupJoin.objects.update_or_create(
         profile=profile, post=post, defaults={"note": note}
     )
@@ -216,6 +219,8 @@ def send_message(me: Profile, other: Profile, text: str) -> Message:
         raise InvalidDetails("message", "empty")
     if len(text) > MESSAGE_MAX:
         raise InvalidDetails("message", "too_long")
+    if contains_blocked_word(text):
+        raise InvalidDetails("message", "blocked")
     way = can_send(me, other)
     if way == "wait":
         raise InvalidDetails("message", "waiting")

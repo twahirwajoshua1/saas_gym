@@ -49,6 +49,7 @@ PAGES = [
     ("meetup_join", "posts/<uuid:public_id>/join/", views.meetup_join),
     ("inbox", "messages/", views.inbox),
     ("thread", "messages/<str:username>/", views.thread),
+    ("report_new", "report/<str:what>/<str:ref>/", views.report_new),
     ("request_answer", "messages/<str:username>/answer/", views.request_answer),
 ]
 

@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.community import images
 from apps.community import services as community
+from apps.community.blocked_words import contains_blocked_word
 from apps.community.links import Link, parse_link
 from apps.community.models import (
     Follow,
@@ -43,6 +44,8 @@ def _clean_text(text: str) -> str:
     text = (text or "").replace("\r\n", "\n").strip()
     if len(text) > TEXT_MAX:
         raise InvalidDetails("text", "too_long")
+    if contains_blocked_word(text):
+        raise InvalidDetails("text", "blocked")
     return text
 
 

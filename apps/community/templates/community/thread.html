@@ -12,7 +12,7 @@
         <button class="p-btn" name="answer" value="ignore" type="submit">{% translate "Ignore" %}</button></form>
     {% endif %}
     <ul class="c-thread">{% for m in thread_messages %}
-      <li class="{% if m.sender_id == profile.pk %}mine{% else %}theirs{% endif %}">{{ m.text|linebreaksbr }}<small class="muted"> {{ m.sent_at|date:"j M H:i" }}</small></li>
+      <li class="{% if m.sender_id == profile.pk %}mine{% else %}theirs{% endif %}">{{ m.text|linebreaksbr }}<small class="muted"> {{ m.sent_at|date:"j M H:i" }}{% if m.sender_id != profile.pk %} · <a href="{% curl 'report_new' 'message' m.pk %}">{% translate "Report" %}</a>{% endif %}</small></li>
     {% empty %}<li class="muted">{% translate "Say hello." %}</li>{% endfor %}</ul>
     {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
     {% if not can_take_part %}
