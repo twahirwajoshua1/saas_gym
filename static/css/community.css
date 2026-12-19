@@ -42,3 +42,8 @@
 .c-board li:first-child { border-top: 0; }
 .c-rank { width: 26px; height: 26px; border-radius: 50%; background: var(--p-raised); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8rem; }
 .c-figs { font-size: .78rem; text-align: right; font-weight: 600; }
+.c-meet { margin: 0; font-weight: 600; }
+.c-thread { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.c-thread li { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--p-raised); overflow-wrap: anywhere; }
+.c-thread li.mine { align-self: flex-end; background: var(--p-ok-bg); }
+.c-thread small { display: block; font-size: .7rem; }

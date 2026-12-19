@@ -142,6 +142,9 @@ class Post(models.Model):
     unit = models.CharField(max_length=7, choices=Unit.choices, blank=True)
     higher_is_better = models.BooleanField(default=True)
     ends_on = models.DateField(null=True, blank=True)
+    # A meet-up has a start time and a place (a gym's name or free text).
+    starts_at = models.DateTimeField(null=True, blank=True)
+    place = models.CharField(max_length=80, blank=True)
     # An entry answers one challenge and carries a result.
     challenge = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="entries"
@@ -290,3 +293,91 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"{self.kind} for {self.recipient_id}"
+
+
+class CrewStatus(models.TextChoices):
+    PENDING = "pending", "Pending"
+    ACCEPTED = "accepted", "Accepted"
+
+
+class CrewLink(models.Model):
+    """A crew request, and once accepted a two-way link. At most 21 accepted per person."""
+
+    from_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crew_sent")
+    to_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crew_received")
+    status = models.CharField(max_length=10, choices=CrewStatus.choices, default=CrewStatus.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["from_profile", "to_profile"], name="one_crew_request"),
+            models.CheckConstraint(
+                condition=~models.Q(from_profile=models.F("to_profile")), name="crew_not_self"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.from_profile_id} -> {self.to_profile_id}"
+
+
+class MeetupJoin(models.Model):
+    """ "I'm in" for a meet-up, with an optional note of up to 100 characters."""
+
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="meetup_joins")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="joins")
+    note = models.CharField(max_length=100, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["profile", "post"], name="one_join")]
+
+    def __str__(self):
+        return f"{self.profile_id} in {self.post_id}"
+
+
+class ConversationStatus(models.TextChoices):
+    REQUEST = "request", "Request"
+    ACCEPTED = "accepted", "Accepted"
+    IGNORED = "ignored", "Ignored"
+
+
+class Conversation(models.Model):
+    """
+    The state of messaging between two people who are not in each other's crew.
+    `requester` sent the first message. `person_low` is the lower profile id, so a
+    pair has exactly one row.
+    """
+
+    person_low = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    person_high = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    requester = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    status = models.CharField(
+        max_length=10, choices=ConversationStatus.choices, default=ConversationStatus.REQUEST
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["person_low", "person_high"], name="one_conversation")
+        ]
+
+    def __str__(self):
+        return f"{self.person_low_id}/{self.person_high_id}"
+
+
+class Message(models.Model):
+    sender = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="messages_sent")
+    recipient = models.ForeignKey(
+        Profile, on_delete=models.CASCADE, related_name="messages_received"
+    )
+    text = models.CharField(max_length=1000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["sent_at", "id"]
+        indexes = [models.Index(fields=["recipient", "read_at"])]
+
+    def __str__(self):
+        return f"message {self.pk}"

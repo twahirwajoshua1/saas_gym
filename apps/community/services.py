@@ -13,11 +13,19 @@ from datetime import date
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.billing import services as billing
-from apps.community.models import GymLink, Notification, Profile, ProfileKind
+from apps.community.models import (
+    CrewLink,
+    CrewStatus,
+    GymLink,
+    Notification,
+    Profile,
+    ProfileKind,
+)
 from apps.core import tenant_db
 from apps.corporate.models import Contract, ContractStatus, Employee
 from apps.gyms.districts import DISTRICTS
@@ -298,8 +306,13 @@ def parse_point(latitude: str, longitude: str) -> tuple[float, float] | None:
 
 
 def crew_ids(profile: Profile) -> set[int]:
-    """The profiles in somebody's crew. Crews arrive in stage 4; until then nobody has one."""
-    return set()
+    """The profiles in somebody's crew (accepted links, either direction)."""
+    found = set()
+    for sender, receiver in CrewLink.objects.filter(
+        Q(from_profile=profile) | Q(to_profile=profile), status=CrewStatus.ACCEPTED
+    ).values_list("from_profile_id", "to_profile_id"):
+        found.add(receiver if sender == profile.pk else sender)
+    return found
 
 
 def notify(recipient: Profile, kind: str, text: str, link_name: str = "", link_arg: str = ""):

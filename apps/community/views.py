@@ -13,11 +13,12 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import challenges, images, posts
+from apps.community import challenges, images, posts, social
 from apps.community import services as community
 from apps.community.models import Post, PostKind, Profile, Topic, Unit, WitnessRequest
 from apps.core import tenant_db
@@ -175,6 +176,19 @@ def _problem(error: InvalidDetails) -> str:
         ("post", "cannot_verify"): _("A coach can verify a record or a challenge entry."),
         ("post", "not_verified_by_you"): _("You have not verified that post."),
         ("event", "invalid"): _("That did not work."),
+        ("crew", "you_are_full"): _("Your crew is full. A crew has at most 21 people."),
+        ("crew", "they_are_full"): _("That person's crew is full."),
+        ("crew", "no_request"): _("There is no request to answer."),
+        ("crew", "invalid"): _("That did not work."),
+        ("place", "invalid"): _("Say where you will meet, in up to 80 characters."),
+        ("starts_at", "invalid"): _("Pick a day and time that is still to come."),
+        ("note", "too_long"): _("Keep the note to 100 characters."),
+        ("post", "meetup_over"): _("That meet-up has already started."),
+        ("message", "empty"): _("Write a message first."),
+        ("message", "too_long"): _("Keep a message to 1,000 characters."),
+        ("message", "waiting"): _("You can write again once they accept your message."),
+        ("message", "no_request"): _("There is no message request to answer."),
+        ("message", "invalid"): _("That message could not be sent."),
         ("trainer", "not_a_coach"): _("You can follow coaches only."),
         ("trainer", "yourself"): _("You cannot follow yourself."),
     }
@@ -342,6 +356,10 @@ def post(request, actor, public_id):
     if card.kind in (PostKind.RECORD, PostKind.ENTRY):
         extra["can_verify"] = challenges.can_verify(mine, card)
         extra["verified_by_me"] = card.verified_by is not None and card.verified_by.pk == mine.pk
+    if card.kind == PostKind.MEETUP:
+        extra["joins"] = social.joins_for(card)
+        extra["joined"] = social.has_joined(mine, card)
+        extra["meetup_over"] = card.starts_at <= timezone.now()
     if card.kind == PostKind.RECORD and card.author_id == mine.pk:
         extra["coaches"] = challenges.coaches_for(mine)
     return show(
@@ -444,6 +462,8 @@ def _person_page(request, actor, other):
         person=other,
         own=own,
         following=other.is_trainer and posts.is_following(actor.profile, other),
+        crew_state=None if own else social.crew_state(actor.profile, other),
+        crew_size=social.crew_count(other) if own else None,
         cards=cards,
         embeds=posts.embed_kinds(cards),
         next=request.get_full_path(),
@@ -691,3 +711,151 @@ def notifications(request, actor):
     shown = list(rows)
     community.mark_notifications_read(actor.profile)
     return show(request, actor, "community/notifications.html", tab="home", rows=shown)
+
+
+# --- Crew, meet-ups, messages ----------------------------------------------------------------
+
+
+def _person(username):
+    return get_object_or_404(Profile, username=username, removed_at__isnull=True)
+
+
+@community_page
+@require_GET
+def crew(request, actor):
+    return show(
+        request,
+        actor,
+        "community/crew.html",
+        tab="me",
+        members_list=social.crew_of(actor.profile),
+        requests_list=social.crew_requests_for(actor.profile),
+        crew_max=social.CREW_MAX,
+    )
+
+
+@community_page
+@require_POST
+def crew_ask(request, actor, username):
+    try:
+        social.request_crew(actor.profile, _person(username))
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    else:
+        messages.success(request, _("Done."))
+    return _back(request, actor)
+
+
+@community_page
+@require_POST
+def crew_answer(request, actor, username):
+    other = _person(username)
+    try:
+        if request.POST.get("answer") == "accept":
+            social.accept_crew(actor.profile, other)
+            messages.success(request, _("They are in your crew."))
+        else:
+            social.decline_crew(actor.profile, other)
+            messages.success(request, _("Done."))
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    return _back(request, actor)
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def meetup_new(request, actor):
+    from datetime import datetime
+
+    error = ""
+    if request.method == "POST":
+        try:
+            try:
+                when = datetime.fromisoformat(request.POST.get("starts_at", ""))
+                when = timezone.make_aware(when) if timezone.is_naive(when) else when
+            except ValueError:
+                when = None
+            made = social.create_meetup(
+                actor.profile,
+                topic=request.POST.get("topic", ""),
+                text=request.POST.get("text", ""),
+                starts_at=when,
+                place=request.POST.get("place", ""),
+            )
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            messages.success(request, _("Meet-up shared."))
+            return redirect(_url(actor, "post", made.public_id))
+    return show(
+        request,
+        actor,
+        "community/meetup_new.html",
+        tab="home",
+        error=error,
+        topics=Topic.choices,
+        picked=request.POST,
+    )
+
+
+@community_page
+@require_POST
+def meetup_join(request, actor, public_id):
+    target = get_object_or_404(Post, public_id=public_id)
+    try:
+        if request.POST.get("leave"):
+            social.leave_meetup(actor.profile, target)
+            messages.success(request, _("You are not coming. Thanks for telling people."))
+        else:
+            social.join_meetup(actor.profile, target, request.POST.get("note", ""))
+            messages.success(request, _("You are in."))
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    return redirect(_url(actor, "post", target.public_id))
+
+
+@community_page
+@require_GET
+def inbox(request, actor):
+    return show(request, actor, "community/inbox.html", tab="me", box=social.inbox(actor.profile))
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def thread(request, actor, username):
+    other = _person(username)
+    if other.pk == actor.profile.pk:
+        raise Http404("No such person.")
+    error = ""
+    if request.method == "POST":
+        try:
+            social.send_message(actor.profile, other, request.POST.get("text", ""))
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            return redirect(_url(actor, "thread", other.username))
+    return show(
+        request,
+        actor,
+        "community/thread.html",
+        tab="me",
+        other=other,
+        thread_messages=social.thread(actor.profile, other),
+        way=social.can_send(actor.profile, other),
+        asking=social.request_from(actor.profile, other),
+        error=error,
+    )
+
+
+@community_page
+@require_POST
+def request_answer(request, actor, username):
+    other = _person(username)
+    try:
+        social.answer_request(actor.profile, other, accept=request.POST.get("answer") == "accept")
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+        return redirect(_url(actor, "inbox"))
+    if request.POST.get("answer") == "accept":
+        return redirect(_url(actor, "thread", other.username))
+    return redirect(_url(actor, "inbox"))

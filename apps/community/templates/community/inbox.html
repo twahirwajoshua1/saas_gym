@@ -1,0 +1,20 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'me' %}">← {% translate "Me" %}</a>
+  {% if box.requests %}
+    <div class="p-card">
+      <h2>{% translate "Message requests" %}</h2>
+      <ul class="p-list">{% for r in box.requests %}
+        <li><a href="{% curl 'thread' r.person.username %}"><strong>@{{ r.person.username }}</strong><br><small class="muted">{{ r.last.text|truncatechars:60 }}</small></a></li>
+      {% endfor %}</ul>
+    </div>
+  {% endif %}
+  <div class="p-card">
+    <h1>{% translate "Messages" %}</h1>
+    <ul class="p-list">{% for r in box.people %}
+      <li><a href="{% curl 'thread' r.person.username %}"><strong>@{{ r.person.username }}</strong><br><small class="muted">{{ r.last.text|truncatechars:60 }}</small></a>
+        {% if r.unread %}<span class="c-new">{{ r.unread }}</span>{% endif %}</li>
+    {% empty %}<li class="muted">{% translate "No messages yet." %}</li>{% endfor %}</ul>
+  </div>
+{% endblock %}

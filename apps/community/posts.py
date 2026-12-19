@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Case, Count, Exists, IntegerField, OuterRef, Q, Value, When
 from django.utils import timezone
 
 from apps.community import images
@@ -188,7 +188,15 @@ def feed(
         raise InvalidDetails("feed", "invalid")
     posts = visible_posts()
     if which == "following":
-        posts = posts.filter(author_id__in=following_ids(profile))
+        posts = posts.filter(author_id__in=following_ids(profile)).annotate(
+            upcoming=Case(
+                When(kind=PostKind.MEETUP, starts_at__gt=timezone.now(), then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        # Meet-ups still to come go first, soonest first; then everything else, newest first.
+        posts = posts.order_by("upcoming", "starts_at", "-created_at", "-id")
     elif which == "gym":
         mine = community.linked_gym_ids(profile)
         posts = posts.filter(author__gym_links__gym_id__in=mine).distinct()

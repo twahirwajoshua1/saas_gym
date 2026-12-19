@@ -10,6 +10,20 @@
       <button class="p-btn" type="submit">{% translate "Mark as done" %}</button></form>
   {% endif %}
 
+  {% if card.kind == "meetup" %}
+    <div class="p-card">
+      <h2>{% blocktranslate count n=joins|length %}{{ n }} person is in{% plural %}{{ n }} people are in{% endblocktranslate %}</h2>
+      <ul class="p-list">{% for j in joins %}<li><span><a href="{% curl 'person' j.profile.username %}">@{{ j.profile.username }}</a>{% if j.note %}<br><small class="muted">{{ j.note }}</small>{% endif %}</span></li>{% endfor %}</ul>
+      {% if not meetup_over and can_take_part %}
+        <form method="post" action="{% curl 'meetup_join' card.public_id %}" class="c-form">{% csrf_token %}
+          {% if not joined %}<input class="p-input" name="note" maxlength="100" aria-label="{% translate 'A short note' %}" placeholder="{% translate 'A short note (optional)' %}">
+            <button class="p-btn p-btn-main" type="submit">{% translate "I'm in" %}</button>
+          {% else %}<input type="hidden" name="leave" value="1"><button class="p-btn" type="submit">{% translate "I can't come" %}</button>{% endif %}
+        </form>
+      {% elif meetup_over %}<p class="small muted">{% translate "This meet-up has started." %}</p>{% endif %}
+    </div>
+  {% endif %}
+
   {% if card.kind == "challenge" %}
     <div class="p-card">
       <h2>{% translate "Leaderboard" %}</h2>

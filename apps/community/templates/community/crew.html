@@ -1,0 +1,25 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'me' %}">← {% translate "Me" %}</a>
+  {% if requests_list %}
+    <div class="p-card">
+      <h2>{% translate "Asking to join your crew" %}</h2>
+      <ul class="p-list">{% for p in requests_list %}
+        <li><a href="{% curl 'person' p.username %}"><strong>@{{ p.username }}</strong></a>
+          <form method="post" action="{% curl 'crew_answer' p.username %}" class="c-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button class="p-btn p-btn-main" name="answer" value="accept" type="submit">{% translate "Accept" %}</button>
+            <button class="p-btn" name="answer" value="decline" type="submit">{% translate "Decline" %}</button></form></li>
+      {% endfor %}</ul>
+    </div>
+  {% endif %}
+  <div class="p-card">
+    <h1>{% blocktranslate with n=members_list|length max=crew_max %}My crew ({{ n }} of {{ max }}){% endblocktranslate %}</h1>
+    <ul class="p-list">{% for p in members_list %}
+      <li><span><a href="{% curl 'person' p.username %}"><strong>@{{ p.username }}</strong></a></span>
+        <span><a class="small" href="{% curl 'thread' p.username %}">{% translate "Message" %}</a>
+        <form method="post" action="{% curl 'crew_answer' p.username %}" class="c-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="p-link" name="answer" value="remove" type="submit">{% translate "Remove" %}</button></form></span></li>
+    {% empty %}<li class="muted">{% translate "Nobody yet. Open a profile and tap Add to my crew." %}</li>{% endfor %}</ul>
+  </div>
+{% endblock %}

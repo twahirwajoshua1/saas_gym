@@ -14,4 +14,5 @@ def curl(context, name, *args):
     kind = context["ck"]
     token = context.get("ct")
     route = f"community:{kind}_{name}"
+    args = [a for a in args if a != ""]
     return reverse(route, args=([token] if kind != "s" else []) + list(args))

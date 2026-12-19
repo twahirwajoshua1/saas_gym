@@ -19,6 +19,7 @@
   {% if can_take_part %}
     <a class="p-btn p-btn-main" href="{% curl 'post_new' %}">{% translate "Share something" %}</a>
     <a class="p-btn" href="{% curl 'challenge_new' %}">{% translate "Start a challenge" %}</a>
+    <a class="p-btn" href="{% curl 'meetup_new' %}">{% translate "Plan a meet-up" %}</a>
   {% endif %}
   {% if profile.is_trainer %}<a class="p-btn" href="{% curl 'witness_list' %}">{% translate "Asked to witness" %}</a>{% endif %}
   {% for card in cards %}{% include "community/_post.html" %}

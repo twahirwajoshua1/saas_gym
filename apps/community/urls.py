@@ -42,6 +42,14 @@ PAGES = [
     ("post_seen", "posts/<uuid:public_id>/seen/", views.post_seen),
     ("stats", "stats/", views.stats),
     ("notifications", "notifications/", views.notifications),
+    ("crew", "crew/", views.crew),
+    ("crew_ask", "people/<str:username>/crew/", views.crew_ask),
+    ("crew_answer", "people/<str:username>/crew/answer/", views.crew_answer),
+    ("meetup_new", "meetups/new/", views.meetup_new),
+    ("meetup_join", "posts/<uuid:public_id>/join/", views.meetup_join),
+    ("inbox", "messages/", views.inbox),
+    ("thread", "messages/<str:username>/", views.thread),
+    ("request_answer", "messages/<str:username>/answer/", views.request_answer),
 ]
 
 PREFIXES = {
