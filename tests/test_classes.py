@@ -437,6 +437,20 @@ def test_a_member_books_from_their_card_and_the_desk_sees_who_is_coming(
     assert services.places_left(session) == 2
 
 
+def test_a_member_with_a_booked_class_still_opens_their_card(
+    classes_on, session, monthly_member, client
+):
+    """The card lists a reminder for a class booked for the next two days; it must not crash."""
+    token = _card(monthly_member, classes_on)
+    client.post(reverse("memberapp:card_book", args=[token, session.public_id]))
+
+    card = client.get(reverse("memberapp:card", args=[token]))
+    notices = client.get(reverse("memberapp:notices", args=[token]))
+
+    assert card.status_code == 200 and notices.status_code == 200
+    assert "Reminder: Aerobics" in notices.content.decode()
+
+
 def test_a_member_books_a_trainer_from_their_card(
     classes_on, trainer, branch, monthly_member, client
 ):

@@ -40,6 +40,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     taps it. Should the company ever be billed for someone who already paid
     their own membership for that facility? Undecided; today it is the
     person's choice at the desk.
+    DECIDED 2026-12-19: when both cover the visit, the person chooses at the desk and at the entrance tablet: my package or the company.
 16. **The default terms and privacy notice** (`apps/members/terms.py`) that
     people agree to when joining on their phone. A plain starting point
     written by us; a lawyer should check it before real gyms rely on it.
@@ -49,6 +50,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     2 visits suggested (today's default is 1). Set by each gym?
 19. **Build order** for the joining plan: join page first, then discounts,
     brand settings, partner perks. Confirm before starting.
+    DECIDED 2026-12-19: all four parts are built; question closed.
 20. **Can an offer and a reward add up?** Today the bigger one wins and the
     other is not spent (decision 0042). Should a member ever get both?
 21. **Partner deals for the whole platform.** Today each gym writes its own.
@@ -57,13 +59,16 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     needs WhatsApp's paid business service, set up for each gym. Decide with
     the co-founders whether to buy it. Until then, Accept shows a "Send receipt
     on WhatsApp" button that opens the gym's own WhatsApp with the message written.
+    DECIDED 2026-12-19: no paid automatic sending. We help each gym set up the free WhatsApp Business app and its tools; the button stays.
 23. **What a class costs for somebody without a package.** Today it is the day
     price of the facility with the same name (Aerobics class, Aerobics day
     price). Should the owner set the price on the class itself instead?
+    DECIDED 2026-12-19: the owner sets the session price on each class; a walk-in without a package pays it.
 24. **A gym's own web address.** Each gym's public page is at
     `/g/<short address>` on our domain. Should a gym be able to point its own
     domain (for example `uptownngym.rw`) at it, and is that a paid extra? It needs
     DNS and a certificate per gym.
+    DECIDED 2026-12-19: keep the address on our domain. Offer a free one-page gym website from the public page. Own domain stays a possible paid extra later.
 25. **An AI assistant inside the product.** Ideas: a receptionist helper that
     drafts follow-up messages (she sends them herself from the gym's own
     WhatsApp), an owner advisor, and a trainer/nutritionist for members.
@@ -79,14 +84,17 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     Before real gyms' members see it, who reviews it (a qualified trainer or
     nutritionist?), who writes the real tutorials, and who is responsible if a
     tip is wrong?
+    DECIDED 2026-12-19: coaches, and the gym itself (owner picks which staff may post for it), can post. Experts sign up openly and apply for a verified badge (profession plus proof, checked by platform staff). Who writes and checks the content is the poster's own responsibility; the badge shows who is verified.
 27. **The email address the system sends from and to.** Report alerts (and
     any other email) need a real mailbox to send from, for example one on
     edcldesignsolution.com, and an address that receives the admin alerts.
     Joshua will share it after deciding with the co-founders. Until then, reports
     show only in the admin's notification space; no email is pretended.
+    DECIDED 2026-12-19: alert addresses are managed in the app by platform staff. The sending mailbox login stays in the server's .env.
 28. **Under-18s in the community.** Treated like everyone for now (posting,
     being seen nationwide). Revisit once real members use it: teen protections,
     parent consent, limits. See `docs/plans/community.md`.
+    DECIDED 2026-12-19: no limits for under-18s; nothing in a gym is non-public. Keep as is.
 29. **A store app (App Store / Play Store).** Deferred by Joshua on 2026-12-19
     until enough users ask for it; no fees with no users. Cost when it comes: Apple
     US$99 a year, Google US$25 once, a cloud build service (no Mac needed; free tier
@@ -98,6 +106,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     sending reminders. The idea is Windows' built-in Task Scheduler running one
     nightly command. Joshua wants this discussed in detail first: what runs, when,
     under which account, and what happens if a run fails.
+    DECIDED 2026-12-19: Windows Task Scheduler runs one nightly command, safe to run twice, each run recorded, admin warned if no success in 26 hours.
 31. **Streak targets, bonuses and promotions.** The community streak mechanism is
     built with placeholders (2 visits a week, badges at 4, 12, 52 weeks, no
     rewards). What the real targets are, and whether streaks earn bonuses,
@@ -106,7 +115,9 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     against the crew of each of my crew members (a crew is a person plus their
     crew). The community has no named, shared crews, so there is no other fair
     way to compare yet. Does he want named teams instead?
+    DECIDED 2026-12-19: crew against crew is dropped. Crews become named groups with their own chat (up to 5 crews each, 21 people per crew, creator is admin, anyone may leave).
 33. **Back-dating visits.** A visit is added to a person's community record only
     if they already had a community profile when they checked in. Visits from
     before they first opened Community are not counted. Should past check-ins
     count too?
+    DECIDED 2026-12-19: no back-dating. Visits from before someone joined Community are not counted.

@@ -26,7 +26,7 @@ COOKIE = "gymos_card"
 COOKIE_AGE = 5 * 365 * 24 * 3600
 PRIVATE_HEADERS = {
     "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "X-Robots-Tag": "noindex, nofollow",
 }
 

@@ -122,7 +122,7 @@ def test_the_card_page_shows_status_qr_balance_and_receipts(client, member, toke
     # Money is on its own Payments page now, not on the membership screen.
     assert "Still to pay" not in page and "RCT-000001" not in page
     assert response["Cache-Control"] == "no-store"
-    assert response["Referrer-Policy"] == "no-referrer"
+    assert response["Referrer-Policy"] == "same-origin"
     assert "noindex" in response["X-Robots-Tag"]
 
 

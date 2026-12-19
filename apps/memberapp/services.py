@@ -203,14 +203,14 @@ def notices_for(member: Member) -> list[dict]:
         s = booking.session
         if today <= s.held_on <= soon:
             when = f"{s.held_on:%a %d %b} at {s.starts_at:%H:%M}"
-            add("booking", f"Reminder: {s.class_type.name}, {when}.", booking.created_at)
+            add("booking", f"Reminder: {s.class_type.name}, {when}.", booking.booked_at)
     for booked in classes.personal_sessions_for(member)[:10]:
         if today <= booked.held_on <= soon:
             when = f"{booked.held_on:%a %d %b} at {booked.starts_at:%H:%M}"
             add(
                 "booking",
                 f"Reminder: your session with {booked.trainer.full_name}, {when}.",
-                booked.created_at,
+                booked.booked_at,
             )
 
     items.sort(key=lambda item: item["when"], reverse=True)
