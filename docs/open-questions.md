@@ -79,3 +79,17 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     Before real gyms' members see it, who reviews it (a qualified trainer or
     nutritionist?), who writes the real tutorials, and who is responsible if a
     tip is wrong?
+27. **The email address the system sends from and to.** Report alerts (and
+    any other email) need a real mailbox to send from, for example one on
+    edcldesignsolution.com, and an address that receives the admin alerts.
+    Joshua will share it after deciding with the co-founders. Until then, reports
+    show only in the admin's notification space; no email is pretended.
+28. **Under-18s in the community.** Treated like everyone for now (posting,
+    being seen nationwide). Revisit once real members use it: teen protections,
+    parent consent, limits. See `docs/plans/community.md`.
+29. **A store app (App Store / Play Store).** Deferred by Joshua on 2026-12-19
+    until enough users ask for it; no fees with no users. Cost when it comes: Apple
+    US$99 a year, Google US$25 once, a cloud build service (no Mac needed; free tier
+    may do), yearly rebuilds and store reviews, a privacy policy. Server impact is
+    small. It is the only way to read the phone's step count. Until then the member
+    app imitates a store app as an installable web app.
