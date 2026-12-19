@@ -6,6 +6,7 @@ services.py.
 """
 
 import json
+import uuid
 from dataclasses import dataclass
 from functools import wraps
 
@@ -22,6 +23,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from apps.community import challenges, competitions, images, moderation, posts, push, social
 from apps.community import services as community
 from apps.community.models import (
+    Crew,
     Message,
     Post,
     PostKind,
@@ -186,10 +188,15 @@ def _problem(error: InvalidDetails) -> str:
         ("post", "cannot_verify"): _("A coach can verify a record or a challenge entry."),
         ("post", "not_verified_by_you"): _("You have not verified that post."),
         ("event", "invalid"): _("That did not work."),
-        ("crew", "you_are_full"): _("Your crew is full. A crew has at most 21 people."),
-        ("crew", "they_are_full"): _("That person's crew is full."),
-        ("crew", "no_request"): _("There is no request to answer."),
-        ("crew", "invalid"): _("That did not work."),
+        ("crew", "you_are_in_too_many"): _("You can be in up to 5 crews. Leave one first."),
+        ("crew", "they_are_in_too_many"): _("That person is already in 5 crews."),
+        ("crew", "crew_is_full"): _("This crew is full. A crew has at most 21 people."),
+        ("crew", "already_in"): _("They are already in this crew."),
+        ("crew", "no_invite"): _("That invitation is no longer there."),
+        ("crew", "invalid"): _("That did not work. Check the name and try again."),
+        ("name", "required"): _("Give the crew a name."),
+        ("name", "too_long"): _("Keep the crew's name to 40 characters."),
+        ("name", "blocked"): _("Please leave out rude or abusive words."),
         ("place", "invalid"): _("Say where you will meet, in up to 80 characters."),
         ("starts_at", "invalid"): _("Pick a day and time that is still to come."),
         ("note", "too_long"): _("Keep the note to 100 characters."),
@@ -208,7 +215,7 @@ def _problem(error: InvalidDetails) -> str:
         ("report", "already"): _("You have already reported this. Thank you."),
         ("report", "invalid"): _("That cannot be reported."),
         ("reason", "invalid"): _("Pick a reason."),
-        ("trainer", "not_a_coach"): _("You can follow coaches only."),
+        ("trainer", "not_a_coach"): _("You can follow coaches and gyms only."),
         ("trainer", "yourself"): _("You cannot follow yourself."),
     }
     return texts.get((error.field, error.reason), _("Please check what you typed."))
@@ -491,8 +498,10 @@ def _person_page(request, actor, other):
         person=other,
         own=own,
         following=other.is_official and posts.is_following(actor.profile, other),
-        crew_state=None if own else social.crew_state(actor.profile, other),
-        crew_size=social.crew_count(other) if own else None,
+        my_crews=[]
+        if own or not community.can_take_part(actor.profile) or other.is_gym
+        else social.crews_i_can_invite_to(actor.profile, other),
+        crew_count=len(social.crews_of(actor.profile)) if own else None,
         reliability=competitions.meetup_reliability(other) if own else None,
         my_streak=competitions.streak(other) if own else None,
         my_badges=competitions.badges_for(competitions.streak(other)) if own else [],
@@ -760,46 +769,166 @@ def _person(username):
     return get_object_or_404(Profile, username=username, removed_at__isnull=True)
 
 
+def _is_uuid(text) -> bool:
+    try:
+        uuid.UUID(str(text))
+    except ValueError:
+        return False
+    return True
+
+
+def _my_crew(actor, public_id):
+    """A crew I am in; anybody else gets "not found" so a crew's existence stays private."""
+    found = Crew.objects.filter(public_id=public_id, members__profile=actor.profile).first()
+    if found is None:
+        raise Http404("No such crew.")
+    return found
+
+
 @community_page
-@require_GET
+@require_http_methods(["GET", "POST"])
 def crew(request, actor):
+    """My crews, the invitations waiting for me, and a box to start a new crew."""
+    error = ""
+    if request.method == "POST":
+        try:
+            made = social.create_crew(actor.profile, request.POST.get("name", ""))
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            return redirect(_url(actor, "crew_detail", made.public_id))
     return show(
         request,
         actor,
         "community/crew.html",
         tab="me",
-        members_list=social.crew_of(actor.profile),
-        requests_list=social.crew_requests_for(actor.profile),
+        rows=social.crew_rows(actor.profile),
+        invites=social.invites_for(actor.profile),
+        crews_max=social.CREWS_MAX,
         crew_max=social.CREW_MAX,
+        error=error,
+        picked=request.POST,
+    )
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def crew_detail(request, actor, public_id):
+    """One crew: its chat, its people, and what its admin can do."""
+    group = _my_crew(actor, public_id)
+    error = ""
+    if request.method == "POST":
+        try:
+            social.say(actor.profile, group, request.POST.get("text", ""))
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            return redirect(_url(actor, "crew_detail", group.public_id))
+    return show(
+        request,
+        actor,
+        "community/crew_detail.html",
+        tab="me",
+        group=group,
+        lines=social.chat(actor.profile, group),
+        people=social.people_in(group),
+        place=social.my_place(actor.profile, group),
+        is_admin=group.admin_id == actor.profile.pk,
+        crew_max=social.CREW_MAX,
+        error=error,
     )
 
 
 @community_page
 @require_POST
-def crew_ask(request, actor, username):
+def crew_invite(request, actor, public_id):
+    group = _my_crew(actor, public_id)
+    username = request.POST.get("username", "").strip().lower().lstrip("@")
+    other = Profile.objects.filter(username=username, removed_at__isnull=True).first()
     try:
-        social.request_crew(actor.profile, _person(username))
+        if other is None:
+            raise InvalidDetails("crew", "invalid")
+        way = social.invite(actor.profile, group, other)
     except InvalidDetails as problem:
         messages.error(request, _problem(problem))
     else:
-        messages.success(request, _("Done."))
+        messages.success(
+            request, _("They are in the crew.") if way == "added" else _("Invitation sent.")
+        )
+    return redirect(_url(actor, "crew_detail", group.public_id))
+
+
+@community_page
+@require_POST
+def crew_ask(request, actor, username):
+    """From somebody's page: pick one of my crews and ask them into it."""
+    other = _person(username)
+    group = (
+        Crew.objects.filter(
+            public_id=request.POST.get("crew", ""), members__profile=actor.profile
+        ).first()
+        if _is_uuid(request.POST.get("crew", ""))
+        else None
+    )
+    try:
+        if group is None:
+            raise InvalidDetails("crew", "invalid")
+        way = social.invite(actor.profile, group, other)
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    else:
+        messages.success(
+            request, _("They are in the crew.") if way == "added" else _("Invitation sent.")
+        )
     return _back(request, actor)
 
 
 @community_page
 @require_POST
-def crew_answer(request, actor, username):
-    other = _person(username)
+def crew_answer(request, actor, public_id):
+    """Accept or quietly decline an invitation."""
+    group = get_object_or_404(Crew, public_id=public_id)
     try:
         if request.POST.get("answer") == "accept":
-            social.accept_crew(actor.profile, other)
-            messages.success(request, _("They are in your crew."))
-        else:
-            social.decline_crew(actor.profile, other)
-            messages.success(request, _("Done."))
+            social.accept_invite(actor.profile, group)
+            messages.success(request, _("You are in the crew."))
+            return redirect(_url(actor, "crew_detail", group.public_id))
+        social.decline_invite(actor.profile, group)
+        messages.success(request, _("Done."))
     except InvalidDetails as problem:
         messages.error(request, _problem(problem))
-    return _back(request, actor)
+    return redirect(_url(actor, "crew"))
+
+
+@community_page
+@require_POST
+def crew_leave(request, actor, public_id):
+    group = _my_crew(actor, public_id)
+    social.leave(actor.profile, group)
+    messages.success(request, _("You left the crew."))
+    return redirect(_url(actor, "crew"))
+
+
+@community_page
+@require_POST
+def crew_remove(request, actor, public_id, username):
+    group = _my_crew(actor, public_id)
+    try:
+        social.remove(actor.profile, group, _person(username))
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    else:
+        messages.success(request, _("Done."))
+    return redirect(_url(actor, "crew_detail", group.public_id))
+
+
+@community_page
+@require_POST
+def crew_mute(request, actor, public_id):
+    group = _my_crew(actor, public_id)
+    social.set_muted(actor.profile, group, request.POST.get("mute") == "1")
+    messages.success(request, _("Saved."))
+    return redirect(_url(actor, "crew_detail", group.public_id))
 
 
 @community_page
@@ -1025,14 +1154,15 @@ def leaderboards(request, actor):
 
 @community_page
 @require_GET
-def crew_activity(request, actor):
+def crew_activity(request, actor, public_id):
+    group = _my_crew(actor, public_id)
     return show(
         request,
         actor,
         "community/crew_activity.html",
         tab="me",
-        activity=competitions.crew_activity(actor.profile, actor.gym),
-        versus=competitions.crew_vs_crew(actor.profile),
+        group=group,
+        activity=competitions.crew_activity(actor.profile, actor.gym, social.people_in(group)),
     )
 
 

@@ -1,0 +1,43 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block head %}{{ block.super }}<meta http-equiv="refresh" content="15">{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% curl 'crew' %}">← {% translate "My crews" %}</a>
+  <div class="p-card">
+    <h1>{{ group.name }}</h1>
+    <p class="small muted">{% blocktranslate count n=people|length %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}</p>
+    <a class="p-btn" href="{% curl 'crew_activity' group.public_id %}">{% translate "Activity" %}</a>
+    <ul class="c-thread">{% for m in lines %}
+      <li class="{% if m.sender_id == profile.pk %}mine{% else %}theirs{% endif %}">{% if m.sender_id != profile.pk %}<strong>@{{ m.sender.username }}</strong> {% endif %}{{ m.text|linebreaksbr }}<small class="muted"> {{ m.sent_at|date:"j M H:i" }}</small></li>
+    {% empty %}<li class="muted">{% translate "Say hello to your crew." %}</li>{% endfor %}</ul>
+    {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
+    {% if can_take_part %}
+      <form method="post" class="c-form">{% csrf_token %}
+        <textarea class="p-input" name="text" rows="3" maxlength="1000" aria-label="{% translate 'Your message' %}" required></textarea>
+        <button class="p-btn p-btn-main" type="submit">{% translate "Send" %}</button></form>
+    {% endif %}
+  </div>
+  <div class="p-card">
+    <h2>{% translate "People" %}</h2>
+    <ul class="p-list">{% for p in people %}
+      <li><span><a href="{% curl 'person' p.username %}"><strong>@{{ p.username }}</strong></a>{% if p.pk == group.admin_id %} <span class="p-chip">{% translate "Admin" %}</span>{% endif %}</span>
+        {% if is_admin and p.pk != profile.pk %}
+          <form method="post" action="{% curl 'crew_remove' group.public_id p.username %}" class="c-inline">{% csrf_token %}<button class="p-link" type="submit">{% translate "Remove" %}</button></form>
+        {% endif %}</li>
+    {% endfor %}</ul>
+    {% if can_take_part %}
+      <form method="post" action="{% curl 'crew_invite' group.public_id %}" class="c-form">{% csrf_token %}
+        <div class="p-field"><label for="u">{% translate "Add somebody by their username" %}</label>
+          <input id="u" class="p-input" name="username" autocapitalize="none" autocomplete="off" required></div>
+        <p class="small muted">{% translate "Friends you already share a crew with join straight away. Everybody else gets an invitation that lapses after 7 days." %}</p>
+        <button class="p-btn" type="submit">{% translate "Add" %}</button></form>
+    {% endif %}
+  </div>
+  <div class="p-card">
+    <form method="post" action="{% curl 'crew_mute' group.public_id %}" class="c-inline">{% csrf_token %}
+      <input type="hidden" name="mute" value="{% if place.muted %}0{% else %}1{% endif %}">
+      <button class="p-btn" type="submit">{% if place.muted %}{% translate "Turn the chat sound back on" %}{% else %}{% translate "Mute this chat" %}{% endif %}</button></form>
+    <form method="post" action="{% curl 'crew_leave' group.public_id %}" class="c-inline">{% csrf_token %}
+      <button class="p-btn" type="submit">{% translate "Leave this crew" %}</button></form>
+  </div>
+{% endblock %}

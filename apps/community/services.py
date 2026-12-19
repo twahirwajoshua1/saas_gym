@@ -13,7 +13,6 @@ from datetime import date
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -21,8 +20,7 @@ from apps.billing import services as billing
 from apps.community import push
 from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
-    CrewLink,
-    CrewStatus,
+    CrewMember,
     GymLink,
     Notification,
     Profile,
@@ -354,13 +352,13 @@ def parse_point(latitude: str, longitude: str) -> tuple[float, float] | None:
 
 
 def crew_ids(profile: Profile) -> set[int]:
-    """The profiles in somebody's crew (accepted links, either direction)."""
-    found = set()
-    for sender, receiver in CrewLink.objects.filter(
-        Q(from_profile=profile) | Q(to_profile=profile), status=CrewStatus.ACCEPTED
-    ).values_list("from_profile_id", "to_profile_id"):
-        found.add(receiver if sender == profile.pk else sender)
-    return found
+    """Everybody who is in at least one crew with this person."""
+    mine = CrewMember.objects.filter(profile=profile).values("crew_id")
+    return set(
+        CrewMember.objects.filter(crew_id__in=mine)
+        .exclude(profile=profile)
+        .values_list("profile_id", flat=True)
+    )
 
 
 def notify(recipient: Profile, kind: str, text: str, link_name: str = "", link_arg: str = ""):

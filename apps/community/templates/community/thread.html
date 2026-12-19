@@ -6,7 +6,7 @@
   <div class="p-card">
     <h1><a href="{% curl 'person' other.username %}">@{{ other.username }}</a></h1>
     {% if asking %}
-      <p class="small muted">{% translate "This person is not in your crew and asked to write to you. Accept to reply; ignoring is silent and they are not told." %}</p>
+      <p class="small muted">{% translate "You do not share a crew with this person, and they asked to write to you. Accept to reply; ignoring is silent and they are not told." %}</p>
       <form method="post" action="{% curl 'request_answer' other.username %}" class="c-inline">{% csrf_token %}
         <button class="p-btn p-btn-main" name="answer" value="accept" type="submit">{% translate "Accept" %}</button>
         <button class="p-btn" name="answer" value="ignore" type="submit">{% translate "Ignore" %}</button></form>
@@ -20,7 +20,7 @@
     {% elif way == "wait" %}
       <p class="small muted">{% translate "You can write again once they accept your message." %}</p>
     {% else %}
-      {% if way == "request" %}<p class="small muted">{% translate "You are not in each other's crew, so this goes as one message request." %}</p>{% endif %}
+      {% if way == "request" %}<p class="small muted">{% translate "You do not share a crew, so this goes as one message request." %}</p>{% endif %}
       <form method="post" class="c-form">{% csrf_token %}
         <textarea class="p-input" name="text" rows="3" maxlength="1000" aria-label="{% translate 'Your message' %}" required></textarea>
         <button class="p-btn p-btn-main" type="submit">{% translate "Send" %}</button></form>

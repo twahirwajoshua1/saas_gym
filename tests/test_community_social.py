@@ -8,10 +8,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.community import posts, social
-from apps.community.models import Message, Notification, Profile
+from apps.community.models import Crew, CrewInvite, Message, Notification, Profile
 from apps.members.models import Member
 from apps.members.services import InvalidDetails
 from tests.community_support import TEEN, coach_of, community_gym, into_community, member_of, url
+from tests.community_support import make_crew as build_crew
 
 pytestmark = pytest.mark.django_db
 
@@ -40,66 +41,174 @@ def soon():
     return timezone.now() + timedelta(days=2)
 
 
-def make_crew(a, b):
-    social.request_crew(P(a), P(b))
-    social.accept_crew(P(b), P(a))
+def make_crew(a, b, name="Friends"):
+    return build_crew(P(a), P(b), name)
 
 
-# --- Crew ---
+# --- Crews ---
 
 
-def test_a_crew_request_is_accepted_and_both_see_each_other(alpha, client):
+def test_anybody_can_start_a_named_crew_and_becomes_its_admin(alpha, client):
     person(alpha, client, "0788111111", "grace")
-    person(alpha, client, "0788111112", "peter")
 
-    social.request_crew(P("grace"), P("peter"))
-    assert social.crew_state(P("grace"), P("peter")) == "sent"
-    assert social.crew_state(P("peter"), P("grace")) == "received"
+    crew = social.create_crew(P("grace"), "  Early   birds ")
+
+    assert crew.name == "Early birds" and crew.admin == P("grace")
+    assert social.is_in(crew, P("grace"))
+    assert [c.pk for c in social.crews_of(P("grace"))] == [crew.pk]
+
+
+def test_a_crew_needs_a_clean_name(alpha, client):
+    person(alpha, client, "0788111111", "grace")
+
+    for bad in ("", "   ", "x" * 41, "big_fucker"):
+        with pytest.raises(InvalidDetails):
+            social.create_crew(P("grace"), bad)
+
+
+def test_a_stranger_gets_an_invitation_and_a_friend_is_added_straight_in(alpha, client):
+    for n, name in enumerate(("grace", "peter", "mary")):
+        person(alpha, client, f"078811111{n}", name)
+    first = social.create_crew(P("grace"), "Early birds")
+
+    assert social.invite(P("grace"), first, P("peter")) == "invited"
+    assert not social.is_in(first, P("peter"))
     assert Notification.objects.filter(recipient=P("peter"), kind="crew_request").exists()
+    social.accept_invite(P("peter"), first)
+    assert social.is_in(first, P("peter"))
 
-    social.accept_crew(P("peter"), P("grace"))
+    # Grace and Peter now share a crew, so Peter can add Grace to another one directly.
+    second = social.create_crew(P("peter"), "Lunch crew")
+    assert social.invite(P("peter"), second, P("grace")) == "added"
+    assert social.is_in(second, P("grace"))
+    assert Notification.objects.filter(recipient=P("grace"), kind="crew_added").exists()
+    # Mary shares nothing with Peter, so she is only invited.
+    assert social.invite(P("peter"), second, P("mary")) == "invited"
 
-    assert social.crew_state(P("grace"), P("peter")) == "crew"
-    assert social.crew_state(P("peter"), P("grace")) == "crew"
-    assert Notification.objects.filter(recipient=P("grace"), kind="crew_accepted").exists()
 
-
-def test_declining_or_removing_ends_the_link(alpha, client):
+def test_ignoring_an_invitation_is_silent(alpha, client):
     person(alpha, client, "0788111111", "grace")
     person(alpha, client, "0788111112", "peter")
-    make_crew("grace", "peter")
+    crew = social.create_crew(P("grace"), "Early birds")
+    social.invite(P("grace"), crew, P("peter"))
+    before = Notification.objects.filter(recipient=P("grace")).count()
 
-    social.decline_crew(P("peter"), P("grace"))
+    social.decline_invite(P("peter"), crew)
 
-    assert social.crew_state(P("grace"), P("peter")) == "none"
+    assert not social.invites_for(P("peter"))
+    assert Notification.objects.filter(recipient=P("grace")).count() == before
+    with pytest.raises(InvalidDetails):
+        social.accept_invite(P("peter"), crew)
 
 
-def test_the_22nd_crew_member_is_refused_on_both_sides(alpha, client):
+def test_an_invitation_lapses_after_seven_days(alpha, client):
     person(alpha, client, "0788111111", "grace")
-    for n in range(21):
+    person(alpha, client, "0788111112", "peter")
+    crew = social.create_crew(P("grace"), "Early birds")
+    social.invite(P("grace"), crew, P("peter"))
+    CrewInvite.objects.update(created_at=timezone.now() - timedelta(days=8))
+
+    assert not social.invites_for(P("peter"))
+    with pytest.raises(InvalidDetails):
+        social.accept_invite(P("peter"), crew)
+    assert social.forget_old_invites() == 1
+    assert not CrewInvite.objects.exists()
+
+
+def test_nobody_is_in_more_than_five_crews(alpha, client):
+    person(alpha, client, "0788111111", "grace")
+    for n in range(5):
+        social.create_crew(P("grace"), f"Crew {n}")
+
+    with pytest.raises(InvalidDetails):
+        social.create_crew(P("grace"), "One too many")
+
+    person(alpha, client, "0788111112", "peter")
+    sixth = social.create_crew(P("peter"), "Peter's")
+    with pytest.raises(InvalidDetails):
+        social.invite(P("peter"), sixth, P("grace")) and social.accept_invite(P("grace"), sixth)
+
+
+def test_a_crew_holds_at_most_21_people(alpha, client):
+    person(alpha, client, "0788111111", "grace")
+    crew = social.create_crew(P("grace"), "Everybody")
+    for n in range(20):
         person(alpha, client, f"07882{n:05d}", f"friend{n:02d}")
-        make_crew("grace", f"friend{n:02d}")
+        social.invite(P("grace"), crew, P(f"friend{n:02d}"))
+        social.accept_invite(P(f"friend{n:02d}"), crew)
     person(alpha, client, "0788999999", "latecomer")
 
+    assert social.crew_places(crew) == 21
     with pytest.raises(InvalidDetails):
-        social.request_crew(P("grace"), P("latecomer"))  # I am full
-    with pytest.raises(InvalidDetails):
-        social.request_crew(P("latecomer"), P("grace"))  # they are full
+        social.invite(P("grace"), crew, P("latecomer"))
 
 
-def test_accepting_is_refused_if_my_crew_filled_up_meanwhile(alpha, client):
+def test_only_a_member_can_invite_and_only_the_admin_can_remove(alpha, client):
+    for n, name in enumerate(("grace", "peter", "mary")):
+        person(alpha, client, f"078811111{n}", name)
+    crew = make_crew("grace", "peter")
+
+    with pytest.raises(PermissionDenied):
+        social.invite(P("mary"), crew, P("grace"))
+    with pytest.raises(PermissionDenied):
+        social.remove(P("peter"), crew, P("grace"))
+    social.remove(P("grace"), crew, P("peter"))
+
+    assert not social.is_in(crew, P("peter"))
+
+
+def test_leaving_is_quiet_and_the_admin_role_passes_on(alpha, client):
+    for n, name in enumerate(("grace", "peter", "mary")):
+        person(alpha, client, f"078811111{n}", name)
+    crew = make_crew("grace", "peter")
+    social.invite(P("grace"), crew, P("mary"))
+    social.accept_invite(P("mary"), crew)
+    lines_before = crew.chat.count()
+
+    social.leave(P("grace"), crew)
+    crew.refresh_from_db()
+
+    assert crew.admin == P("peter")  # the person who has been in longest
+    assert crew.chat.count() == lines_before  # no "grace left" line
+    social.leave(P("peter"), crew)
+    social.leave(P("mary"), crew)
+    assert not Crew.objects.filter(pk=crew.pk).exists()  # an empty crew ends
+
+
+def test_the_group_chat_is_for_members_and_muting_stops_the_notices(alpha, client):
+    for n, name in enumerate(("grace", "peter", "mary")):
+        person(alpha, client, f"078811111{n}", name)
+    crew = make_crew("grace", "peter")
+    social.invite(P("grace"), crew, P("mary"))
+    social.accept_invite(P("mary"), crew)
+    social.set_muted(P("mary"), crew, True)
+
+    social.say(P("grace"), crew, "Training at 6")
+
+    assert Notification.objects.filter(recipient=P("peter"), kind="crew_message").count() == 1
+    assert not Notification.objects.filter(recipient=P("mary"), kind="crew_message").exists()
+    # A busy chat does not pile up notices.
+    social.say(P("grace"), crew, "Bring water")
+    assert Notification.objects.filter(recipient=P("peter"), kind="crew_message").count() == 1
+    assert [m.text for m in social.chat(P("peter"), crew)] == ["Training at 6", "Bring water"]
+    outsider = person(alpha, client, "0788111119", "outsider")
+    assert outsider  # a member of the gym, but not of the crew
+    with pytest.raises(PermissionDenied):
+        social.say(P("outsider"), crew, "hi")
+    with pytest.raises(PermissionDenied):
+        social.chat(P("outsider"), crew)
+
+
+def test_a_crew_message_must_be_clean_and_short(alpha, client):
     person(alpha, client, "0788111111", "grace")
-    person(alpha, client, "0788111112", "late")
-    social.request_crew(P("late"), P("grace"))
-    for n in range(21):
-        person(alpha, client, f"07883{n:05d}", f"pal{n:02d}")
-        make_crew("grace", f"pal{n:02d}")
+    crew = social.create_crew(P("grace"), "Early birds")
 
-    with pytest.raises(InvalidDetails):
-        social.accept_crew(P("grace"), P("late"))
+    for bad in ("", "x" * 1001, "big_fucker"):
+        with pytest.raises(InvalidDetails):
+            social.say(P("grace"), crew, bad)
 
 
-def test_the_following_feed_includes_my_crew(alpha, client):
+def test_the_following_feed_includes_my_crews(alpha, client):
     grace = person(alpha, client, "0788111111", "grace")
     person(alpha, client, "0788111112", "peter")
     make_crew("grace", "peter")
@@ -110,14 +219,50 @@ def test_the_following_feed_includes_my_crew(alpha, client):
     assert "Crew tip" in page
 
 
-def test_crew_pages_work(alpha, client):
+def test_crew_pages_work_from_the_card(alpha, client):
+    grace = person(alpha, client, "0788111111", "grace")
+    peter = person(alpha, client, "0788111112", "peter")
+
+    made = client.post(url("crew", grace), {"name": "Early birds"})
+    crew = Crew.objects.get()
+    assert made.status_code == 302 and made["Location"] == url("crew_detail", grace, crew.public_id)
+
+    client.post(url("crew_invite", grace, crew.public_id), {"username": "@Peter"})
+    other = client.__class__()
+    assert "Early birds" in other.get(url("crew", peter)).content.decode()
+    other.post(url("crew_answer", peter, crew.public_id), {"answer": "accept"})
+    other.post(url("crew_detail", peter, crew.public_id), {"text": "Hello crew"})
+
+    page = client.get(url("crew_detail", grace, crew.public_id)).content.decode()
+    assert "Hello crew" in page and "@peter" in page and "Remove" in page
+    assert "Hello crew" in other.get(url("crew_detail", peter, crew.public_id)).content.decode()
+    assert "Remove" not in other.get(url("crew_detail", peter, crew.public_id)).content.decode()
+    assert client.get(url("crew_activity", grace, crew.public_id)).status_code == 200
+
+
+def test_somebody_outside_a_crew_cannot_open_it(alpha, client):
+    grace = person(alpha, client, "0788111111", "grace")
+    peter = person(alpha, client, "0788111112", "peter")
+    crew = social.create_crew(P("grace"), "Private crew")
+
+    other = client.__class__()
+    assert other.get(url("crew_detail", peter, crew.public_id)).status_code == 404
+    assert other.get(url("crew_activity", peter, crew.public_id)).status_code == 404
+    assert other.post(url("crew_leave", peter, crew.public_id)).status_code == 404
+    assert grace
+
+
+def test_somebodys_page_offers_to_add_them_to_one_of_my_crews(alpha, client):
     grace = person(alpha, client, "0788111111", "grace")
     person(alpha, client, "0788111112", "peter")
-    social.request_crew(P("peter"), P("grace"))
+    crew = social.create_crew(P("grace"), "Early birds")
 
-    assert "@peter" in client.get(url("crew", grace)).content.decode()
-    client.post(url("crew_answer", grace, "peter"), {"answer": "accept"})
-    assert social.crew_state(P("grace"), P("peter")) == "crew"
+    page = client.get(url("person", grace, "peter")).content.decode()
+    assert "Early birds" in page and "Add to a crew" in page
+
+    client.post(url("crew_ask", grace, "peter"), {"crew": str(crew.public_id)})
+    assert CrewInvite.objects.filter(crew=crew, to_profile=P("peter")).exists()
+    client.post(url("crew_ask", grace, "peter"), {"crew": "not-a-crew"})  # does not crash
 
 
 # --- Meet-ups ---
@@ -201,7 +346,7 @@ def test_under_18_without_consent_cannot_join_or_message_or_ask_for_crew(alpha, 
     with pytest.raises(PermissionDenied):
         social.send_message(P("teen_t"), P("grace"), "hi")
     with pytest.raises(PermissionDenied):
-        social.request_crew(P("teen_t"), P("grace"))
+        social.create_crew(P("teen_t"), "Teens")
 
 
 # --- Messages ---
@@ -279,15 +424,17 @@ def test_messages_have_a_limit_and_a_sender_cannot_write_to_themselves(alpha, cl
         social.send_message(P("grace"), P("grace"), "me")
 
 
-def test_removing_a_crew_member_keeps_the_old_messages(alpha, client):
+def test_leaving_a_crew_keeps_the_one_to_one_messages(alpha, client):
     person(alpha, client, "0788111111", "grace")
     person(alpha, client, "0788111112", "peter")
-    make_crew("grace", "peter")
+    crew = make_crew("grace", "peter")
     social.send_message(P("grace"), P("peter"), "hello")
 
-    social.decline_crew(P("grace"), P("peter"))
+    social.leave(P("grace"), crew)
 
     assert Message.objects.count() == 1
+    # Strangers again: the next message would go as a request.
+    assert social.can_send(P("grace"), P("peter")) == "request"
 
 
 def test_the_message_pages_work_and_refresh_every_10_seconds(alpha, client):
@@ -309,14 +456,14 @@ def test_the_message_pages_work_and_refresh_every_10_seconds(alpha, client):
 def test_notifications_are_visible_only_to_their_recipient(alpha, client):
     grace = person(alpha, client, "0788111111", "grace")
     peter = person(alpha, client, "0788111112", "peter")
-    social.request_crew(P("peter"), P("grace"))
+    social.send_message(P("peter"), P("grace"), "Hello")
 
     other_client = client.__class__()
     mine = client.get(url("notifications", grace)).content.decode()
     theirs = other_client.get(url("notifications", peter)).content.decode()
 
-    assert "@peter would like to join your crew." in mine
-    assert "would like to join your crew" not in theirs
+    assert "@peter sent you a message request." in mine
+    assert "sent you a message request" not in theirs
     assert Member.objects.count() == 2
 
 

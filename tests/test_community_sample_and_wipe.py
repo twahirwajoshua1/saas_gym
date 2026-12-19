@@ -9,7 +9,7 @@ from apps.community.management.commands.create_sample_community import SAMPLE_LI
 from apps.community.models import Profile
 from apps.community.wipe import community_models, wipe_community
 from apps.gyms.models import PublicListing
-from tests.community_support import community_gym, into_community, member_of
+from tests.community_support import community_gym, into_community, make_crew, member_of
 
 pytestmark = pytest.mark.django_db
 
@@ -34,8 +34,7 @@ def test_the_wipe_removes_every_community_table_and_the_gym_finder(make_gym, cli
     tip = posts.create_post(grace, kind="tip", topic="training", text="Stretch")
     challenge = challenges.create_challenge(grace, topic="training", text="Push-ups", unit="reps")
     challenges.enter_challenge(peter, challenge, result=20)
-    social.request_crew(grace, peter)
-    social.accept_crew(peter, grace)
+    make_crew(grace, peter)
     social.send_message(grace, peter, "hello")
     moderation.report(peter, post=tip, reason="spam")
     PublicListing.objects.create(gym=alpha.gym, name="Alpha Fitness", site_slug="alpha")

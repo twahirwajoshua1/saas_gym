@@ -1,11 +1,16 @@
 """
 Crews, meet-ups and private messages.
 
-A crew is mutual and holds at most 21 people. A meet-up is a post people can join,
-across gyms. Messages are free between crew members; a stranger may send one
-message, which waits as a request until the other person accepts it.
+A crew is a named group of up to 21 people with its own chat; nobody is in more than
+5. Whoever made it is its admin. People are invited, except friends already in a crew
+with you, who are added straight in. A meet-up is a post people can join, across gyms.
+Messages are free between people who share a crew; a stranger may send one message,
+which waits as a request until the other person accepts it.
 """
 
+from datetime import timedelta
+
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -16,11 +21,14 @@ from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
     Conversation,
     ConversationStatus,
-    CrewLink,
-    CrewStatus,
+    Crew,
+    CrewInvite,
+    CrewMember,
+    CrewMessage,
     Follow,
     MeetupJoin,
     Message,
+    Notification,
     Post,
     PostKind,
     Profile,
@@ -28,6 +36,9 @@ from apps.community.models import (
 from apps.members.services import InvalidDetails
 
 CREW_MAX = 21
+CREWS_MAX = 5
+INVITE_DAYS = 7
+NAME_MAX = 40
 MESSAGE_MAX = 1000
 NOTE_MAX = 100
 
@@ -36,89 +47,263 @@ def _live(profile: Profile) -> bool:
     return profile.removed_at is None and bool(profile.username)
 
 
-# --- Crew ---
+# --- Crews ---
 
 
-def crew_count(profile: Profile) -> int:
-    return CrewLink.objects.filter(
-        Q(from_profile=profile) | Q(to_profile=profile), status=CrewStatus.ACCEPTED
-    ).count()
+def _fresh(invites):
+    """Invitations still alive: they lapse after 7 days."""
+    return invites.filter(created_at__gte=timezone.now() - timedelta(days=INVITE_DAYS))
 
 
-def _link_between(one: Profile, other: Profile) -> CrewLink | None:
-    return CrewLink.objects.filter(
-        Q(from_profile=one, to_profile=other) | Q(from_profile=other, to_profile=one)
-    ).first()
+def crews_of(profile: Profile) -> list[Crew]:
+    """The crews somebody is in, newest first."""
+    return list(
+        Crew.objects.filter(members__profile=profile)
+        .select_related("admin")
+        .order_by("-created_at", "-id")
+    )
 
 
-def crew_state(me: Profile, other: Profile) -> str:
-    """`none`, `sent` (I asked), `received` (they asked me) or `crew`."""
-    link = _link_between(me, other)
-    if link is None:
-        return "none"
-    if link.status == CrewStatus.ACCEPTED:
-        return "crew"
-    return "sent" if link.from_profile_id == me.pk else "received"
+def crew_places(crew: Crew) -> int:
+    return crew.members.count()
+
+
+def people_in(crew: Crew) -> list[Profile]:
+    """The members still in the community, in the order they joined."""
+    places = crew.members.select_related("profile").order_by("joined_at", "id")
+    return [p.profile for p in places if p.profile.removed_at is None]
+
+
+def is_in(crew: Crew, profile: Profile) -> bool:
+    return CrewMember.objects.filter(crew=crew, profile=profile).exists()
+
+
+def share_a_crew(one: Profile, other: Profile) -> bool:
+    return other.pk in community.crew_ids(one)
+
+
+def _require_member(me: Profile, crew: Crew) -> CrewMember:
+    place = CrewMember.objects.filter(crew=crew, profile=me).first()
+    if place is None:
+        raise PermissionDenied("You are not in this crew.")
+    return place
+
+
+def _clean_crew_name(name: str) -> str:
+    name = " ".join((name or "").split())
+    if not name:
+        raise InvalidDetails("name", "required")
+    if len(name) > NAME_MAX:
+        raise InvalidDetails("name", "too_long")
+    if contains_blocked_word(name):
+        raise InvalidDetails("name", "blocked")
+    return name
 
 
 @transaction.atomic
-def request_crew(me: Profile, other: Profile) -> CrewLink:
+def create_crew(me: Profile, name: str) -> Crew:
+    """Anybody who may take part can start a crew, up to 5 crews each. They become its admin."""
     community.require_taking_part(me)
-    if other.pk == me.pk or not _live(other):
+    name = _clean_crew_name(name)
+    if CrewMember.objects.filter(profile=me).count() >= CREWS_MAX:
+        raise InvalidDetails("crew", "you_are_in_too_many")
+    crew = Crew.objects.create(name=name, admin=me)
+    CrewMember.objects.create(crew=crew, profile=me)
+    return crew
+
+
+def _add(crew: Crew, other: Profile) -> None:
+    CrewMember.objects.create(crew=crew, profile=other)
+    CrewInvite.objects.filter(crew=crew, to_profile=other).delete()
+
+
+@transaction.atomic
+def invite(me: Profile, crew: Crew, other: Profile) -> str:
+    """
+    Ask somebody into a crew. Somebody I already share a crew with is added straight
+    away; anybody else gets an invitation they can accept or ignore. Returns "added"
+    or "invited".
+    """
+    community.require_taking_part(me)
+    _require_member(me, crew)
+    if other.pk == me.pk or not _live(other) or other.is_gym:
         raise InvalidDetails("crew", "invalid")
-    existing = _link_between(me, other)
-    if existing is not None:
-        if existing.status == CrewStatus.PENDING and existing.to_profile_id == me.pk:
-            return accept_crew(me, other)  # they had already asked: asking back means yes
-        return existing
-    if crew_count(me) >= CREW_MAX:
-        raise InvalidDetails("crew", "you_are_full")
-    if crew_count(other) >= CREW_MAX:
-        raise InvalidDetails("crew", "they_are_full")
-    link = CrewLink.objects.create(from_profile=me, to_profile=other)
-    community.notify(
-        other, "crew_request", f"@{me.username} would like to join your crew.", "crew", ""
+    if is_in(crew, other):
+        raise InvalidDetails("crew", "already_in")
+    if crew_places(crew) >= CREW_MAX:
+        raise InvalidDetails("crew", "crew_is_full")
+    if share_a_crew(me, other):
+        if CrewMember.objects.filter(profile=other).count() >= CREWS_MAX:
+            raise InvalidDetails("crew", "they_are_in_too_many")
+        _add(crew, other)
+        community.notify(
+            other,
+            "crew_added",
+            f"@{me.username} added you to the crew {crew.name}.",
+            "crew_detail",
+            str(crew.public_id),
+        )
+        return "added"
+    found = _fresh(CrewInvite.objects.filter(crew=crew, to_profile=other)).first()
+    if found is None:
+        CrewInvite.objects.filter(crew=crew, to_profile=other).delete()  # a lapsed one
+        CrewInvite.objects.create(crew=crew, to_profile=other, from_profile=me)
+        community.notify(
+            other,
+            "crew_request",
+            f"@{me.username} invited you to the crew {crew.name}.",
+            "crew",
+            "",
+        )
+    return "invited"
+
+
+def invites_for(profile: Profile) -> list[CrewInvite]:
+    """Invitations waiting for me (not lapsed), newest first."""
+    found = _fresh(CrewInvite.objects.filter(to_profile=profile)).select_related(
+        "crew", "from_profile"
     )
-    return link
+    return [i for i in found.order_by("-created_at") if _live(i.from_profile)]
 
 
 @transaction.atomic
-def accept_crew(me: Profile, other: Profile) -> CrewLink:
-    link = CrewLink.objects.filter(
-        from_profile=other, to_profile=me, status=CrewStatus.PENDING
-    ).first()
-    if link is None:
-        raise InvalidDetails("crew", "no_request")
+def accept_invite(me: Profile, crew: Crew) -> CrewMember:
     community.require_taking_part(me)
-    if crew_count(me) >= CREW_MAX:
-        raise InvalidDetails("crew", "you_are_full")
-    if crew_count(other) >= CREW_MAX:
-        raise InvalidDetails("crew", "they_are_full")
-    link.status = CrewStatus.ACCEPTED
-    link.accepted_at = timezone.now()
-    link.save(update_fields=["status", "accepted_at"])
-    community.notify(
-        other, "crew_accepted", f"@{me.username} joined your crew.", "person", me.username
+    found = _fresh(CrewInvite.objects.filter(crew=crew, to_profile=me)).first()
+    if found is None:
+        raise InvalidDetails("crew", "no_invite")
+    if CrewMember.objects.filter(profile=me).count() >= CREWS_MAX:
+        raise InvalidDetails("crew", "you_are_in_too_many")
+    if crew_places(crew) >= CREW_MAX:
+        raise InvalidDetails("crew", "crew_is_full")
+    _add(crew, me)
+    return CrewMember.objects.get(crew=crew, profile=me)
+
+
+def decline_invite(me: Profile, crew: Crew) -> None:
+    """Say no. Nothing tells the sender."""
+    CrewInvite.objects.filter(crew=crew, to_profile=me).delete()
+
+
+def forget_old_invites() -> int:
+    """Remove invitations older than 7 days (the nightly job calls this)."""
+    cutoff = timezone.now() - timedelta(days=INVITE_DAYS)
+    return CrewInvite.objects.filter(created_at__lt=cutoff).delete()[0]
+
+
+def _pass_the_crew_on(crew: Crew, leaving: Profile) -> None:
+    """When the admin goes, the person who has been in longest takes over; an empty crew ends."""
+    next_in_line = (
+        CrewMember.objects.filter(crew=crew, profile__removed_at__isnull=True)
+        .exclude(profile=leaving)
+        .order_by("joined_at", "id")
+        .first()
     )
-    return link
+    if next_in_line is None:
+        crew.delete()
+        return
+    crew.admin = next_in_line.profile
+    crew.save(update_fields=["admin"])
 
 
-def decline_crew(me: Profile, other: Profile) -> None:
-    """Say no to a request (silently), cancel my own request, or leave a crew."""
-    link = _link_between(me, other)
-    if link is not None:
-        link.delete()
+@transaction.atomic
+def leave(me: Profile, crew: Crew) -> None:
+    """Anybody may leave at any time, quietly: the chat gets no message."""
+    place = _require_member(me, crew)
+    place.delete()
+    if crew.admin_id == me.pk:
+        _pass_the_crew_on(crew, me)
+    elif not crew.members.exists():
+        crew.delete()
 
 
-def crew_of(profile: Profile) -> list[Profile]:
-    return list(Profile.objects.filter(pk__in=community.crew_ids(profile)).order_by("username"))
+@transaction.atomic
+def remove(me: Profile, crew: Crew, other: Profile) -> None:
+    """The crew's admin takes somebody out."""
+    _require_member(me, crew)
+    if crew.admin_id != me.pk:
+        raise PermissionDenied("Only the crew's admin can remove people.")
+    if other.pk == me.pk:
+        raise InvalidDetails("crew", "invalid")
+    CrewMember.objects.filter(crew=crew, profile=other).delete()
 
 
-def crew_requests_for(profile: Profile) -> list[Profile]:
-    links = CrewLink.objects.filter(to_profile=profile, status=CrewStatus.PENDING).select_related(
-        "from_profile"
-    )
-    return [link.from_profile for link in links if _live(link.from_profile)]
+def set_muted(me: Profile, crew: Crew, on: bool) -> None:
+    place = _require_member(me, crew)
+    place.muted = bool(on)
+    place.save(update_fields=["muted"])
+
+
+@transaction.atomic
+def say(me: Profile, crew: Crew, text: str) -> CrewMessage:
+    """A line in the crew's group chat. Everybody not muted is told with a short push."""
+    community.require_taking_part(me)
+    _require_member(me, crew)
+    text = (text or "").strip()
+    if not text:
+        raise InvalidDetails("message", "empty")
+    if len(text) > MESSAGE_MAX:
+        raise InvalidDetails("message", "too_long")
+    if contains_blocked_word(text):
+        raise InvalidDetails("message", "blocked")
+    line = CrewMessage.objects.create(crew=crew, sender=me, text=text)
+    for place in CrewMember.objects.filter(crew=crew, muted=False).exclude(profile=me):
+        # One waiting notice per crew is enough: a busy chat must not flood the list.
+        waiting = Notification.objects.filter(
+            recipient=place.profile,
+            kind="crew_message",
+            link_arg=str(crew.public_id),
+            read_at__isnull=True,
+        )
+        if not waiting.exists():
+            community.notify(
+                place.profile,
+                "crew_message",
+                f"New messages in the crew {crew.name}.",
+                "crew_detail",
+                str(crew.public_id),
+            )
+    return line
+
+
+def chat(me: Profile, crew: Crew) -> list[CrewMessage]:
+    """The latest 200 lines, oldest first. Opening the chat marks it read for me."""
+    place = _require_member(me, crew)
+    newest = crew.chat.select_related("sender").order_by("-sent_at", "-id")[:200]
+    lines = list(newest)[::-1]
+    place.last_read_at = timezone.now()
+    place.save(update_fields=["last_read_at"])
+    return lines
+
+
+def my_place(me: Profile, crew: Crew) -> CrewMember:
+    return _require_member(me, crew)
+
+
+def crew_rows(me: Profile) -> list[dict]:
+    """My crews with how many people and how many unread lines each has."""
+    rows = []
+    for place in CrewMember.objects.filter(profile=me).select_related("crew"):
+        unread = (
+            CrewMessage.objects.filter(crew=place.crew, sent_at__gt=place.last_read_at)
+            .exclude(sender=me)
+            .count()
+        )
+        rows.append(
+            {
+                "crew": place.crew,
+                "people": crew_places(place.crew),
+                "unread": unread,
+                "muted": place.muted,
+            }
+        )
+    rows.sort(key=lambda r: r["crew"].created_at, reverse=True)
+    return rows
+
+
+def crews_i_can_invite_to(me: Profile, other: Profile) -> list[Crew]:
+    """My crews that `other` is not in yet and that have room."""
+    return [c for c in crews_of(me) if not is_in(c, other) and crew_places(c) < CREW_MAX]
 
 
 # --- Meet-ups ---
@@ -199,7 +384,7 @@ def conversation_between(one: Profile, other: Profile) -> Conversation | None:
 
 def can_send(me: Profile, other: Profile) -> str:
     """`yes`, `request` (my first message will be a request) or `wait` (waiting for them)."""
-    if other.pk in community.crew_ids(me):
+    if share_a_crew(me, other):
         return "yes"
     found = conversation_between(me, other)
     if found is None:
@@ -212,7 +397,7 @@ def can_send(me: Profile, other: Profile) -> str:
 @transaction.atomic
 def send_message(me: Profile, other: Profile, text: str) -> Message:
     community.require_taking_part(me)
-    if other.pk == me.pk or not _live(other):
+    if other.pk == me.pk or not _live(other) or other.is_gym:
         raise InvalidDetails("message", "invalid")
     text = (text or "").strip()
     if not text:

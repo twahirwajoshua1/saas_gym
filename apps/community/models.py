@@ -11,6 +11,7 @@ and, later, `WeekTally` (which days they visited which gym).
 import uuid
 
 from django.db import models
+from django.utils import timezone
 
 from apps.gyms.models import Gym
 from apps.people.models import Person
@@ -324,30 +325,70 @@ class Notification(models.Model):
         return f"{self.kind} for {self.recipient_id}"
 
 
-class CrewStatus(models.TextChoices):
-    PENDING = "pending", "Pending"
-    ACCEPTED = "accepted", "Accepted"
+class Crew(models.Model):
+    """
+    A named group of friends, like a WhatsApp group: up to 21 people, a group chat,
+    and its own activity page. Whoever made it is its admin and can remove people;
+    anybody can leave.
+    """
 
-
-class CrewLink(models.Model):
-    """A crew request, and once accepted a two-way link. At most 21 accepted per person."""
-
-    from_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crew_sent")
-    to_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crew_received")
-    status = models.CharField(max_length=10, choices=CrewStatus.choices, default=CrewStatus.PENDING)
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=40)
+    admin = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crews_run")
     created_at = models.DateTimeField(auto_now_add=True)
-    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return self.name
+
+
+class CrewMember(models.Model):
+    """One person in one crew. `muted` silences the crew's chat without leaving."""
+
+    crew = models.ForeignKey(Crew, on_delete=models.CASCADE, related_name="members")
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crew_places")
+    joined_at = models.DateTimeField(auto_now_add=True)
+    last_read_at = models.DateTimeField(default=timezone.now)
+    muted = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["from_profile", "to_profile"], name="one_crew_request"),
-            models.CheckConstraint(
-                condition=~models.Q(from_profile=models.F("to_profile")), name="crew_not_self"
-            ),
+            models.UniqueConstraint(fields=["crew", "profile"], name="one_place_per_crew"),
         ]
 
     def __str__(self):
-        return f"{self.from_profile_id} -> {self.to_profile_id}"
+        return f"{self.profile_id} in {self.crew_id}"
+
+
+class CrewInvite(models.Model):
+    """An invitation that lapses after 7 days. Saying no deletes it; nobody is told."""
+
+    crew = models.ForeignKey(Crew, on_delete=models.CASCADE, related_name="invites")
+    to_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="crew_invites")
+    from_profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["crew", "to_profile"], name="one_invite_per_crew"),
+        ]
+
+    def __str__(self):
+        return f"{self.to_profile_id} to {self.crew_id}"
+
+
+class CrewMessage(models.Model):
+    """One line in a crew's group chat."""
+
+    crew = models.ForeignKey(Crew, on_delete=models.CASCADE, related_name="chat")
+    sender = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    text = models.CharField(max_length=1000)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["sent_at", "id"]
+
+    def __str__(self):
+        return f"{self.sender_id} in {self.crew_id}"
 
 
 class MeetupJoin(models.Model):

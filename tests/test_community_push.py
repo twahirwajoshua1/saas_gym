@@ -8,7 +8,14 @@ from django.urls import reverse
 
 from apps.community import push, social
 from apps.community.models import Notification, Profile, PushSubscription
-from tests.community_support import community_gym, into_community, member_of, url
+from tests.community_support import (
+    community_gym,
+    into_community,
+    invite_to_new_crew,
+    make_crew,
+    member_of,
+    url,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -134,8 +141,7 @@ def test_a_push_carries_no_name_no_message_and_no_phone(
     PushSubscription.objects.create(
         profile=P("grace"), endpoint="https://x.example/1", p256dh="a", auth="b", open_url="/home/"
     )
-    social.request_crew(P("peter"), P("grace"))
-    social.accept_crew(P("grace"), P("peter"))
+    make_crew(P("peter"), P("grace"))
 
     with mock.patch("pywebpush.webpush") as sender:
         with django_capture_on_commit_callbacks(execute=True):
@@ -174,7 +180,7 @@ def test_a_failing_push_never_stops_the_action(
 
     with mock.patch("pywebpush.webpush", side_effect=RuntimeError("network down")):
         with django_capture_on_commit_callbacks(execute=True):
-            social.request_crew(P("peter"), P("grace"))
+            invite_to_new_crew(P("peter"), P("grace"))
 
     assert Notification.objects.filter(recipient=P("grace"), kind="crew_request").exists()
     assert PushSubscription.objects.count() == 1  # a temporary failure keeps the phone
@@ -207,7 +213,7 @@ def test_the_install_guide_opens(alpha, client):
 def test_the_badge_count_is_on_the_page(alpha, client):
     grace = person(alpha, client, "0788111111", "grace")
     person(alpha, client, "0788111112", "peter")
-    social.request_crew(P("peter"), P("grace"))
+    invite_to_new_crew(P("peter"), P("grace"))
 
     page = client.get(url("home", grace)).content.decode()
 

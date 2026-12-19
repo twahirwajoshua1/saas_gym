@@ -10,7 +10,7 @@ from apps.community import challenges, moderation, posts, social
 from apps.community import services as community
 from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
-    CrewLink,
+    CrewMember,
     Like,
     Message,
     Post,
@@ -19,7 +19,7 @@ from apps.community.models import (
     ReportOutcome,
 )
 from apps.members.services import InvalidDetails
-from tests.community_support import community_gym, into_community, member_of, url
+from tests.community_support import community_gym, into_community, make_crew, member_of, url
 from tests.conftest import TEST_PASSWORD
 
 pytestmark = pytest.mark.django_db
@@ -73,8 +73,7 @@ def test_the_blocked_word_check_matches_whole_words_in_any_case(text, blocked):
 def test_a_blocked_word_is_refused_in_every_text_field(alpha, client):
     person(alpha, client, "0788111111", "grace")
     person(alpha, client, "0788111112", "peter")
-    social.request_crew(P("grace"), P("peter"))
-    social.accept_crew(P("peter"), P("grace"))
+    make_crew(P("grace"), P("peter"))
 
     with pytest.raises(InvalidDetails):
         tip("grace", "you are a bitch")
@@ -239,8 +238,7 @@ def test_staff_can_stop_a_person_posting(alpha, admin_user, client):
 
 def test_removing_a_person_wipes_what_they_made_everywhere(alpha, admin_user, client):
     post, report = make_report(alpha, client)
-    social.request_crew(P("grace"), P("peter"))
-    social.accept_crew(P("peter"), P("grace"))
+    make_crew(P("grace"), P("peter"))
     social.send_message(P("grace"), P("peter"), "private words")
     Like.objects.create(profile=P("grace"), post=tip("peter", "Peter tip"))
     client.force_login(admin_user)
@@ -252,7 +250,7 @@ def test_removing_a_person_wipes_what_they_made_everywhere(alpha, admin_user, cl
     assert grace.removed_at is not None
     assert post.deleted_at is not None and post.text == ""
     assert not Message.objects.exists()
-    assert not CrewLink.objects.exists()
+    assert not CrewMember.objects.filter(profile=grace).exists()
     assert not Like.objects.filter(profile=grace).exists()
     assert AuditEntry.objects.filter(action="community.person_removed", gym__isnull=True).exists()
 

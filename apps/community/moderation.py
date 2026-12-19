@@ -12,9 +12,12 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.community import services as community
+from apps.community import social
 from apps.community.models import (
     Conversation,
-    CrewLink,
+    Crew,
+    CrewInvite,
+    CrewMessage,
     Follow,
     GymLink,
     Like,
@@ -237,8 +240,11 @@ def remove_person(user, report: Report) -> None:
     SavedPost.objects.filter(profile=person).delete()
     Follow.objects.filter(follower=person).delete()
     Follow.objects.filter(trainer=person).delete()
-    CrewLink.objects.filter(from_profile=person).delete()
-    CrewLink.objects.filter(to_profile=person).delete()
+    for group in list(Crew.objects.filter(members__profile=person)):
+        social.leave(person, group)  # the crew passes to the next person, or ends if empty
+    CrewInvite.objects.filter(to_profile=person).delete()
+    CrewInvite.objects.filter(from_profile=person).delete()
+    CrewMessage.objects.filter(sender=person).delete()
     MeetupJoin.objects.filter(profile=person).delete()
     WitnessRequest.objects.filter(member=person).delete()
     WitnessRequest.objects.filter(coach=person).delete()

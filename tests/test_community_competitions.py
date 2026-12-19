@@ -13,7 +13,7 @@ from apps.community.models import Profile, WeekTally
 from apps.gyms.models import Branch
 from apps.members.models import Member
 from apps.training.models import BodyGoal, WeightLog
-from tests.community_support import community_gym, into_community, member_of
+from tests.community_support import community_gym, into_community, make_crew, member_of
 
 pytestmark = pytest.mark.django_db
 
@@ -119,8 +119,7 @@ def friends(alpha, client):
     today = timezone.localdate()
     for name in ("grace", "peter", "amy"):
         tally(name, alpha.gym, today)
-    social.request_crew(P("grace"), P("peter"))
-    social.accept_crew(P("peter"), P("grace"))
+    make_crew(P("grace"), P("peter"))
 
 
 def test_hiding_removes_me_from_boards_and_crew_views_of_others(alpha, client):
@@ -128,10 +127,10 @@ def test_hiding_removes_me_from_boards_and_crew_views_of_others(alpha, client):
     competitions.set_hide_activity(P("peter"), True)
 
     board = competitions.attendance_board(P("grace"), alpha.gym, "week")
-    crew = competitions.crew_activity(P("grace"), alpha.gym)
+    crew = competitions.crew_activity(P("grace"), alpha.gym, [P("grace"), P("peter")])
 
     assert "peter" not in [r["username"] for r in board["rows"]]
-    assert crew["rows"] == []
+    assert [r["username"] for r in crew["rows"]] == ["grace"]
 
 
 def test_hiding_also_hides_everyone_elses_figures_from_me(alpha, client):
@@ -141,10 +140,9 @@ def test_hiding_also_hides_everyone_elses_figures_from_me(alpha, client):
     board = competitions.attendance_board(P("grace"), alpha.gym, "week")
 
     assert board["rows"] == [] and not board["visible"]
-    assert not competitions.crew_activity(P("grace"), alpha.gym)["visible"]
+    assert not competitions.crew_activity(P("grace"), alpha.gym, [P("peter")])["visible"]
     assert not competitions.weight_boards(P("grace"), alpha.gym)["visible"]
     assert not competitions.class_boards(P("grace"), alpha.gym, "week")["visible"]
-    assert not competitions.crew_vs_crew(P("grace"))["visible"]
 
 
 def test_everyone_sees_their_own_rank_privately_even_when_hidden(alpha, client):
@@ -273,13 +271,10 @@ def test_crew_totals_and_crew_activity(alpha, client):
     friends(alpha, client)
     tally("peter", alpha.gym, monday())
 
-    activity = competitions.crew_activity(P("grace"), alpha.gym)
-    versus = competitions.crew_vs_crew(P("grace"))
+    activity = competitions.crew_activity(P("grace"), alpha.gym, [P("grace"), P("peter")])
 
-    assert [r["username"] for r in activity["rows"]] == ["peter"]
-    assert activity["rows"][0]["week"] >= 1
-    mine = next(r for r in versus["rows"] if r["mine"])
-    assert mine["people"] == 2
+    assert [r["username"] for r in activity["rows"]] == ["grace", "peter"]
+    assert activity["rows"][1]["week"] >= 1
 
 
 def test_the_pages_open_and_the_hide_switch_works(alpha, client):
@@ -288,7 +283,8 @@ def test_the_pages_open_and_the_hide_switch_works(alpha, client):
     grace = person(alpha, client, "0788111111", "grace")
 
     assert client.get(url("leaderboards", grace)).status_code == 200
-    assert client.get(url("crew_activity", grace)).status_code == 200
+    crew = social.create_crew(P("grace"), "Early birds")
+    assert client.get(url("crew_activity", grace, crew.public_id)).status_code == 200
     client.post(url("hide_activity", grace), {"hide": "1"})
     assert P("grace").hide_activity
     assert "cannot see other people" in client.get(url("leaderboards", grace)).content.decode()

@@ -25,8 +25,9 @@ TIMEOUT_SECONDS = 3
 GENERIC_TEXT = {
     "message": "New message in Community",
     "request": "New message request in Community",
-    "crew_request": "Someone wants to add you to their crew",
-    "crew_accepted": "Someone joined your crew",
+    "crew_request": "You have an invitation to a crew",
+    "crew_added": "You were added to a crew",
+    "crew_message": "New messages in a crew",
     "meetup": "New meet-up in Community",
     "verified": "A coach verified your post",
     "witness": "A member asked you to witness a challenge",

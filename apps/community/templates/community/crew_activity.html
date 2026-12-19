@@ -1,17 +1,15 @@
 {% extends "community/base.html" %}
 {% load i18n community %}
 {% block content %}
-  <a class="back-link" href="{% curl 'me' %}">← {% translate "Me" %}</a>
+  <a class="back-link" href="{% curl 'crew_detail' group.public_id %}">← {{ group.name }}</a>
   {% if not activity.visible %}
     <div class="p-card"><p class="muted">{% translate "You have hidden your activity, so you cannot see your crew's either." %}</p></div>
   {% else %}
-    <div class="p-card"><h1>{% translate "My crew's activity" %}</h1>
+    <div class="p-card"><h1>{% blocktranslate with name=group.name %}{{ name }}: activity{% endblocktranslate %}</h1>
       <ul class="p-list">{% for r in activity.rows %}
         <li><span><a href="{% curl 'person' r.username %}"><strong>@{{ r.username }}</strong></a><br>
           <small class="muted">{% blocktranslate with w=r.week m=r.month s=r.streak %}{{ w }} this week · {{ m }} this month · {{ s }} weeks in a row{% endblocktranslate %}{% for b in r.badges %} 🏅{{ b }}{% endfor %}
           {% if r.weight %}<br>{{ r.weight.pct }}% this month{% if r.weight.goal is not None %} · {% blocktranslate with n=r.weight.goal %}{{ n }}% of the way to the goal{% endblocktranslate %}{% endif %}{% endif %}</small></span></li>
       {% empty %}<li class="muted">{% translate "Nobody to show yet." %}</li>{% endfor %}</ul></div>
-    <div class="p-card"><h2>{% translate "Crew against crew, this month" %}</h2>
-      <ol class="c-board">{% for r in versus.rows %}<li><span class="c-rank">{{ forloop.counter }}</span>{{ r.label }}<b>{{ r.visits }}</b><small class="muted">{% blocktranslate count n=r.people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}</small></li>{% endfor %}</ol></div>
   {% endif %}
 {% endblock %}

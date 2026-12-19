@@ -238,12 +238,17 @@ class Command(BaseCommand):
             challenges.verify(coach, records[0], gym=gym)
             challenges.request_witness(member_profiles[5], coach, pushups)
         # Crews, meet-ups, messages.
-        for a, b in zip(member_profiles[0:6:2], member_profiles[1:6:2], strict=False):
-            social.request_crew(a, b)
-            social.accept_crew(b, a)
-            social.send_message(a, b, "Training tomorrow at 6?")
-            social.send_message(b, a, "Yes, see you there.")
-        social.request_crew(member_profiles[7], member_profiles[0])
+        morning = social.create_crew(member_profiles[0], f"{gym.name} early birds")
+        for friend in member_profiles[1:4]:
+            social.invite(member_profiles[0], morning, friend)
+            social.accept_invite(friend, morning)
+        social.say(member_profiles[0], morning, "Training tomorrow at 6?")
+        social.say(member_profiles[1], morning, "Yes, see you there.")
+        weekend = social.create_crew(member_profiles[4], "Weekend runners")
+        social.invite(member_profiles[4], weekend, member_profiles[5])
+        social.accept_invite(member_profiles[5], weekend)
+        social.send_message(member_profiles[4], member_profiles[5], "Saturday run?")
+        social.invite(member_profiles[4], weekend, member_profiles[0])  # an invitation to answer
         meetup = social.create_meetup(
             member_profiles[0],
             topic="training",

@@ -134,7 +134,7 @@ def test_the_gym_has_no_crew_messages_or_challenges(alpha, client):
     with pytest.raises(PermissionDenied):
         social.send_message(gym, grace, "hello")
     with pytest.raises(PermissionDenied):
-        social.request_crew(gym, grace)
+        social.create_crew(gym, "Gym crew")
     assert not community.can_take_part(gym) and community.can_post(gym)
 
 

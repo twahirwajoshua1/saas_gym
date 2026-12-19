@@ -9,10 +9,9 @@
       <a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>
       <a class="p-btn" href="{% curl 'saved' %}">{% translate "Saved posts" %}</a>
       <a class="p-btn" href="{% curl 'stats' %}">{% translate "How my posts are doing" %}</a>
-      <a class="p-btn" href="{% curl 'crew' %}">{% blocktranslate with n=crew_size max=21 %}My crew ({{ n }} of {{ max }}){% endblocktranslate %}</a>
+      <a class="p-btn" href="{% curl 'crew' %}">{% blocktranslate with n=crew_count max=5 %}My crews ({{ n }} of {{ max }}){% endblocktranslate %}</a>
       <a class="p-btn" href="{% curl 'inbox' %}">{% translate "Messages" %}</a>
       <a class="p-btn" href="{% curl 'leaderboards' %}">{% translate "Leaderboards" %}</a>
-      <a class="p-btn" href="{% curl 'crew_activity' %}">{% translate "My crew's activity" %}</a>
       <p class="small">{% blocktranslate with n=my_streak %}{{ n }} weeks in a row{% endblocktranslate %}{% for b in my_badges %} 🏅{{ b }}{% endfor %}</p>
       {% if reliability %}<p class="small">{% blocktranslate with came=reliability.came of=reliability.joined %}You showed up {{ came }} of {{ of }} times{% endblocktranslate %}</p>{% endif %}
       <form method="post" action="{% curl 'hide_activity' %}" class="c-form">{% csrf_token %}
@@ -20,15 +19,13 @@
         <noscript><button class="p-btn" type="submit">{% translate "Save" %}</button></noscript></form>
       <a class="p-btn" href="{% curl 'install' %}">{% translate "Put this on my home screen" %}</a>
     {% else %}
-      {% if crew_state == "none" and can_take_part %}
+      {% if my_crews %}
         <form method="post" action="{% curl 'crew_ask' person.username %}" class="c-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-          <button class="p-btn p-btn-main" type="submit">{% translate "Add to my crew" %}</button></form>
-      {% elif crew_state == "sent" %}<span class="p-chip">{% translate "Crew request sent" %}</span>
-      {% elif crew_state == "received" %}
-        <form method="post" action="{% curl 'crew_answer' person.username %}" class="c-inline">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-          <button class="p-btn p-btn-main" name="answer" value="accept" type="submit">{% translate "Accept into my crew" %}</button></form>
-      {% elif crew_state == "crew" %}<span class="p-chip">{% translate "In your crew" %}</span>{% endif %}
-      {% if can_take_part %}<a class="p-btn" href="{% curl 'thread' person.username %}">{% translate "Send a message" %}</a>{% endif %}
+          <label class="small" for="cr">{% translate "Add to a crew" %}</label>
+          <select id="cr" name="crew" class="p-input">{% for c in my_crews %}<option value="{{ c.public_id }}">{{ c.name }}</option>{% endfor %}</select>
+          <button class="p-btn p-btn-main" type="submit">{% translate "Add" %}</button></form>
+      {% endif %}
+      {% if can_take_part and not person.is_gym %}<a class="p-btn" href="{% curl 'thread' person.username %}">{% translate "Send a message" %}</a>{% endif %}
     {% endif %}
     {% if not own %}<a class="small" href="{% curl 'report_new' 'person' person.username %}">{% translate "Report this person" %}</a>{% endif %}
     {% if not own and person.is_official %}

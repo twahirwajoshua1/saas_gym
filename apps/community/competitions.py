@@ -280,17 +280,14 @@ def class_boards(viewer: Profile, gym: Gym, period: str) -> dict:
 # --- Crew ---
 
 
-def _crew_profiles(viewer: Profile):
-    from apps.community import services as community
-
-    return list(Profile.objects.filter(pk__in=community.crew_ids(viewer), removed_at__isnull=True))
-
-
-def crew_activity(viewer: Profile, gym: Gym | None) -> dict:
-    """Each crew member's visits this week and month, streak and weight progress."""
+def crew_activity(viewer: Profile, gym: Gym | None, people: list[Profile]) -> dict:
+    """
+    One crew's visits this week and month, streak and weight progress. People who
+    hide their activity are left out, and if I hide mine I see nobody's.
+    """
     if not can_see_others(viewer):
         return {"visible": False, "rows": []}
-    crew = [p for p in _crew_profiles(viewer) if not p.hide_activity]
+    crew = [p for p in people if not p.hide_activity]
     today = timezone.localdate()
     weeks = visit_days([p.pk for p in crew], week_start(today))
     months = visit_days([p.pk for p in crew], month_start(today))
@@ -311,38 +308,6 @@ def crew_activity(viewer: Profile, gym: Gym | None) -> dict:
                 "weight": weight.get(p.pk),
             }
         )
-    return {"visible": True, "rows": rows}
-
-
-def crew_vs_crew(viewer: Profile) -> dict:
-    """
-    My crew's visits this month against the crew of each of my crew members. A crew is a
-    person and everybody in their crew; people who hide their activity are left out.
-    """
-    from apps.community import services as community
-
-    if not can_see_others(viewer):
-        return {"visible": False, "rows": []}
-    start = month_start(timezone.localdate())
-    anchors = [viewer] + [p for p in _crew_profiles(viewer) if not p.hide_activity]
-    rows = []
-    for anchor in anchors:
-        members = {anchor.pk} | community.crew_ids(anchor)
-        open_ids = [
-            p.pk
-            for p in Profile.objects.filter(pk__in=members, removed_at__isnull=True)
-            if not p.hide_activity
-        ]
-        total = sum(visit_days(open_ids, start).values())
-        rows.append(
-            {
-                "label": "My crew" if anchor.pk == viewer.pk else f"@{anchor.username}'s crew",
-                "people": len(open_ids),
-                "visits": total,
-                "mine": anchor.pk == viewer.pk,
-            }
-        )
-    rows.sort(key=lambda r: (-r["visits"], r["label"]))
     return {"visible": True, "rows": rows}
 
 

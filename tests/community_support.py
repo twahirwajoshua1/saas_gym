@@ -71,3 +71,23 @@ def into_community(client, member, username):
     """Open Community from a member's card and pick a username, like the real first visit."""
     client.get(url("home", member))
     return client.post(url("welcome", member), {"username": username})
+
+
+def make_crew(founder, friend, name="Friends"):
+    """`founder` starts a crew and `friend` joins it (accepting the invitation if needed)."""
+    from apps.community import social
+
+    crew = social.create_crew(founder, name)
+    social.invite(founder, crew, friend)
+    if not social.is_in(crew, friend):
+        social.accept_invite(friend, crew)
+    return crew
+
+
+def invite_to_new_crew(founder, other, name="Friends"):
+    """`founder` starts a crew and invites `other`, who has not answered yet."""
+    from apps.community import social
+
+    crew = social.create_crew(founder, name)
+    social.invite(founder, crew, other)
+    return crew

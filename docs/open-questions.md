@@ -121,3 +121,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     before they first opened Community are not counted. Should past check-ins
     count too?
     DECIDED 2026-12-19: no back-dating. Visits from before someone joined Community are not counted.
+34. **Who counts as a friend you can add to a crew without asking.** Joshua said friends
+    who follow each other. The community has no member-to-member follow, only following
+    coaches and gyms, so it was built as: somebody you already share a crew with. Is
+    that right, or should members be able to follow each other?
