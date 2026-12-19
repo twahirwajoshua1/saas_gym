@@ -60,4 +60,47 @@
       });
     }, 8000);
   }
+
+  // Counting views: a post is "opened" when its player is tapped and "finished"
+  // when YouTube says it played to the end. Only the fact is sent, once per post.
+  function cookie(name) {
+    var m = document.cookie.match("(?:^|; )" + name + "=([^;]*)");
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function tell(card, event) {
+    var url = card.getAttribute("data-seen-url");
+    if (!url || card.dataset["sent" + event]) return;
+    card.dataset["sent" + event] = "1";
+    var body = new URLSearchParams({ event: event });
+    fetch(url, {
+      method: "POST", body: body, credentials: "same-origin",
+      headers: { "X-CSRFToken": cookie("csrftoken") },
+    }).catch(function () {});
+  }
+  document.querySelectorAll(".c-post[data-seen-url]").forEach(function (card) {
+    card.querySelectorAll(".c-embed").forEach(function (box) {
+      box.addEventListener("click", function () { tell(card, "opened"); });
+    });
+  });
+  var players = document.querySelectorAll('.c-embed[data-embed="youtube"] iframe');
+  if (players.length) {
+    window.onYouTubeIframeAPIReady = function () {
+      players.forEach(function (frame) {
+        var card = frame.closest(".c-post");
+        new YT.Player(frame, { events: {
+          onStateChange: function (e) {
+            if (e.data === 1) tell(card, "opened");
+            if (e.data === 0) tell(card, "finished");
+          },
+          onError: function () {
+            var note = frame.closest(".c-embed").querySelector(".c-embed-fallback");
+            if (note) note.hidden = false;
+          },
+        } });
+      });
+    };
+    var api = document.createElement("script");
+    api.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(api);
+  }
 })();

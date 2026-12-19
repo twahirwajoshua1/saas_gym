@@ -1,0 +1,26 @@
+{% extends "community/base.html" %}
+{% load i18n assets community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <div class="p-card">
+    <h1>{% translate "Start a challenge" %}</h1>
+    {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="c-form">
+      {% csrf_token %}
+      <div class="p-field"><label for="x">{% translate "What is the challenge?" %}</label>
+        <textarea id="x" class="p-input" name="text" rows="4" maxlength="2000" placeholder="{% translate 'Most push-ups in one minute' %}">{{ picked.text }}</textarea></div>
+      <div class="p-field"><label for="u">{% translate "Measured in" %}</label>
+        <select id="u" name="unit" class="p-input">{% for value, label in units %}<option value="{{ value }}" {% if picked.unit == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="p-field"><label for="b">{% translate "Which result wins?" %}</label>
+        <select id="b" name="better" class="p-input"><option value="higher" {% if picked.better == "higher" %}selected{% endif %}>{% translate "The higher number" %}</option><option value="lower" {% if picked.better == "lower" %}selected{% endif %}>{% translate "The lower number" %}</option></select></div>
+      <div class="p-field"><label for="e">{% translate "Last day" %} <span class="j-opt">{% translate "optional" %}</span></label>
+        <input id="e" class="p-input" type="date" name="ends_on" value="{{ picked.ends_on }}"></div>
+      <div class="p-field"><label for="t">{% translate "Topic" %}</label>
+        <select id="t" name="topic" class="p-input">{% for value, label in topics %}<option value="{{ value }}" {% if picked.topic == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="p-field"><label for="l">{% translate "A video link" %} <span class="j-opt">{% translate "optional" %}</span></label>
+        <input id="l" class="p-input" name="link_url" type="url" inputmode="url" autocapitalize="none" value="{{ picked.link_url }}" placeholder="https://…">
+        <small class="muted">{% translate "Only film people who agreed to be filmed." %}</small></div>
+      <button class="p-btn p-btn-main" type="submit">{% translate "Start the challenge" %}</button>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <div class="p-card">
+    <h1>{% translate "Asked to witness" %}</h1>
+    <ul class="p-list">
+      {% for a in asked %}
+        <li><span><a href="{% curl 'post' a.post.public_id %}"><strong>@{{ a.member.username }}</strong></a><br><small class="muted">{{ a.created_at|timesince }} {% translate "ago" %}</small></span>
+          <form method="post" action="{% curl 'witness_close' a.pk %}">{% csrf_token %}<button class="p-link" type="submit">{% translate "Close" %}</button></form></li>
+      {% empty %}<li class="muted">{% translate "Nobody is waiting for you." %}</li>{% endfor %}
+    </ul>
+  </div>
+{% endblock %}

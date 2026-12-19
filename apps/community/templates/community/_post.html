@@ -1,6 +1,6 @@
 {% load i18n community %}
 {% comment %}One post as a card. Needs `card` (decorated post), `next` and the way-in tags.{% endcomment %}
-<article class="p-card c-post" id="post-{{ card.public_id }}">
+<article class="p-card c-post" id="post-{{ card.public_id }}" data-seen-url="{% curl 'post_seen' card.public_id %}">
   <header class="c-post-head">
     <a href="{% curl 'person' card.author.username %}">{% include "community/_avatar.html" with person=card.author %}</a>
     <div class="c-post-who">
@@ -10,6 +10,12 @@
     </div>
     {% if card.is_new %}<span class="c-new">{% translate "New" %}</span>{% endif %}
   </header>
+  {% if card.kind == "challenge" %}
+    <p class="c-challenge">{% blocktranslate with unit=card.result_label %}Challenge · measured in {{ unit }}{% endblocktranslate %} · {% if card.higher_is_better %}{% translate "higher is better" %}{% else %}{% translate "lower is better" %}{% endif %}{% if card.ends_on %} · {% blocktranslate with day=card.ends_on|date:"j M" %}until {{ day }}{% endblocktranslate %}{% endif %}</p>
+  {% elif card.kind == "entry" %}
+    <p class="c-result">{{ card.result_label }} <a class="small" href="{% curl 'post' card.challenge.public_id %}">{% translate "See the challenge" %}</a></p>
+  {% endif %}
+  {% if card.verified_by %}<p class="c-verified">✓ {% blocktranslate with name=card.verified_by.username %}Verified by @{{ name }}{% endblocktranslate %}</p>{% endif %}
   {% if card.text %}<p class="c-text">{{ card.text|linebreaksbr }}</p>{% endif %}
   {% if card.photo %}<img class="c-photo" loading="lazy" src="{% curl 'post_photo' card.public_id %}" alt="">{% endif %}
   {% if card.link %}{% include "community/_embed.html" with link=card.link %}{% endif %}

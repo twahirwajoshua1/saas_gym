@@ -1,0 +1,15 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'me' %}">← {% translate "Me" %}</a>
+  <div class="p-card">
+    <h1>{% translate "How my posts are doing" %}</h1>
+    <p class="small muted">{% translate "Counts only. Nobody's name is shown." %}</p>
+    <ul class="p-list">
+      {% for p in rows %}
+        <li><span><a href="{% curl 'post' p.public_id %}">{{ p.get_kind_display }} · {{ p.created_at|date:"j M" }}</a><br><small class="muted">{{ p.text|truncatechars:50 }}</small></span>
+          <b class="c-figs">♥ {{ p.like_count }} · {% translate "opened" %} {{ p.opened }} · {% translate "finished" %} {{ p.finished }} · {% translate "done" %} {{ p.done }}</b></li>
+      {% empty %}<li class="muted">{% translate "You have not shared anything yet." %}</li>{% endfor %}
+    </ul>
+  </div>
+{% endblock %}

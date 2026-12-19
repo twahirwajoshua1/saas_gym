@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.billing import services as billing
-from apps.community.models import GymLink, Profile, ProfileKind
+from apps.community.models import GymLink, Notification, Profile, ProfileKind
 from apps.core import tenant_db
 from apps.corporate.models import Contract, ContractStatus, Employee
 from apps.gyms.districts import DISTRICTS
@@ -300,6 +300,32 @@ def parse_point(latitude: str, longitude: str) -> tuple[float, float] | None:
 def crew_ids(profile: Profile) -> set[int]:
     """The profiles in somebody's crew. Crews arrive in stage 4; until then nobody has one."""
     return set()
+
+
+def notify(recipient: Profile, kind: str, text: str, link_name: str = "", link_arg: str = ""):
+    """Put something in a person's notifications. Nothing personal goes in a push (stage 6)."""
+    return Notification.objects.create(
+        recipient=recipient, kind=kind, text=text[:200], link_name=link_name, link_arg=link_arg
+    )
+
+
+def unread_count(profile: Profile) -> int:
+    return Notification.objects.filter(recipient=profile, read_at__isnull=True).count()
+
+
+def notifications_for(profile: Profile, limit: int = 50):
+    return Notification.objects.filter(recipient=profile)[:limit]
+
+
+def mark_notifications_read(profile: Profile) -> None:
+    Notification.objects.filter(recipient=profile, read_at__isnull=True).update(
+        read_at=timezone.now()
+    )
+
+
+def shared_gym_ids(one: Profile, other: Profile) -> set[int]:
+    """Gyms both people are linked to. Used only for rules; never shown."""
+    return linked_gym_ids(one) & linked_gym_ids(other)
 
 
 # --- Looking at a profile -----------------------------------------------------------------

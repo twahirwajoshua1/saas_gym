@@ -18,6 +18,7 @@ from apps.community.models import (
     Profile,
     SavedPost,
     Topic,
+    Verification,
 )
 from apps.members.services import InvalidDetails
 
@@ -201,7 +202,7 @@ def feed(
         for word in words.split(" ")[:6]:
             match &= Q(text__icontains=word)
         posts = posts.filter(match)
-    posts = posts.select_related("author").annotate(
+    posts = posts.select_related("author", "challenge").annotate(
         like_count=Count("likes", distinct=True),
         i_liked=Exists(Like.objects.filter(post=OuterRef("pk"), profile=profile)),
         i_saved=Exists(SavedPost.objects.filter(post=OuterRef("pk"), profile=profile)),
@@ -230,7 +231,7 @@ def feed_opened(profile: Profile) -> None:
 
 
 def saved_posts(profile: Profile):
-    posts = visible_posts().filter(saves__profile=profile).select_related("author")
+    posts = visible_posts().filter(saves__profile=profile).select_related("author", "challenge")
     return posts.annotate(
         like_count=Count("likes", distinct=True),
         i_liked=Exists(Like.objects.filter(post=OuterRef("pk"), profile=profile)),
@@ -239,7 +240,7 @@ def saved_posts(profile: Profile):
 
 
 def posts_by(profile: Profile, viewer: Profile):
-    posts = visible_posts().filter(author=profile).select_related("author")
+    posts = visible_posts().filter(author=profile).select_related("author", "challenge")
     return posts.annotate(
         like_count=Count("likes", distinct=True),
         i_liked=Exists(Like.objects.filter(post=OuterRef("pk"), profile=viewer)),
@@ -251,7 +252,7 @@ def one_post(profile: Profile, public_id) -> Post:
     """A visible post with its counts, or Post.DoesNotExist."""
     return (
         visible_posts()
-        .select_related("author")
+        .select_related("author", "challenge")
         .annotate(
             like_count=Count("likes", distinct=True),
             i_liked=Exists(Like.objects.filter(post=OuterRef("pk"), profile=profile)),
@@ -262,12 +263,26 @@ def one_post(profile: Profile, public_id) -> Post:
 
 
 def decorate(posts) -> list:
-    """Give each post what its card needs: the link to show and the notices. Returns a list."""
+    """Give each post what its card needs: the link to show, the notices, the badge, the result."""
     posts = list(posts)
+    checkable = [p.pk for p in posts if p.kind in (PostKind.RECORD, PostKind.ENTRY)]
+    badges = {
+        v.post_id: v.coach
+        for v in Verification.objects.filter(
+            post_id__in=checkable, withdrawn_at__isnull=True
+        ).select_related("coach")
+    }
     for post in posts:
         post.link = link_of(post)
         post.health_notice = shows_health_notice(post)
         post.filming_notice = shows_filming_notice(post)
+        post.verified_by = badges.get(post.pk)
+        if post.kind == PostKind.ENTRY and post.challenge is not None:
+            post.result_label = (
+                f"{post.result:f}".rstrip("0").rstrip(".") + f" {post.challenge.unit}"
+            )
+        elif post.kind == PostKind.CHALLENGE:
+            post.result_label = post.get_unit_display()
     return posts
 
 

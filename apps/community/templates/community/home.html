@@ -16,7 +16,11 @@
       {% for value, label in topics %}<option value="{{ value }}" {% if topic == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     <button class="p-btn" type="submit">{% translate "Search" %}</button>
   </form>
-  {% if can_take_part %}<a class="p-btn p-btn-main" href="{% curl 'post_new' %}">{% translate "Share something" %}</a>{% endif %}
+  {% if can_take_part %}
+    <a class="p-btn p-btn-main" href="{% curl 'post_new' %}">{% translate "Share something" %}</a>
+    <a class="p-btn" href="{% curl 'challenge_new' %}">{% translate "Start a challenge" %}</a>
+  {% endif %}
+  {% if profile.is_trainer %}<a class="p-btn" href="{% curl 'witness_list' %}">{% translate "Asked to witness" %}</a>{% endif %}
   {% for card in cards %}{% include "community/_post.html" %}
   {% empty %}
     <div class="p-card"><p class="muted">{% if feed == "following" %}{% translate "Follow a coach to see their posts here." %}{% elif feed == "gym" %}{% translate "Nobody from your gym has posted yet." %}{% else %}{% translate "Nothing here yet. Be the first to share something." %}{% endif %}</p></div>

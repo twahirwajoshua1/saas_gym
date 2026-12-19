@@ -17,9 +17,9 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import images, posts
+from apps.community import challenges, images, posts
 from apps.community import services as community
-from apps.community.models import Post, PostKind, Profile, Topic
+from apps.community.models import Post, PostKind, Profile, Topic, Unit, WitnessRequest
 from apps.core import tenant_db
 from apps.corporate import services as corporate
 from apps.corporate.models import Employee
@@ -129,6 +129,7 @@ def _url(actor, name, *args):
 def show(request, actor, template, **context):
     """Render a community page with what every page shares."""
     shared = {
+        "unread": community.unread_count(actor.profile),
         "actor": actor,
         "profile": actor.profile,
         "ck": actor.kind,
@@ -162,6 +163,18 @@ def _problem(error: InvalidDetails) -> str:
             "We can show links from YouTube, Instagram, Facebook, Threads and TikTok."
         ),
         ("post", "gone"): _("That post is no longer there."),
+        ("unit", "invalid"): _("Pick what the challenge is measured in."),
+        ("ends_on", "in_the_past"): _("The last day cannot be in the past."),
+        ("result", "not_a_number"): _("Enter your result as a number."),
+        ("result", "out_of_range"): _("That result does not look right."),
+        ("challenge", "closed"): _("This challenge has ended."),
+        ("challenge", "gone"): _("That challenge is no longer there."),
+        ("coach", "not_at_your_gym"): _("Pick one of the coaches from your gym."),
+        ("coach", "not_a_coach"): _("Pick one of the coaches from your gym."),
+        ("post", "cannot_witness"): _("A coach can witness a challenge or a record."),
+        ("post", "cannot_verify"): _("A coach can verify a record or a challenge entry."),
+        ("post", "not_verified_by_you"): _("You have not verified that post."),
+        ("event", "invalid"): _("That did not work."),
         ("trainer", "not_a_coach"): _("You can follow coaches only."),
         ("trainer", "yourself"): _("You cannot follow yourself."),
     }
@@ -316,6 +329,21 @@ def post(request, actor, public_id):
     except Post.DoesNotExist:
         raise Http404("No such post.") from None
     cards = posts.decorate([card])
+    mine = actor.profile
+    try:
+        challenges.record_view(mine, card, "opened")
+    except InvalidDetails:
+        pass
+    extra = {}
+    if card.kind == PostKind.CHALLENGE:
+        extra["board"] = posts.decorate(challenges.leaderboard(card))
+        extra["open"] = challenges.is_open(card)
+        extra["coaches"] = challenges.coaches_for(mine)
+    if card.kind in (PostKind.RECORD, PostKind.ENTRY):
+        extra["can_verify"] = challenges.can_verify(mine, card)
+        extra["verified_by_me"] = card.verified_by is not None and card.verified_by.pk == mine.pk
+    if card.kind == PostKind.RECORD and card.author_id == mine.pk:
+        extra["coaches"] = challenges.coaches_for(mine)
     return show(
         request,
         actor,
@@ -323,8 +351,9 @@ def post(request, actor, public_id):
         tab="home",
         cards=cards,
         card=cards[0],
-        embeds=posts.embed_kinds(cards),
+        embeds=posts.embed_kinds(cards + extra.get("board", [])),
         next=request.get_full_path(),
+        **extra,
     )
 
 
@@ -497,3 +526,168 @@ def find_gym(request, actor):
         located=point is not None,
         error=error,
     )
+
+
+# --- Challenges, verification, witnessing, figures -------------------------------------------
+
+
+def _parse_day(text):
+    from datetime import date
+
+    try:
+        return date.fromisoformat(text) if text else None
+    except ValueError:
+        return None
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def challenge_new(request, actor):
+    """Start a challenge: what is measured, which way is better, and the last day."""
+    error = ""
+    if request.method == "POST":
+        try:
+            upload = request.FILES.get("photo")
+            made = challenges.create_challenge(
+                actor.profile,
+                topic=request.POST.get("topic", ""),
+                text=request.POST.get("text", ""),
+                unit=request.POST.get("unit", ""),
+                higher_is_better=request.POST.get("better", "higher") == "higher",
+                ends_on=_parse_day(request.POST.get("ends_on")),
+                link_url=request.POST.get("link_url", ""),
+                photo=upload.read() if upload is not None else None,
+            )
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            messages.success(request, _("Challenge started."))
+            return redirect(_url(actor, "post", made.public_id))
+    return show(
+        request,
+        actor,
+        "community/challenge_new.html",
+        tab="home",
+        error=error,
+        units=Unit.choices,
+        topics=Topic.choices,
+        picked=request.POST,
+    )
+
+
+@community_page
+@require_POST
+def entry_new(request, actor, public_id):
+    challenge = get_object_or_404(Post, public_id=public_id, kind=PostKind.CHALLENGE)
+    try:
+        upload = request.FILES.get("photo")
+        entered = challenges.enter_challenge(
+            actor.profile,
+            challenge,
+            result=request.POST.get("result", ""),
+            text=request.POST.get("text", ""),
+            link_url=request.POST.get("link_url", ""),
+            photo=upload.read() if upload is not None else None,
+        )
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+        return redirect(_url(actor, "post", challenge.public_id))
+    messages.success(request, _("Your result is posted."))
+    return redirect(_url(actor, "post", entered.public_id))
+
+
+@community_page
+@require_POST
+def post_verify(request, actor, public_id):
+    target = get_object_or_404(Post, public_id=public_id)
+    try:
+        challenges.verify(actor.profile, target, gym=actor.gym)
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    else:
+        messages.success(request, _("Verified."))
+    return _back(request, actor)
+
+
+@community_page
+@require_POST
+def post_unverify(request, actor, public_id):
+    target = get_object_or_404(Post, public_id=public_id)
+    try:
+        challenges.withdraw(actor.profile, target, gym=actor.gym)
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    else:
+        messages.success(request, _("Your verification is withdrawn."))
+    return _back(request, actor)
+
+
+@community_page
+@require_POST
+def witness_ask(request, actor, public_id):
+    target = get_object_or_404(Post, public_id=public_id)
+    coach = Profile.objects.filter(
+        username=request.POST.get("coach", "").lower(), kind="trainer"
+    ).first()
+    try:
+        if coach is None:
+            raise InvalidDetails("coach", "not_a_coach")
+        challenges.request_witness(actor.profile, coach, target)
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    else:
+        messages.success(request, _("Your coach has been asked to come and witness."))
+    return _back(request, actor)
+
+
+@community_page
+@require_GET
+def witness_list(request, actor):
+    asked = challenges.witness_requests_for(actor.profile) if actor.profile.is_trainer else []
+    return show(request, actor, "community/witness_list.html", tab="home", asked=asked)
+
+
+@community_page
+@require_POST
+def witness_close(request, actor, request_id):
+    asked = get_object_or_404(WitnessRequest, pk=request_id)
+    challenges.close_witness(actor.profile, asked)
+    return redirect(_url(actor, "witness_list"))
+
+
+@community_page
+@require_POST
+def post_seen(request, actor, public_id):
+    """The page tells us a post was opened or played to the end. Counted once per person."""
+    target = get_object_or_404(Post, public_id=public_id)
+    try:
+        challenges.record_view(actor.profile, target, request.POST.get("event", ""))
+    except InvalidDetails:
+        return HttpResponse(status=204)
+    if request.POST.get("event") == "done":
+        messages.success(request, _("Marked as done."))
+        return _back(request, actor)
+    return HttpResponse(status=204)
+
+
+@community_page
+@require_GET
+def stats(request, actor):
+    """Figures for my own posts. Counts only."""
+    return show(
+        request,
+        actor,
+        "community/stats.html",
+        tab="me",
+        rows=challenges.own_figures(actor.profile),
+    )
+
+
+@community_page
+@require_GET
+def notifications(request, actor):
+    """What happened for me. Opening the page marks everything as read."""
+    rows = community.notifications_for(actor.profile)
+    shown = list(rows)
+    community.mark_notifications_read(actor.profile)
+    return show(request, actor, "community/notifications.html", tab="home", rows=shown)

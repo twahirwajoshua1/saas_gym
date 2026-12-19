@@ -8,6 +8,7 @@
     {% if own %}
       <a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>
       <a class="p-btn" href="{% curl 'saved' %}">{% translate "Saved posts" %}</a>
+      <a class="p-btn" href="{% curl 'stats' %}">{% translate "How my posts are doing" %}</a>
     {% elif person.is_trainer %}
       <form method="post" action="{% curl 'follow' person.username %}" class="c-inline">{% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">

@@ -1,0 +1,13 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <div class="p-card">
+    <h1>{% translate "Notifications" %}</h1>
+    <ul class="p-list">
+      {% for n in rows %}
+        <li><span>{% if n.link_name %}<a href="{% curl n.link_name n.link_arg %}">{{ n.text }}</a>{% else %}{{ n.text }}{% endif %}<br><small class="muted">{{ n.created_at|timesince }} {% translate "ago" %}</small></span>{% if not n.read_at %}<span class="c-new">{% translate "New" %}</span>{% endif %}</li>
+      {% empty %}<li class="muted">{% translate "Nothing yet." %}</li>{% endfor %}
+    </ul>
+  </div>
+{% endblock %}

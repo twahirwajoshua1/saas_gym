@@ -3,5 +3,65 @@
 {% block content %}
   <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
   {% include "community/_post.html" %}
+
+  {% if card.kind == "tutorial" or card.kind == "tip" %}
+    <form method="post" action="{% curl 'post_seen' card.public_id %}" class="c-inline">{% csrf_token %}
+      <input type="hidden" name="event" value="done"><input type="hidden" name="next" value="{{ next }}">
+      <button class="p-btn" type="submit">{% translate "Mark as done" %}</button></form>
+  {% endif %}
+
+  {% if card.kind == "challenge" %}
+    <div class="p-card">
+      <h2>{% translate "Leaderboard" %}</h2>
+      <ol class="c-board">
+        {% for entry in board %}
+          <li><span class="c-rank">{{ forloop.counter }}</span>
+            <a href="{% curl 'person' entry.author.username %}">@{{ entry.author.username }}</a>
+            <b>{{ entry.result_label }}</b>
+            {% if entry.verified_by %}<span class="c-verified">✓ {% blocktranslate with name=entry.verified_by.username %}Verified by @{{ name }}{% endblocktranslate %}</span>{% endif %}
+            <a class="small" href="{% curl 'post' entry.public_id %}">{% translate "Open" %}</a></li>
+        {% empty %}<li class="muted">{% translate "No results yet." %}</li>{% endfor %}
+      </ol>
+    </div>
+    {% if open and can_take_part %}
+      <div class="p-card">
+        <h2>{% translate "Post your result" %}</h2>
+        <form method="post" action="{% curl 'entry_new' card.public_id %}" enctype="multipart/form-data" class="c-form">{% csrf_token %}
+          <div class="p-field"><label for="r">{% blocktranslate with unit=card.result_label %}Your result ({{ unit }}){% endblocktranslate %}</label>
+            <input id="r" class="p-input" name="result" inputmode="decimal" required></div>
+          <div class="p-field"><label for="et">{% translate "A few words" %} <span class="j-opt">{% translate "optional" %}</span></label>
+            <input id="et" class="p-input" name="text" maxlength="300"></div>
+          <div class="p-field"><label for="el">{% translate "A video link" %} <span class="j-opt">{% translate "optional" %}</span></label>
+            <input id="el" class="p-input" name="link_url" type="url" inputmode="url" autocapitalize="none"></div>
+          <button class="p-btn p-btn-main" type="submit">{% translate "Post my result" %}</button>
+        </form>
+      </div>
+    {% elif not open %}<p class="p-note">{% translate "This challenge has ended." %}</p>{% endif %}
+  {% endif %}
+
+  {% if coaches and can_take_part and card.kind == "challenge" or coaches and card.kind == "record" and card.author_id == profile.pk %}
+    <div class="p-card">
+      <h2>{% translate "Ask a coach to witness" %}</h2>
+      <p class="small muted">{% translate "Your coach gets a message in the community and comes to watch you in person." %}</p>
+      <form method="post" action="{% curl 'witness_ask' card.public_id %}" class="c-form">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <select name="coach" class="p-input" aria-label="{% translate 'Coach' %}">{% for c in coaches %}<option value="{{ c.username }}">@{{ c.username }}</option>{% endfor %}</select>
+        <button class="p-btn" type="submit">{% translate "Come and witness my challenge" %}</button>
+      </form>
+    </div>
+  {% endif %}
+
+  {% if can_verify %}
+    <div class="p-card">
+      {% if verified_by_me %}
+        <form method="post" action="{% curl 'post_unverify' card.public_id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+          <button class="p-btn" type="submit">{% translate "Withdraw my verification" %}</button></form>
+      {% else %}
+        <p class="small muted">{% translate "Verify only what you saw yourself." %}</p>
+        <form method="post" action="{% curl 'post_verify' card.public_id %}">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+          <button class="p-btn p-btn-main" type="submit">{% translate "I saw this. Verify it." %}</button></form>
+      {% endif %}
+    </div>
+  {% endif %}
   {% include "community/_embed_scripts.html" %}
 {% endblock %}

@@ -34,3 +34,11 @@
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .c-wrap .back-link { display: inline-flex; align-items: center; min-height: 44px; }
 .c-post-who a { display: inline-flex; align-items: center; min-height: 28px; }
+.c-verified { color: var(--p-ok); background: var(--p-ok-bg); border-radius: 999px; padding: 3px 11px; font-size: .8rem; font-weight: 700; display: inline-block; margin: 0; }
+.c-challenge { margin: 0; font-size: .85rem; color: var(--p-dim); }
+.c-result { margin: 0; font-size: 1.4rem; font-weight: 700; }
+.c-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.c-board li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--p-line); }
+.c-board li:first-child { border-top: 0; }
+.c-rank { width: 26px; height: 26px; border-radius: 50%; background: var(--p-raised); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8rem; }
+.c-figs { font-size: .78rem; text-align: right; font-weight: 600; }

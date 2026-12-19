@@ -17,7 +17,8 @@
 {% block body %}
   <main class="p-wrap c-wrap">
     <div class="p-top"><span class="p-gym">{% translate "Community" %}</span>
-      <span class="p-top-r">{% block top_right %}{% endblock %}</span></div>
+      <span class="p-top-r">{% if actor %}<a class="p-icon" href="{% curl 'notifications' %}" aria-label="{% translate 'Notifications' %}">
+          <svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4zM10 20a2 2 0 0 0 4 0"/></svg>{% if unread %}<b>{{ unread }}</b>{% endif %}</a>{% endif %}</span></div>
     {% include "components/messages.html" %}
     {% block content %}{% endblock %}
   </main>

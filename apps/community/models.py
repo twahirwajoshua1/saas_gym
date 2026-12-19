@@ -109,6 +109,14 @@ class LinkKind(models.TextChoices):
     TIKTOK = "tiktok", "TikTok"
 
 
+class Unit(models.TextChoices):
+    REPS = "reps", "reps"
+    SECONDS = "seconds", "seconds"
+    KG = "kg", "kg"
+    KM = "km", "km"
+    MINUTES = "minutes", "minutes"
+
+
 class Post(models.Model):
     """
     Something somebody shared. **A post has no gym label**: nobody is asked to
@@ -129,6 +137,16 @@ class Post(models.Model):
     deleted_at = models.DateTimeField(null=True, blank=True)
     hidden_at = models.DateTimeField(null=True, blank=True)
     hidden_reason = models.CharField(max_length=20, blank=True)
+
+    # Challenges: what is measured, which way is better, and when it closes.
+    unit = models.CharField(max_length=7, choices=Unit.choices, blank=True)
+    higher_is_better = models.BooleanField(default=True)
+    ends_on = models.DateField(null=True, blank=True)
+    # An entry answers one challenge and carries a result.
+    challenge = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="entries"
+    )
+    result = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at", "-id"]
@@ -179,3 +197,96 @@ class SavedPost(models.Model):
 
     def __str__(self):
         return f"{self.profile_id} saved {self.post_id}"
+
+
+class Verification(models.Model):
+    """
+    A coach saw it happen. Shown as a green "Verified by @coach" badge and
+    nothing about any gym. Withdrawable by the coach.
+    """
+
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="verifications")
+    coach = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="verified")
+    created_at = models.DateTimeField(auto_now_add=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["post", "coach"], name="one_verification_per_coach"),
+        ]
+
+    def __str__(self):
+        return f"{self.coach_id} verified {self.post_id}"
+
+
+class WitnessStatus(models.TextChoices):
+    PENDING = "pending", "Waiting"
+    DONE = "done", "Done"
+    CLOSED = "closed", "Closed"
+
+
+class WitnessRequest(models.Model):
+    """ "Come and witness my challenge": a member asks a coach to watch in person."""
+
+    member = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="witness_asked")
+    coach = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="witness_requests")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="witness_requests")
+    status = models.CharField(
+        max_length=7, choices=WitnessStatus.choices, default=WitnessStatus.PENDING
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.member_id} asks {self.coach_id}"
+
+
+class PostView(models.Model):
+    """
+    That a post was opened, played to the end, or marked done. The profile is
+    kept for 12 months so a person is not counted twice, then forgotten by
+    `community_forget_old_views`; the counts stay. Statistics show counts only.
+    """
+
+    profile = models.ForeignKey(Profile, null=True, on_delete=models.SET_NULL, related_name="+")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="views")
+    opened_at = models.DateTimeField(auto_now_add=True)
+    finished = models.BooleanField(default=False)
+    done = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["profile", "post"],
+                condition=models.Q(profile__isnull=False),
+                name="one_view_per_person_per_post",
+            ),
+        ]
+
+    def __str__(self):
+        return f"view of {self.post_id}"
+
+
+class Notification(models.Model):
+    """
+    Something for one person to see in the app (and, from stage 6, as a push).
+    The link is a page name plus one argument, so it works whichever way the
+    person came in (member card, employee card, coach login).
+    """
+
+    recipient = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=20)
+    text = models.CharField(max_length=200)
+    link_name = models.CharField(max_length=30, blank=True)
+    link_arg = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.kind} for {self.recipient_id}"
