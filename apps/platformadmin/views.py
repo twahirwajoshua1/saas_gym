@@ -20,7 +20,7 @@ from apps.corporate.models import Company, CompanyOfficer, CompanyRequest
 from apps.gyms.models import Branch, Gym
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
-from apps.platformadmin import services
+from apps.platformadmin import jobs, services
 
 MESSAGES = {
     "phone_invalid": "Enter a valid phone number for the owner.",
@@ -505,4 +505,14 @@ def alert_emails(request):
             "email_ready": moderation.email_is_set_up(),
             "error": error,
         },
+    )
+
+
+@platform_staff_required
+def nightly(request):
+    """The last runs of the nightly job, so a missed or failed night is easy to see."""
+    return render(
+        request,
+        "platformadmin/nightly.html",
+        {"runs": jobs.recent_runs(), "steps": [label for label, _ in jobs.STEPS]},
     )

@@ -22,6 +22,7 @@ urlpatterns = [
     path("reports/<int:report_id>/", views.report_detail, name="report_detail"),
     path("reports/<int:report_id>/act/", views.report_act, name="report_act"),
     path("report-emails/", views.alert_emails, name="alert_emails"),
+    path("nightly/", views.nightly, name="nightly"),
     path("sign-ins/", views.sign_in_log, name="sign_in_log"),
     path("sign-ins/unlock/", views.sign_in_unlock, name="sign_in_unlock"),
     path("companies/", views.company_list, name="company_list"),
