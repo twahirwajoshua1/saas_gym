@@ -1,0 +1,26 @@
+{% extends "community/base.html" %}
+{% load i18n assets community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <div class="p-card">
+    <h1>{% translate "Share something" %}</h1>
+    {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="c-form">
+      {% csrf_token %}
+      <div class="p-field"><label for="k">{% translate "What is it?" %}</label>
+        <select id="k" name="kind" class="p-input">{% for value, label in kinds %}<option value="{{ value }}" {% if picked.kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="p-field"><label for="t">{% translate "Topic" %}</label>
+        <select id="t" name="topic" class="p-input">{% for value, label in topics %}<option value="{{ value }}" {% if picked.topic == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="p-field"><label for="x">{% translate "Your words" %}</label>
+        <textarea id="x" class="p-input" name="text" rows="5" maxlength="2000">{{ picked.text }}</textarea></div>
+      <div class="p-field"><label for="l">{% translate "A video or post link" %} <span class="j-opt">{% translate "optional" %}</span></label>
+        <input id="l" class="p-input" name="link_url" type="url" inputmode="url" autocapitalize="none" value="{{ picked.link_url }}" placeholder="https://…">
+        <small class="muted">{% translate "YouTube, Instagram, Facebook, Threads or TikTok. Only film people who agreed to be filmed." %}</small></div>
+      <div class="p-field"><label for="p">{% translate "A picture" %} <span class="j-opt">{% translate "optional" %}</span></label>
+        <input id="p" type="file" name="photo" accept="image/*" data-shrink></div>
+      <p class="small muted">{% translate "Nutrition and health posts show: General guidance, not medical advice." %}</p>
+      <button class="p-btn p-btn-main" type="submit">{% translate "Share" %}</button>
+    </form>
+  </div>
+  <script src="{% asset 'js/community.js' %}" defer></script>
+{% endblock %}

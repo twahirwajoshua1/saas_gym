@@ -5,6 +5,17 @@
     {% include "community/_avatar.html" with person=person %}
     <h1>@{{ person.username }}{% if person.is_trainer %} <span class="p-chip">{% translate "Coach" %}</span>{% endif %}</h1>
     {% if person.about %}<p>{{ person.about }}</p>{% endif %}
-    {% if own %}<a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>{% endif %}
+    {% if own %}
+      <a class="p-btn" href="{% curl 'me_edit' %}">{% translate "Edit my profile" %}</a>
+      <a class="p-btn" href="{% curl 'saved' %}">{% translate "Saved posts" %}</a>
+    {% elif person.is_trainer %}
+      <form method="post" action="{% curl 'follow' person.username %}" class="c-inline">{% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <input type="hidden" name="on" value="{% if following %}0{% else %}1{% endif %}">
+        <button class="p-btn{% if not following %} p-btn-main{% endif %}" type="submit">{% if following %}{% translate "Following" %}{% else %}{% translate "Follow" %}{% endif %}</button></form>
+    {% endif %}
   </div>
+  {% for card in cards %}{% include "community/_post.html" %}
+  {% empty %}<div class="p-card"><p class="muted">{% translate "No posts yet." %}</p></div>{% endfor %}
+  {% include "community/_embed_scripts.html" %}
 {% endblock %}

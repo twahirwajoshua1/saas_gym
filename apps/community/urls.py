@@ -24,6 +24,14 @@ PAGES = [
     ("photo", "photo/<str:username>/", views.photo),
     ("person", "people/<str:username>/", views.person),
     ("find_gym", "find-a-gym/", views.find_gym),
+    ("post_new", "posts/new/", views.post_new),
+    ("post", "posts/<uuid:public_id>/", views.post),
+    ("post_like", "posts/<uuid:public_id>/like/", views.post_like),
+    ("post_save", "posts/<uuid:public_id>/save/", views.post_save),
+    ("post_delete", "posts/<uuid:public_id>/delete/", views.post_delete),
+    ("post_photo", "posts/<uuid:public_id>/photo/", views.post_photo),
+    ("follow", "people/<str:username>/follow/", views.follow),
+    ("saved", "saved/", views.saved),
 ]
 
 PREFIXES = {

@@ -1,0 +1,6 @@
+{% comment %}The platforms' own scripts, only for the kinds this page shows. Needs `embeds`.{% endcomment %}
+{% load assets %}
+{% if "instagram" in embeds %}<script async src="https://www.instagram.com/embed.js"></script>{% endif %}
+{% if "threads" in embeds %}<script async src="https://www.threads.net/embed.js"></script>{% endif %}
+{% if "tiktok" in embeds %}<script async src="https://www.tiktok.com/embed.js"></script>{% endif %}
+<script src="{% asset 'js/community.js' %}" defer></script>

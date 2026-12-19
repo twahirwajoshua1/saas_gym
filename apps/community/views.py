@@ -13,12 +13,13 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import images
+from apps.community import images, posts
 from apps.community import services as community
-from apps.community.models import Profile
+from apps.community.models import Post, PostKind, Profile, Topic
 from apps.core import tenant_db
 from apps.corporate import services as corporate
 from apps.corporate.models import Employee
@@ -152,6 +153,17 @@ def _problem(error: InvalidDetails) -> str:
         ("photo", "empty"): _("Choose a picture first."),
         ("birth_date", "invalid"): _("That date of birth does not look right."),
         ("district", "invalid"): _("Pick one of the districts in the list."),
+        ("text", "too_long"): _("Keep it to 2,000 characters."),
+        ("text", "empty"): _("Write something, add a link or add a picture."),
+        ("topic", "invalid"): _("Pick a topic."),
+        ("kind", "invalid"): _("Pick what you are sharing."),
+        ("link_url", "invalid"): _("That does not look like a web address."),
+        ("link_url", "not_recognised"): _(
+            "We can show links from YouTube, Instagram, Facebook, Threads and TikTok."
+        ),
+        ("post", "gone"): _("That post is no longer there."),
+        ("trainer", "not_a_coach"): _("You can follow coaches only."),
+        ("trainer", "yourself"): _("You cannot follow yourself."),
     }
     return texts.get((error.field, error.reason), _("Please check what you typed."))
 
@@ -217,16 +229,202 @@ def birth(request, actor):
 # --- Home, people, profile -----------------------------------------------------------
 
 
+def _page_number(text) -> int:
+    try:
+        return max(1, int(text))
+    except (TypeError, ValueError):
+        return 1
+
+
+def _back(request, actor, fallback="home"):
+    """Where to go after a button: the page it was on, if that is one of ours."""
+    target = request.POST.get("next", "")
+    if target and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}):
+        return redirect(target)
+    return redirect(_url(actor, fallback))
+
+
 @community_page
 @require_GET
 def home(request, actor):
-    return show(request, actor, "community/home.html")
+    which = request.GET.get("feed", "all")
+    topic = request.GET.get("topic", "")
+    query = request.GET.get("q", "")
+    page_number = _page_number(request.GET.get("page"))
+    try:
+        found = posts.feed(actor.profile, which=which, topic=topic, query=query, page=page_number)
+    except InvalidDetails:
+        return redirect(_url(actor, "home"))
+    cards = posts.decorate(found.posts)
+    posts.mark_new(actor.profile, cards)
+    if page_number == 1 and not query and not topic:
+        posts.feed_opened(actor.profile)
+    return show(
+        request,
+        actor,
+        "community/home.html",
+        tab="home",
+        cards=cards,
+        feed=which,
+        topic=topic,
+        q=query,
+        page=found,
+        topics=Topic.choices,
+        embeds=posts.embed_kinds(cards),
+        next=request.get_full_path(),
+    )
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def post_new(request, actor):
+    """Share a tip, a tutorial or a personal record."""
+    error = ""
+    if request.method == "POST":
+        try:
+            upload = request.FILES.get("photo")
+            made = posts.create_post(
+                actor.profile,
+                kind=request.POST.get("kind", ""),
+                topic=request.POST.get("topic", ""),
+                text=request.POST.get("text", ""),
+                link_url=request.POST.get("link_url", ""),
+                photo=upload.read() if upload is not None else None,
+            )
+        except InvalidDetails as problem:
+            error = _problem(problem)
+        else:
+            messages.success(request, _("Shared."))
+            return redirect(_url(actor, "post", made.public_id))
+    return show(
+        request,
+        actor,
+        "community/post_new.html",
+        tab="home",
+        error=error,
+        kinds=[(k, PostKind(k).label) for k in posts.PLAIN_KINDS],
+        topics=Topic.choices,
+        picked=request.POST,
+    )
+
+
+@community_page
+@require_GET
+def post(request, actor, public_id):
+    try:
+        card = posts.one_post(actor.profile, public_id)
+    except Post.DoesNotExist:
+        raise Http404("No such post.") from None
+    cards = posts.decorate([card])
+    return show(
+        request,
+        actor,
+        "community/post.html",
+        tab="home",
+        cards=cards,
+        card=cards[0],
+        embeds=posts.embed_kinds(cards),
+        next=request.get_full_path(),
+    )
+
+
+def _act_on_post(request, actor, public_id, action):
+    """Run one of the small post buttons (like, save, delete) and go back."""
+    target = get_object_or_404(Post, public_id=public_id)
+    try:
+        action(actor.profile, target)
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    return _back(request, actor)
+
+
+@community_page
+@require_POST
+def post_like(request, actor, public_id):
+    on = request.POST.get("on") == "1"
+    return _act_on_post(
+        request, actor, public_id, lambda profile, target: posts.set_like(profile, target, on)
+    )
+
+
+@community_page
+@require_POST
+def post_save(request, actor, public_id):
+    on = request.POST.get("on") == "1"
+    return _act_on_post(
+        request, actor, public_id, lambda profile, target: posts.set_save(profile, target, on)
+    )
+
+
+@community_page
+@require_POST
+def post_delete(request, actor, public_id):
+    response = _act_on_post(request, actor, public_id, posts.delete_post)
+    messages.success(request, _("Deleted."))
+    return response
+
+
+@community_page
+@require_POST
+def follow(request, actor, username):
+    coach = get_object_or_404(
+        Profile.objects.filter(removed_at__isnull=True), username=username.lower()
+    )
+    try:
+        posts.set_follow(actor.profile, coach, request.POST.get("on") == "1")
+    except InvalidDetails as problem:
+        messages.error(request, _problem(problem))
+    return _back(request, actor)
+
+
+@community_page
+@require_GET
+def saved(request, actor):
+    cards = posts.decorate(posts.saved_posts(actor.profile)[:60])
+    return show(
+        request,
+        actor,
+        "community/saved.html",
+        tab="me",
+        cards=cards,
+        embeds=posts.embed_kinds(cards),
+        next=request.get_full_path(),
+    )
+
+
+@community_page
+@require_GET
+def post_photo(request, actor, public_id):
+    """The picture of a post: for people in the community, and only while the post is shown."""
+    target = get_object_or_404(posts.visible_posts(), public_id=public_id)
+    if not target.photo:
+        raise Http404("No picture.")
+    response = HttpResponse(bytes(target.photo), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=300"
+    return response
+
+
+def _person_page(request, actor, other):
+    cards = posts.decorate(posts.posts_by(other, actor.profile))
+    own = other.pk == actor.profile.pk
+    return show(
+        request,
+        actor,
+        "community/person.html",
+        tab="me" if own else "home",
+        person=other,
+        own=own,
+        following=other.is_trainer and posts.is_following(actor.profile, other),
+        cards=cards,
+        embeds=posts.embed_kinds(cards),
+        next=request.get_full_path(),
+    )
 
 
 @community_page
 @require_GET
 def me(request, actor):
-    return show(request, actor, "community/person.html", person=actor.profile, own=True)
+    return _person_page(request, actor, actor.profile)
 
 
 @community_page
@@ -255,9 +453,7 @@ def person(request, actor, username):
     other = get_object_or_404(
         Profile.objects.filter(removed_at__isnull=True), username=username.lower()
     )
-    return show(
-        request, actor, "community/person.html", person=other, own=other.pk == actor.profile.pk
-    )
+    return _person_page(request, actor, other)
 
 
 @community_page

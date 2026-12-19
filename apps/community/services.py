@@ -297,6 +297,11 @@ def parse_point(latitude: str, longitude: str) -> tuple[float, float] | None:
     return lat, lon
 
 
+def crew_ids(profile: Profile) -> set[int]:
+    """The profiles in somebody's crew. Crews arrive in stage 4; until then nobody has one."""
+    return set()
+
+
 # --- Looking at a profile -----------------------------------------------------------------
 
 

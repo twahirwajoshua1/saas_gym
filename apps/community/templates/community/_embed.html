@@ -1,0 +1,19 @@
+{% load i18n %}{% comment %}
+  The platform's own player for a post's link, with an "Open in ..." button and a
+  fallback line that the page's script shows if the player does not appear.
+{% endcomment %}
+<div class="c-embed" data-embed="{{ link.kind }}">
+  {% if link.kind == "youtube" %}
+    <div class="c-video"><iframe src="{{ link.embed_src }}" title="YouTube" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+  {% elif link.kind == "facebook" %}
+    <div class="c-video"><iframe src="{{ link.embed_src }}" title="Facebook" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  {% elif link.kind == "instagram" %}
+    <blockquote class="instagram-media" data-instgrm-permalink="{{ link.url }}" data-instgrm-version="14"></blockquote>
+  {% elif link.kind == "threads" %}
+    <blockquote class="text-post-media" data-text-post-permalink="{{ link.url }}" data-text-post-version="0"></blockquote>
+  {% elif link.kind == "tiktok" %}
+    <blockquote class="tiktok-embed" cite="{{ link.url }}" data-video-id="{{ link.ident }}"><section></section></blockquote>
+  {% endif %}
+  <p class="c-embed-fallback small muted" hidden>{% translate "This post could not be shown here." %}</p>
+  <a class="p-btn c-open" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{% blocktranslate with name=link.label %}Open in {{ name }}{% endblocktranslate %}</a>
+</div>

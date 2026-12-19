@@ -63,8 +63,8 @@ def coach_of(add_staff, staff, phone, name="Coach Eric"):
     return add_staff(staff.gym, phone, Role.TRAINER, name=name)
 
 
-def url(name, member):
-    return reverse(f"community:m_{name}", args=[member.card_token])
+def url(name, member, *args):
+    return reverse(f"community:m_{name}", args=[member.card_token, *args])
 
 
 def into_community(client, member, username):

@@ -7,3 +7,30 @@
 .c-wrap .j-dob { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 6px; }
 .c-wrap input[type="file"] { max-width: 100%; }
 .c-wrap .p-list b { white-space: nowrap; }
+
+.c-tabs { display: flex; gap: 6px; }
+.c-tabs a { flex: 1; text-align: center; padding: 10px 6px; border-radius: 999px; border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-dim) !important; text-decoration: none; font-weight: 600; font-size: .9rem; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.c-tabs a[aria-current="page"] { background: var(--p-strong); color: var(--p-on-strong) !important; border-color: var(--p-strong); }
+.c-search { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.c-pager { display: flex; gap: 8px; }
+.c-post { gap: 10px; }
+.c-post-head { display: flex; gap: 10px; align-items: center; }
+.c-post-who { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.c-post-who strong { overflow-wrap: anywhere; }
+.c-new { background: #e5484d; color: #fff; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 2px 8px; }
+.c-text { margin: 0; overflow-wrap: anywhere; }
+.c-photo { width: 100%; border-radius: 12px; display: block; }
+.c-video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.c-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.c-embed { display: flex; flex-direction: column; gap: 8px; }
+.c-embed blockquote { max-width: 100%; margin: 0; }
+.c-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.c-actions form { margin: 0; }
+.c-act { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-dim); font: inherit; font-weight: 600; cursor: pointer; }
+.c-act svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.c-act.on { color: var(--p-text); background: var(--p-raised); }
+.c-act.on svg { fill: currentColor; }
+.c-inline { width: 100%; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.c-wrap .back-link { display: inline-flex; align-items: center; min-height: 44px; }
+.c-post-who a { display: inline-flex; align-items: center; min-height: 28px; }

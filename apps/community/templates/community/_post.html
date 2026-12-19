@@ -1,0 +1,37 @@
+{% load i18n community %}
+{% comment %}One post as a card. Needs `card` (decorated post), `next` and the way-in tags.{% endcomment %}
+<article class="p-card c-post" id="post-{{ card.public_id }}">
+  <header class="c-post-head">
+    <a href="{% curl 'person' card.author.username %}">{% include "community/_avatar.html" with person=card.author %}</a>
+    <div class="c-post-who">
+      <a href="{% curl 'person' card.author.username %}"><strong>@{{ card.author.username }}</strong></a>
+      {% if card.author.is_trainer %}<span class="p-chip">{% translate "Coach" %}</span>{% endif %}
+      <small class="muted">{{ card.get_kind_display }} · {{ card.get_topic_display }} · {{ card.created_at|timesince }} {% translate "ago" %}</small>
+    </div>
+    {% if card.is_new %}<span class="c-new">{% translate "New" %}</span>{% endif %}
+  </header>
+  {% if card.text %}<p class="c-text">{{ card.text|linebreaksbr }}</p>{% endif %}
+  {% if card.photo %}<img class="c-photo" loading="lazy" src="{% curl 'post_photo' card.public_id %}" alt="">{% endif %}
+  {% if card.link %}{% include "community/_embed.html" with link=card.link %}{% endif %}
+  {% if card.filming_notice %}<p class="small muted">{% translate "Only film people who agreed to be filmed." %}</p>{% endif %}
+  {% if card.health_notice %}<p class="small muted">{% translate "General guidance, not medical advice." %}</p>{% endif %}
+  <footer class="c-actions">
+    <form method="post" action="{% curl 'post_like' card.public_id %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}#post-{{ card.public_id }}">
+      <input type="hidden" name="on" value="{% if card.i_liked %}0{% else %}1{% endif %}">
+      <button class="c-act{% if card.i_liked %} on{% endif %}" type="submit" aria-pressed="{% if card.i_liked %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.600-7 10-7 10z"/></svg>
+        <span>{{ card.like_count }}</span><span class="sr">{% translate "Like" %}</span></button></form>
+    <form method="post" action="{% curl 'post_save' card.public_id %}">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}#post-{{ card.public_id }}">
+      <input type="hidden" name="on" value="{% if card.i_saved %}0{% else %}1{% endif %}">
+      <button class="c-act{% if card.i_saved %} on{% endif %}" type="submit" aria-pressed="{% if card.i_saved %}true{% else %}false{% endif %}">
+        <svg viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></svg>
+        <span>{% if card.i_saved %}{% translate "Saved" %}{% else %}{% translate "Save" %}{% endif %}</span></button></form>
+    {% if card.author_id == profile.pk %}
+      <form method="post" action="{% curl 'post_delete' card.public_id %}" onsubmit="return confirm('{% translate "Delete this post?" %}')">{% csrf_token %}
+        <input type="hidden" name="next" value="{% curl 'home' %}">
+        <button class="c-act" type="submit"><span>{% translate "Delete" %}</span></button></form>
+    {% endif %}
+  </footer>
+</article>

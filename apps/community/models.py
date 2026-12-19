@@ -80,3 +80,102 @@ class GymLink(models.Model):
 
     def __str__(self):
         return f"{self.profile_id} trains at {self.gym_id}"
+
+
+class PostKind(models.TextChoices):
+    TIP = "tip", "Tip"
+    TUTORIAL = "tutorial", "Tutorial"
+    RECORD = "record", "Personal record"
+    CHALLENGE = "challenge", "Challenge"
+    ENTRY = "entry", "Challenge entry"
+    MEETUP = "meetup", "Meet-up"
+
+
+class Topic(models.TextChoices):
+    TRAINING = "training", "Training"
+    NUTRITION = "nutrition", "Nutrition"
+    HEALTH = "health", "Health"
+    RECOVERY = "recovery", "Recovery"
+    EQUIPMENT = "equipment", "Equipment"
+    CLASSES = "classes", "Classes"
+    OTHER = "other", "Other"
+
+
+class LinkKind(models.TextChoices):
+    YOUTUBE = "youtube", "YouTube"
+    INSTAGRAM = "instagram", "Instagram"
+    FACEBOOK = "facebook", "Facebook"
+    THREADS = "threads", "Threads"
+    TIKTOK = "tiktok", "TikTok"
+
+
+class Post(models.Model):
+    """
+    Something somebody shared. **A post has no gym label**: nobody is asked to
+    choose a gym and none is shown. Deleting empties the post but keeps the
+    row, so a report about it still makes sense.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    author = models.ForeignKey(Profile, on_delete=models.PROTECT, related_name="posts")
+    kind = models.CharField(max_length=9, choices=PostKind.choices)
+    topic = models.CharField(max_length=9, choices=Topic.choices, default=Topic.OTHER)
+    text = models.CharField(max_length=2000, blank=True)
+    # Only the link is stored; the page shows the platform's own player.
+    link_url = models.CharField(max_length=300, blank=True)
+    link_kind = models.CharField(max_length=9, choices=LinkKind.choices, blank=True)
+    photo = models.BinaryField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    hidden_at = models.DateTimeField(null=True, blank=True)
+    hidden_reason = models.CharField(max_length=20, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.kind} by {self.author_id}"
+
+    @property
+    def is_visible(self) -> bool:
+        return self.deleted_at is None and self.hidden_at is None
+
+
+class Like(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="likes")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="likes")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["profile", "post"], name="one_like")]
+
+    def __str__(self):
+        return f"{self.profile_id} likes {self.post_id}"
+
+
+class Follow(models.Model):
+    """Somebody follows a coach. Only coach profiles can be followed."""
+
+    follower = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="following")
+    trainer = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="followers")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["follower", "trainer"], name="one_follow"),
+        ]
+
+    def __str__(self):
+        return f"{self.follower_id} follows {self.trainer_id}"
+
+
+class SavedPost(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="saved")
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="saves")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["profile", "post"], name="one_save")]
+
+    def __str__(self):
+        return f"{self.profile_id} saved {self.post_id}"

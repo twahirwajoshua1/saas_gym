@@ -4,11 +4,28 @@
   {% if minor and not can_take_part %}
     <p class="p-note">{% translate "You can look around, like, follow and save. To post, join challenges, meet-ups or crews and send messages, ask reception to record your parent or guardian's agreement." %}</p>
   {% endif %}
-  <div class="p-card">
-    <h2>{% blocktranslate with name=profile.username %}Hello, {{ name }}{% endblocktranslate %}</h2>
-    <div class="p-more">
-      <a href="{% curl 'find_gym' %}">{% translate "Find a gym near you" %}</a>
-      <a href="{% curl 'me' %}">{% translate "Your profile" %}</a>
-    </div>
+  <div class="c-tabs" role="tablist">
+    <a href="{% curl 'home' %}" {% if feed == "all" %}aria-current="page"{% endif %}>{% translate "All" %}</a>
+    <a href="{% curl 'home' %}?feed=following" {% if feed == "following" %}aria-current="page"{% endif %}>{% translate "Following" %}</a>
+    <a href="{% curl 'home' %}?feed=gym" {% if feed == "gym" %}aria-current="page"{% endif %}>{% translate "My gym" %}</a>
   </div>
+  <form method="get" class="c-search">
+    <input type="hidden" name="feed" value="{{ feed }}">
+    <input class="p-input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search tips and tutorials' %}" aria-label="{% translate 'Search' %}">
+    <select name="topic" aria-label="{% translate 'Topic' %}" class="p-input"><option value="">{% translate "Any topic" %}</option>
+      {% for value, label in topics %}<option value="{{ value }}" {% if topic == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <button class="p-btn" type="submit">{% translate "Search" %}</button>
+  </form>
+  {% if can_take_part %}<a class="p-btn p-btn-main" href="{% curl 'post_new' %}">{% translate "Share something" %}</a>{% endif %}
+  {% for card in cards %}{% include "community/_post.html" %}
+  {% empty %}
+    <div class="p-card"><p class="muted">{% if feed == "following" %}{% translate "Follow a coach to see their posts here." %}{% elif feed == "gym" %}{% translate "Nobody from your gym has posted yet." %}{% else %}{% translate "Nothing here yet. Be the first to share something." %}{% endif %}</p></div>
+  {% endfor %}
+  {% if page.has_previous or page.has_next %}
+    <div class="c-pager">
+      {% if page.has_previous %}<a class="p-btn" href="?feed={{ feed }}&topic={{ topic|urlencode }}&q={{ q|urlencode }}&page={{ page.page|add:'-1' }}">{% translate "Newer" %}</a>{% endif %}
+      {% if page.has_next %}<a class="p-btn" href="?feed={{ feed }}&topic={{ topic|urlencode }}&q={{ q|urlencode }}&page={{ page.page|add:'1' }}">{% translate "Older" %}</a>{% endif %}
+    </div>
+  {% endif %}
+  {% include "community/_embed_scripts.html" %}
 {% endblock %}

@@ -1,0 +1,7 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  {% include "community/_post.html" %}
+  {% include "community/_embed_scripts.html" %}
+{% endblock %}

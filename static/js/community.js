@@ -43,4 +43,21 @@
       });
     });
   }
+
+  // A player that never appears: say so, and leave the "Open in ..." button.
+  // Platforms that draw their own player put an iframe inside the box; if none
+  // is there after a few seconds, the post could not be shown.
+  var boxes = document.querySelectorAll(".c-embed[data-embed]");
+  if (boxes.length) {
+    setTimeout(function () {
+      boxes.forEach(function (box) {
+        var kind = box.getAttribute("data-embed");
+        if (kind === "youtube" || kind === "facebook") return; // the iframe is always there
+        if (!box.querySelector("iframe")) {
+          var note = box.querySelector(".c-embed-fallback");
+          if (note) note.hidden = false;
+        }
+      });
+    }, 8000);
+  }
 })();
