@@ -180,7 +180,7 @@ def rating(trainer: TrainerProfile) -> tuple[float | None, int]:
 
 
 def list_class_types(gym: Gym, active_only: bool = True):
-    types = ClassType.objects.for_gym(gym)
+    types = ClassType.objects.for_gym(gym).select_related("service")
     return types.filter(is_active=True) if active_only else types
 
 
@@ -192,9 +192,15 @@ def save_class_type(
     what_to_expect: str = "",
     minutes: int = 60,
     places: int = 20,
+    service: Service | None = None,
     class_type: ClassType | None = None,
 ) -> ClassType:
-    """Add or change something the gym teaches. Managers only."""
+    """
+    Add or change something the gym teaches. Managers only.
+
+    `service` is the price somebody without a package pays for one session. When
+    it is left empty the price with the same name as the class is used, if any.
+    """
     require_role(by, MANAGER_ROLES)
     name = " ".join((name or "").split())
     if not name:
@@ -214,9 +220,11 @@ def save_class_type(
     class_type.what_to_expect = what_to_expect.strip()
     class_type.minutes = minutes
     class_type.places = places
-    # The facility with the same name is what a place costs for somebody who
-    # signs up on their phone (open question 23).
-    class_type.service = (
+    if service is not None and (service.gym_id != by.gym.pk or not service.is_active):
+        raise InvalidDetails("service", "not_offered")
+    # What a place costs for somebody without a package: the price the owner
+    # picked, otherwise the price with the same name (open question 23).
+    class_type.service = service or (
         Service.objects.for_gym(by.gym).filter(name__iexact=name, is_active=True).first()
     )
     class_type.save()

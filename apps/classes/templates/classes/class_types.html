@@ -15,7 +15,7 @@
           <li>
             <div class="item-main">
               <strong>{{ c.name }}</strong>
-              <span class="small muted">{{ c.minutes }} {% translate "min" %} · {{ c.places }} {% translate "places" %}{% if c.what_to_expect %} · {{ c.what_to_expect|truncatewords:14 }}{% endif %}</span>
+              <span class="small muted">{{ c.minutes }} {% translate "min" %} · {{ c.places }} {% translate "places" %} · {% if c.service %}{{ c.service.price_rwf }} RWF{% else %}{% translate "no session price yet" %}{% endif %}{% if c.what_to_expect %} · {{ c.what_to_expect|truncatewords:14 }}{% endif %}</span>
             </div>
             <div class="item-actions">
               {% if not c.is_active %}<span class="badge badge-off">{% translate "No longer taught" %}</span>{% endif %}

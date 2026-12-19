@@ -953,3 +953,43 @@ def test_the_calendar_shows_this_week_and_next_week_only(classes_on, sign_in):
     # An old address with a date in it just opens this week.
     old = sign_in(classes_on).get(reverse("classes:timetable"), {"week": "2020-01-06"})
     assert old.context["week_start"] == monday
+
+
+def test_the_owner_picks_the_session_price_of_a_class(alpha):
+    spinning_price = members.create_service(by=alpha.assignment, name="Spin day", price_rwf=4000)
+
+    made = services.save_class_type(
+        by=alpha.assignment, name="Spinning", places=10, service=spinning_price
+    )
+
+    assert made.service == spinning_price
+
+
+def test_a_class_without_a_picked_price_uses_the_price_with_its_own_name(alpha):
+    price = members.create_service(by=alpha.assignment, name="Zumba", price_rwf=3000)
+
+    assert services.save_class_type(by=alpha.assignment, name="Zumba").service == price
+    assert services.save_class_type(by=alpha.assignment, name="Yoga").service is None
+
+
+def test_a_class_cannot_take_another_gyms_price_or_an_archived_one(alpha, make_gym):
+    other = make_gym("Beta Fitness", "0788000002", "Ben Kamali")
+    foreign = members.create_service(by=other.assignment, name="Spin day", price_rwf=1000)
+    mine = members.create_service(by=alpha.assignment, name="Old day", price_rwf=2000)
+    members.set_service_active(by=alpha.assignment, service=mine, active=False)
+
+    for bad in (foreign, mine):
+        with pytest.raises(InvalidDetails):
+            services.save_class_type(by=alpha.assignment, name="Spinning", service=bad)
+
+
+def test_the_class_form_offers_only_this_gyms_current_prices(alpha, make_gym):
+    from apps.classes.forms import ClassTypeForm
+
+    other = make_gym("Beta Fitness", "0788000002", "Ben Kamali")
+    members.create_service(by=other.assignment, name="Beta day", price_rwf=1000)
+    mine = members.create_service(by=alpha.assignment, name="Alpha day", price_rwf=2000)
+
+    form = ClassTypeForm(gym=alpha.gym)
+
+    assert list(form.fields["service"].queryset) == [mine]

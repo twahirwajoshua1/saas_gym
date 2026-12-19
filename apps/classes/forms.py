@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.classes.models import ClassType, TrainerProfile
 from apps.gyms.models import Branch
+from apps.members.models import Service
 
 WEEKDAYS = [
     (0, _("Monday")),
@@ -27,6 +28,20 @@ class ClassTypeForm(forms.Form):
     )
     minutes = forms.IntegerField(label=_("How long (minutes)"), min_value=5, max_value=300)
     places = forms.IntegerField(label=_("Places"), min_value=1, max_value=500)
+    service = forms.ModelChoiceField(
+        label=_("Price for one session"),
+        queryset=Service.objects.none(),
+        required=False,
+        empty_label=_("The price with the same name as the class"),
+        help_text=_(
+            "What somebody without a package pays for one session. "
+            "The prices come from Packages and services."
+        ),
+    )
+
+    def __init__(self, *args, gym, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["service"].queryset = Service.objects.for_gym(gym).filter(is_active=True)
 
 
 class ScheduleForm(forms.Form):

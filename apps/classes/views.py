@@ -40,6 +40,7 @@ MESSAGES = {
     ("name", "already_used"): _("There is already a class with this name."),
     ("minutes", "out_of_range"): _("Enter a length between 5 and 300 minutes."),
     ("places", "out_of_range"): _("Enter a number of places between 1 and 500."),
+    ("service", "not_offered"): _("Pick one of this gym's current session prices."),
     ("repeat_weeks", "out_of_range"): _("Repeat for between 1 and 12 weeks."),
     ("first_day", "in_the_past"): _("Start today or later."),
     ("hours", "ends_before_it_starts"): _("The finish time must be after the start time."),
@@ -310,11 +311,12 @@ def class_type_edit(request, public_id=None):
             "what_to_expect": class_type.what_to_expect,
             "minutes": class_type.minutes,
             "places": class_type.places,
+            "service": class_type.service_id,
         }
         if class_type
         else {"minutes": 60, "places": 20}
     )
-    form = ClassTypeForm(request.POST or None, initial=initial)
+    form = ClassTypeForm(request.POST or None, initial=initial, gym=request.gym)
     if request.method == "POST" and form.is_valid():
         try:
             services.save_class_type(
