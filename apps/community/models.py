@@ -43,6 +43,8 @@ class Profile(models.Model):
     parent_consent = models.BooleanField(default=False)
 
     posting_blocked = models.BooleanField(default=False)
+    # "Hide my activity", like WhatsApp's last seen: hide yours and you cannot see others'.
+    hide_activity = models.BooleanField(default=False)
     removed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_feed_seen_at = models.DateTimeField(null=True, blank=True)
@@ -470,3 +472,24 @@ class PushSubscription(models.Model):
 
     def __str__(self):
         return f"push for {self.profile_id}"
+
+
+class WeekTally(models.Model):
+    """
+    "This profile visited this gym on this day." Written when a check-in is recorded,
+    and nothing else from the check-in is copied. It feeds streaks, the attendance
+    boards and crew totals without any gym's private data leaving that gym.
+    """
+
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="tallies")
+    day = models.DateField()
+    gym = models.ForeignKey(Gym, on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["profile", "day", "gym"], name="one_tally_per_day")
+        ]
+        indexes = [models.Index(fields=["gym", "day"])]
+
+    def __str__(self):
+        return f"{self.profile_id} at {self.gym_id} on {self.day}"

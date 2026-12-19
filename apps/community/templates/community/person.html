@@ -11,6 +11,13 @@
       <a class="p-btn" href="{% curl 'stats' %}">{% translate "How my posts are doing" %}</a>
       <a class="p-btn" href="{% curl 'crew' %}">{% blocktranslate with n=crew_size max=21 %}My crew ({{ n }} of {{ max }}){% endblocktranslate %}</a>
       <a class="p-btn" href="{% curl 'inbox' %}">{% translate "Messages" %}</a>
+      <a class="p-btn" href="{% curl 'leaderboards' %}">{% translate "Leaderboards" %}</a>
+      <a class="p-btn" href="{% curl 'crew_activity' %}">{% translate "My crew's activity" %}</a>
+      <p class="small">{% blocktranslate with n=my_streak %}{{ n }} weeks in a row{% endblocktranslate %}{% for b in my_badges %} 🏅{{ b }}{% endfor %}</p>
+      {% if reliability %}<p class="small">{% blocktranslate with came=reliability.came of=reliability.joined %}You showed up {{ came }} of {{ of }} times{% endblocktranslate %}</p>{% endif %}
+      <form method="post" action="{% curl 'hide_activity' %}" class="c-form">{% csrf_token %}
+        <label class="small"><input type="checkbox" name="hide" value="1" {% if profile.hide_activity %}checked{% endif %} onchange="this.form.submit()"> {% translate "Hide my activity. Nobody sees it, and you do not see anyone else's." %}</label>
+        <noscript><button class="p-btn" type="submit">{% translate "Save" %}</button></noscript></form>
       <a class="p-btn" href="{% curl 'install' %}">{% translate "Put this on my home screen" %}</a>
     {% else %}
       {% if crew_state == "none" and can_take_part %}

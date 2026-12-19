@@ -1,4 +1,5 @@
 from django.apps import AppConfig
+from django.db.models.signals import post_save
 
 
 class CommunityConfig(AppConfig):
@@ -10,3 +11,13 @@ class CommunityConfig(AppConfig):
 
     name = "apps.community"
     verbose_name = "Community"
+
+    def ready(self):
+        from apps.attendance.models import CheckIn
+        from apps.community import receivers
+
+        post_save.connect(
+            receivers.tally_check_in,
+            sender=CheckIn,
+            dispatch_uid="community_tally_check_in",
+        )

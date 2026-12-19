@@ -47,3 +47,7 @@
 .c-thread li { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--p-raised); overflow-wrap: anywhere; }
 .c-thread li.mine { align-self: flex-end; background: var(--p-ok-bg); }
 .c-thread small { display: block; font-size: .7rem; }
+.c-mine { font-weight: 700; margin: 6px 0 0; }
+.c-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.c-tabs .p-chip.on { background: var(--p-ok-bg); color: var(--p-ok); }
+.c-board small { flex-basis: 100%; }

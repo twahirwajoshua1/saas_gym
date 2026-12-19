@@ -19,7 +19,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from apps.community import challenges, images, moderation, posts, push, social
+from apps.community import challenges, competitions, images, moderation, posts, push, social
 from apps.community import services as community
 from apps.community.models import (
     Message,
@@ -483,6 +483,9 @@ def _person_page(request, actor, other):
         following=other.is_trainer and posts.is_following(actor.profile, other),
         crew_state=None if own else social.crew_state(actor.profile, other),
         crew_size=social.crew_count(other) if own else None,
+        reliability=competitions.meetup_reliability(other) if own else None,
+        my_streak=competitions.streak(other) if own else None,
+        my_badges=competitions.badges_for(competitions.streak(other)) if own else [],
         cards=cards,
         embeds=posts.embed_kinds(cards),
         next=request.get_full_path(),
@@ -986,3 +989,46 @@ def service_worker(request):
     response["Service-Worker-Allowed"] = "/"
     response["Cache-Control"] = "no-cache"
     return response
+
+
+# --- Competitions ------------------------------------------------------------------------------
+
+
+@community_page
+@require_GET
+def leaderboards(request, actor):
+    """This gym's top 5 for visits, weight and each class type. Usernames and percentages only."""
+    period = request.GET.get("period", "week")
+    period = period if period in competitions.PERIODS else "week"
+    return show(
+        request,
+        actor,
+        "community/leaderboards.html",
+        tab="home",
+        period=period,
+        gym_name=actor.gym.name,
+        attendance=competitions.attendance_board(actor.profile, actor.gym, period),
+        weight=competitions.weight_boards(actor.profile, actor.gym),
+        classes=competitions.class_boards(actor.profile, actor.gym, period),
+    )
+
+
+@community_page
+@require_GET
+def crew_activity(request, actor):
+    return show(
+        request,
+        actor,
+        "community/crew_activity.html",
+        tab="me",
+        activity=competitions.crew_activity(actor.profile, actor.gym),
+        versus=competitions.crew_vs_crew(actor.profile),
+    )
+
+
+@community_page
+@require_POST
+def hide_activity(request, actor):
+    competitions.set_hide_activity(actor.profile, request.POST.get("hide") == "1")
+    messages.success(request, _("Saved."))
+    return _back(request, actor, "me")

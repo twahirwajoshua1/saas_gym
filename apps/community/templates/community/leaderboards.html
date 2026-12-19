@@ -1,0 +1,32 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <div class="p-card">
+    <h1>{% blocktranslate %}Top 5 at {{ gym_name }}{% endblocktranslate %}</h1>
+    <p class="c-tabs"><a class="p-chip{% if period == 'week' %} on{% endif %}" href="?period=week">{% translate "This week" %}</a>
+      <a class="p-chip{% if period == 'month' %} on{% endif %}" href="?period=month">{% translate "This month" %}</a></p>
+    {% if not attendance.visible %}
+      <p class="muted">{% translate "You have hidden your activity, so you cannot see other people's either. You can change this on your profile." %}</p>
+    {% endif %}
+    {% if attendance.mine %}
+      <p class="c-mine">{% blocktranslate with rank=attendance.mine.rank of=attendance.mine.of %}You are #{{ rank }} of {{ of }} here{% endblocktranslate %}
+        · {% blocktranslate count n=attendance.mine.visits %}{{ n }} visit{% plural %}{{ n }} visits{% endblocktranslate %}</p>
+    {% endif %}
+  </div>
+  {% if attendance.visible %}
+    <div class="p-card"><h2>{% translate "Most visits" %}</h2>
+      <ol class="c-board">{% for r in attendance.rows %}<li><span class="c-rank">{{ forloop.counter }}</span><a href="{% curl 'person' r.username %}">@{{ r.username }}</a><b>{{ r.count }}</b></li>
+      {% empty %}<li class="muted">{% translate "Nobody yet." %}</li>{% endfor %}</ol></div>
+    <div class="p-card"><h2>{% translate "Weight loss this month" %}</h2>
+      <ol class="c-board">{% for r in weight.loss %}<li><span class="c-rank">{{ forloop.counter }}</span><a href="{% curl 'person' r.username %}">@{{ r.username }}</a><b>{{ r.pct }}%</b>{% if r.goal is not None %}<small class="muted">{% blocktranslate with n=r.goal %}{{ n }}% of the way to the goal{% endblocktranslate %}</small>{% endif %}</li>
+      {% empty %}<li class="muted">{% translate "Nobody yet." %}</li>{% endfor %}</ol></div>
+    <div class="p-card"><h2>{% translate "Weight gain this month" %}</h2>
+      <ol class="c-board">{% for r in weight.gain %}<li><span class="c-rank">{{ forloop.counter }}</span><a href="{% curl 'person' r.username %}">@{{ r.username }}</a><b>+{{ r.pct }}%</b>{% if r.goal is not None %}<small class="muted">{% blocktranslate with n=r.goal %}{{ n }}% of the way to the goal{% endblocktranslate %}</small>{% endif %}</li>
+      {% empty %}<li class="muted">{% translate "Nobody yet." %}</li>{% endfor %}</ol></div>
+    {% for board in classes.boards %}
+      <div class="p-card"><h2>{{ board.class_name }}</h2>
+        <ol class="c-board">{% for r in board.rows %}<li><span class="c-rank">{{ forloop.counter }}</span><a href="{% curl 'person' r.username %}">@{{ r.username }}</a><b>{{ r.count }}</b></li>{% endfor %}</ol></div>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

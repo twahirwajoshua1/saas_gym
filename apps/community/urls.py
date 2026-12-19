@@ -53,6 +53,9 @@ PAGES = [
     ("push_subscribe", "push/subscribe/", views.push_subscribe),
     ("push_unsubscribe", "push/unsubscribe/", views.push_unsubscribe),
     ("install", "install/", views.install),
+    ("leaderboards", "leaderboards/", views.leaderboards),
+    ("crew_activity", "crew/activity/", views.crew_activity),
+    ("hide_activity", "me/hide-activity/", views.hide_activity),
     ("request_answer", "messages/<str:username>/answer/", views.request_answer),
 ]
 

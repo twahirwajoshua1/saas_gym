@@ -102,3 +102,11 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     built with placeholders (2 visits a week, badges at 4, 12, 52 weeks, no
     rewards). What the real targets are, and whether streaks earn bonuses,
     discounts or promotions, and who pays for them, is to be discussed.
+32. **What "crew against crew" compares.** Built as: my crew's visits this month
+    against the crew of each of my crew members (a crew is a person plus their
+    crew). The community has no named, shared crews, so there is no other fair
+    way to compare yet. Does he want named teams instead?
+33. **Back-dating visits.** A visit is added to a person's community record only
+    if they already had a community profile when they checked in. Visits from
+    before they first opened Community are not counted. Should past check-ins
+    count too?
