@@ -6,10 +6,16 @@ platform staff read them. Every action by staff is written to the audit log with
 no gym (it belongs to the platform, not to a gym).
 """
 
-from django.core.exceptions import PermissionDenied
+import logging
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.models import AlertAddress
 from apps.audit import services as audit
 from apps.community import services as community
 from apps.community import social
@@ -36,6 +42,8 @@ from apps.community.models import (
 from apps.members.services import InvalidDetails
 
 AUTO_HIDE_AT = 3  # three different people reporting a post hides it until it is reviewed
+log = logging.getLogger(__name__)
+
 NOTE_MAX = 300
 
 
@@ -88,6 +96,7 @@ def report(
     )
     if post is not None:
         _auto_hide(post)
+    transaction.on_commit(send_report_alert)
     return made
 
 
@@ -253,3 +262,73 @@ def remove_person(user, report: Report) -> None:
     GymLink.objects.filter(profile=person).delete()
     _close(report, user, ReportOutcome.PERSON_REMOVED)
     _audit(user, "community.person_removed", f"Removed @{name} from the community", person)
+
+
+# --- Who is told by email ---
+
+ALERT_ADDRESSES_MAX = 10
+
+
+def alert_addresses(user) -> list[AlertAddress]:
+    require_platform_staff(user)
+    return list(AlertAddress.objects.all())
+
+
+def email_is_set_up() -> bool:
+    """Is a mailbox to send from configured on this server (in .env)?"""
+    return bool(settings.EMAIL_HOST and settings.DEFAULT_FROM_EMAIL)
+
+
+@transaction.atomic
+def add_alert_address(user, email: str) -> AlertAddress:
+    require_platform_staff(user)
+    email = (email or "").strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        raise InvalidDetails("email", "invalid") from None
+    if AlertAddress.objects.filter(email=email).exists():
+        raise InvalidDetails("email", "already_there")
+    if AlertAddress.objects.count() >= ALERT_ADDRESSES_MAX:
+        raise InvalidDetails("email", "too_many")
+    made = AlertAddress.objects.create(email=email, added_by=user.person)
+    _audit(user, "community.alert_address_added", f"Added {email} to the report alerts", made)
+    return made
+
+
+@transaction.atomic
+def remove_alert_address(user, address_id: int) -> None:
+    require_platform_staff(user)
+    found = AlertAddress.objects.filter(pk=address_id).first()
+    if found is None:
+        return
+    _audit(
+        user,
+        "community.alert_address_removed",
+        f"Removed {found.email} from the report alerts",
+        found,
+    )
+    found.delete()
+
+
+def send_report_alert() -> bool:
+    """
+    Tell every alert address that a report is waiting. Only sent when a mailbox is set up
+    in .env; the email names nobody and says nothing about the report. A failure is
+    logged and never stops the report.
+    """
+    addresses = list(AlertAddress.objects.values_list("email", flat=True))
+    if not addresses or not email_is_set_up():
+        return False
+    try:
+        send_mail(
+            "A community report is waiting",
+            "A new report is waiting for review in the Gym OS platform pages. "
+            "Sign in to read it. This email says nothing about what was reported.",
+            settings.DEFAULT_FROM_EMAIL,
+            addresses,
+        )
+    except Exception:
+        log.exception("Could not send the report alert email")
+        return False
+    return True

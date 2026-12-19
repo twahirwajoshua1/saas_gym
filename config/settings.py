@@ -338,3 +338,17 @@ if LOG_DIR:
     LOGGING["loggers"]["django.request"]["handlers"].append("file")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+
+# --- Email -------------------------------------------------------------------
+
+# The mailbox the system sends from. Its login lives only in the server's .env, so it can
+# be changed at any time without touching the code. Without a host nothing is sent and the
+# admin pages say so. Who receives the report alerts is set in the admin pages, not here.
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default=EMAIL_HOST_USER or "")

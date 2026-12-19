@@ -164,3 +164,22 @@ class DemoLogin(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class AlertAddress(models.Model):
+    """
+    An email address of the platform team that is told when a community report arrives.
+    Kept in the admin pages, so it can change whenever a mailbox is lost or replaced.
+    The email only says that a report is waiting, never what it is about. These are
+    the team's own addresses, never a member's.
+    """
+
+    email = models.EmailField(unique=True)
+    added_by = models.ForeignKey(Person, null=True, on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["email"]
+
+    def __str__(self):
+        return self.email

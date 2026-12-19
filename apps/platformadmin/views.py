@@ -473,3 +473,36 @@ def report_act(request, report_id):
         return redirect("platformadmin:report_detail", report_id=report.pk)
     messages.success(request, "Done.")
     return redirect("platformadmin:report_list")
+
+
+@platform_staff_required
+def alert_emails(request):
+    """Who is emailed when a community report arrives. Added and removed here, never in code."""
+    error = ""
+    if request.method == "POST":
+        try:
+            if request.POST.get("remove"):
+                moderation.remove_alert_address(request.user, int(request.POST["remove"]))
+            else:
+                moderation.add_alert_address(request.user, request.POST.get("email", ""))
+        except (InvalidDetails, ValueError) as problem:
+            error = {
+                ("email", "invalid"): "That does not look like an email address.",
+                ("email", "already_there"): "That address is already on the list.",
+                ("email", "too_many"): f"At most {moderation.ALERT_ADDRESSES_MAX} addresses.",
+            }.get(
+                (getattr(problem, "field", ""), getattr(problem, "reason", "")),
+                "That did not work.",
+            )
+        else:
+            messages.success(request, "Saved.")
+            return redirect("platformadmin:alert_emails")
+    return render(
+        request,
+        "platformadmin/alert_emails.html",
+        {
+            "addresses": moderation.alert_addresses(request.user),
+            "email_ready": moderation.email_is_set_up(),
+            "error": error,
+        },
+    )
