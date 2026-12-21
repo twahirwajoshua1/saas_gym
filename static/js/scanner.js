@@ -31,6 +31,16 @@
   // A USB or Bluetooth scanner "types" the link into the box.
   input.addEventListener("input", function () { routeEmployeeCard(input.value); });
 
+  // Ctrl+K (or Cmd+K on a Mac) jumps straight to the search box, so a
+  // receptionist at a keyboard never has to reach for the mouse.
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+
   if (!start) return;
   var note = document.getElementById("scan-note");
   function say(text) {

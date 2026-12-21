@@ -140,3 +140,9 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     (no real SMS check), so anybody could register with somebody else's number and block that
     person. Options: (a) platform staff create the expert's account after speaking to them;
     (b) open sign-up, accepting the risk; (c) wait for a real SMS or email check. Joshua decides.
+
+38. **What "Need you now" on the desk counts.** Today it counts only problems at the door
+    (cards refused, unknown cards). The "Needs you" list right under it also shows sign-ups
+    waiting to pay, massage requests and member requests, so the card can say 0 while three
+    people are listed. Option: count everything in the list (already on the page, no new
+    logic). Joshua decides.

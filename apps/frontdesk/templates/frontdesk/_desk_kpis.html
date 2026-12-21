@@ -1,0 +1,9 @@
+{% load i18n icons money phones %}
+{# The three figures at the top of the desk; refreshed with the lists below. #}
+<div class="kpis kpis-compact" id="desk-kpis">
+    <div class="card stat stat-blue"><span class="stat-icon">{% icon "users" 16 %}</span><span class="stat-label">{% translate "In today" %}</span><span class="stat-value">{{ counts.total }}</span><span class="stat-foot">{% blocktranslate with n=counts.tablet %}{{ n }} checked in by themselves{% endblocktranslate %}</span></div>
+    <div class="card stat stat-warn"><span class="stat-icon">{% icon "alert" 16 %}</span><span class="stat-label">{% translate "Need you now" %}</span><span class="stat-value">{{ problems|length }}</span><span class="stat-foot">{% if problems %}{% translate "See below" %}{% else %}{% translate "Everyone else went straight in" %}{% endif %}</span></div>
+    {% if shift %}
+      <a class="card stat stat-green card-link" href="{% url 'frontdesk:my_shift' %}"><span class="stat-icon">{% icon "wallet" 16 %}</span><span class="stat-label">{% translate "My shift · cash to hand over" %}</span><span class="stat-value">{{ shift.cash_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">{% blocktranslate with t=shift.started_at|time:"H:i" n=shift.payments %}{{ n }} payments since {{ t }}{% endblocktranslate %}</span></a>
+    {% endif %}
+</div>

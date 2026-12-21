@@ -324,6 +324,12 @@ fieldset.choices legend { font-weight: 500; font-size: 0.84rem; color: var(--ink
 .stat-value .cur { font-size: 0.74rem; font-weight: 500; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
 .stat-foot { font-size: 0.78rem; color: var(--muted); }
 .stat-warn { border-color: var(--warn-line); background: var(--warn-bg); }
+.stat-blue { background: var(--accent-soft); border-color: var(--accent-line); }
+.stat-green { background: var(--ok-bg); border-color: #cfe9da; }
+.stat-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .65); margin-bottom: 2px; }
+.stat-blue .stat-icon { color: var(--accent); }
+.stat-warn .stat-icon { color: var(--warn-ink); }
+.stat-green .stat-icon { color: var(--ok); }
 .amount, .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .money-owed { color: var(--warn-ink); font-weight: 600; }
 .up { color: var(--ok); font-weight: 600; }
@@ -353,6 +359,46 @@ fieldset.choices legend { font-weight: 500; font-size: 0.84rem; color: var(--ink
 .problem { display: flex; gap: 12px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); flex-wrap: wrap; }
 .problem .grow { min-width: 200px; }
 .shift-line { display: flex; justify-content: space-between; gap: 12px; }
+
+/* Small coloured icon chip in front of each Needs-you row, one colour per
+   kind of thing waiting (payment / booking / phone / message / door). */
+.icon-chip { width: 26px; height: 26px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.icon-chip-amber { background: var(--warn-bg); color: var(--warn-ink); }
+.icon-chip-blue { background: var(--accent-soft); color: var(--accent-dark); }
+.icon-chip-red { background: var(--danger-bg); color: var(--danger); }
+
+/* The desk's top: the three figures as one slim row, then the check-in
+   panel (search box and camera button side by side, quick actions below). */
+.checkin-search-wrap { position: relative; width: 100%; }
+.checkin-search-wrap input { width: 100%; min-height: 54px; padding: 5px 84px 5px 42px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--surface); font: inherit; font-size: 1rem; color: var(--ink); }
+@media (max-width: 900px) { .checkin-search-wrap input { padding-right: 14px; } }
+.checkin-search-wrap .search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--faint); display: flex; }
+.kbd-hint-group { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; }
+.kbd-hint { font-size: 0.72rem; font-weight: 600; color: var(--muted); background: var(--sunken); border: 1px solid var(--line-strong); border-radius: 5px; padding: 2px 6px; font-family: var(--font); }
+@media (max-width: 900px) { .kbd-hint-group { display: none; } }
+.quick-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 999px; font-weight: 600; font-size: 0.88rem; text-decoration: none; border: 1px solid transparent; }
+.quick-pill-blue { background: var(--accent-soft); color: var(--accent-dark); }
+.quick-pill-green { background: var(--ok-bg); color: var(--ok); }
+.kpis-compact { grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 8px; }
+.kpis-compact .stat { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon value" "icon label"; column-gap: 10px; row-gap: 0; align-items: center; padding: 10px 12px; }
+.kpis-compact .stat-icon { grid-area: icon; margin: 0; }
+.kpis-compact .stat-value { grid-area: value; font-size: 1.15rem; }
+.kpis-compact .stat-label { grid-area: label; line-height: 1.3; }
+.kpis-compact .stat-foot { display: none; }
+@media (max-width: 600px) {
+  .kpis-compact .stat { grid-template-columns: minmax(0, 1fr); grid-template-areas: "icon" "value" "label"; row-gap: 4px; padding: 10px; }
+  .kpis-compact .stat-label { font-size: 0.72rem; }
+}
+.checkin-compact { gap: 10px; }
+.checkin-compact-head { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; }
+.checkin-compact-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.checkin-compact-row .checkin-search-wrap { flex: 1 1 320px; max-width: none; }
+.checkin-compact-row .scan-btn { flex: 0 0 auto; min-height: 54px; font-size: 0.98rem; font-weight: 600; gap: 8px; padding: 0 20px; }
+@media (max-width: 600px) { .checkin-compact-row .scan-btn { flex: 1 1 100%; } }
+.checkin-compact-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.checkin-compact-foot .quick-pill { min-height: 36px; padding: 0 14px; font-size: 0.84rem; }
+.checkin-compact-foot .friend-link { margin-left: auto; }
+@media (max-width: 600px) { .checkin-compact-foot .friend-link { margin-left: 0; } }
 
 /* --- 11. Dashboard and charts --- */
 .bars { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
@@ -739,7 +785,6 @@ table.data tfoot th, table.data tfoot td { font-weight: 600; background: var(--s
 .cal-col.is-past { background-color: #fbfbfc; }
 .cal-col.is-past .cal-block { opacity: .5; }
 .cal-dayhead.is-past { color: var(--faint); }
-.scan-main { min-height: 54px; font-size: 1.05rem; gap: 10px; }
 .scan-note { margin: -4px 0 0; }
 
 /* The desk's price list: one line each, name, what it is, price on the right. */
