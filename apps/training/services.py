@@ -580,6 +580,24 @@ def trained_together(member: Member, *, since: date) -> list[dict]:
     return sorted(out, key=lambda row: -row["days"])
 
 
+def workouts_since(member: Member, since: date) -> tuple[int, int]:
+    """
+    Workouts started on or after a day, and the minutes of the finished ones.
+    A workout left open has no end, so it counts as a workout but adds no minutes.
+    """
+    count = 0
+    seconds = 0
+    for started, finished in (
+        WorkoutSession.objects.for_gym(member.gym)
+        .filter(member=member, started_at__date__gte=since)
+        .values_list("started_at", "finished_at")
+    ):
+        count += 1
+        if finished and finished > started:
+            seconds += int((finished - started).total_seconds())
+    return count, seconds // 60
+
+
 def visits_in_month(member: Member, *, today: date | None = None) -> int:
     today = today or timezone.localdate()
     return (

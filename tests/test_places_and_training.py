@@ -401,7 +401,7 @@ def token(alpha, eric):
 def test_every_new_page_opens_and_has_its_words(client, alpha, eric, token, branch):
     pool(alpha, branch)
     for name, words in (
-        ("card", ("Scan the gym's code", "Eric")),
+        ("card", ("Check-in", "This week", "Eric")),
         ("book", ("Book", "Pool", "Classes")),
         ("train", ("Train", "Your plans", "When it's quiet")),
         ("progress", ("Your progress", "Save weight", "Read it from a photo")),
@@ -415,6 +415,9 @@ def test_every_new_page_opens_and_has_its_words(client, alpha, eric, token, bran
             assert word in html, (name, word)
         for tab in ("Home", "Book", "Train", "Progress", "Offers"):
             assert tab in html
+    # The Check-in quick action still opens the page for scanning the gym's code.
+    home = client.get(reverse("memberapp:card", args=[token])).content.decode()
+    assert reverse("memberapp:check_in", args=[token]) in home
 
 
 def test_a_member_books_a_lane_from_the_page(client, alpha, eric, token, branch):

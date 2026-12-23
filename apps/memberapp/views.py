@@ -158,6 +158,7 @@ def card(request, token):
     today = timezone.localdate()
     hour = timezone.localtime().hour
     weeks_in = (today - member.joined_on).days // 7 + 1
+    can_renew = bool(services.renewal_choices(member))
     return _portal(
         request,
         "memberapp/card.html",
@@ -169,7 +170,11 @@ def card(request, token):
         self_scan=rules.card_scan_on or rules.tablet_scan_on,
         today_visit=attendance.visits_for(member).filter(checked_in_on=today).first(),
         # No point offering a renewal at a gym that sells no memberships.
-        renew_on=bool(services.renewal_choices(member)) and not summary.status.allowed,
+        renew_on=can_renew and not summary.status.allowed,
+        # Renewing early is allowed (the new package starts when this one ends),
+        # so the quick action shows whenever the gym sells memberships.
+        can_renew=can_renew,
+        week=services.week_summary(member, today),
         greeting=_("Good morning")
         if hour < 12
         else _("Good afternoon")

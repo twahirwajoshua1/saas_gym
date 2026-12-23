@@ -146,3 +146,9 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     waiting to pay, massage requests and member requests, so the card can say 0 while three
     people are listed. Option: count everything in the list (already on the page, no new
     logic). Joshua decides.
+
+39. **A short member ID, and who it belongs to.** The approved Home design showed a code
+    like "UPT10234"; it was left out (2026-12-23). A gym prefix does not fit contract
+    members, who can train at several gyms, so the ID would belong to the person, not the
+    gym. Nothing needs it today (the QR and name/phone search do the job), and it can be
+    generated for existing members at any time. Joshua and co-founders decide if and when.

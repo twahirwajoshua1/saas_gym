@@ -547,6 +547,13 @@ def held_counts(gym: Gym) -> dict:
     return held
 
 
+def classes_attended_since(member: Member, since: date) -> int:
+    """Classes the member actually came to on or after a day (booked is not enough)."""
+    return (
+        Booking.objects.for_gym(member.gym).filter(member=member, came_at__date__gte=since).count()
+    )
+
+
 def places_left(session: ClassSession) -> int:
     taken = session.bookings.filter(cancelled_at__isnull=True).count()
     held = held_counts(session.gym).get(session.public_id, 0)

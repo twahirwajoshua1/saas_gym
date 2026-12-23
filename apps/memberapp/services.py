@@ -7,7 +7,7 @@ same thing.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 import segno
 from django.http import Http404
@@ -15,10 +15,15 @@ from django.utils import timezone
 
 from apps.attendance import services as attendance
 from apps.billing import services as billing
+from apps.classes import services as classes_services
 from apps.core.templatetags.phones import phone_masked
+from apps.members import portal as member_portal
 from apps.members import services as members
 from apps.members.durations import end_date_for
 from apps.members.models import Member, PackageKind
+from apps.modules import services as module_services
+from apps.modules.catalog import TRAINING_CLASSES
+from apps.training import services as training
 
 
 @dataclass
@@ -41,6 +46,40 @@ def card_summary(member: Member) -> CardSummary:
         status=attendance.assess(member),
         receipts=receipts,
         payments_on=payments_on,
+    )
+
+
+@dataclass
+class WeekSummary:
+    """This week so far, Monday to today: what the Home tab shows under the card."""
+
+    workouts: int
+    minutes: int
+    classes: int | None  # None when the gym has classes switched off
+    visits: int  # days with a check-in
+    visits_goal: int  # the gym's own "visits a week" for a streak
+
+    @property
+    def visits_left(self) -> int:
+        return max(self.visits_goal - self.visits, 0)
+
+
+def week_summary(member: Member, today: date | None = None) -> WeekSummary:
+    today = today or timezone.localdate()
+    monday = today - timedelta(days=today.weekday())
+    workouts, workout_minutes = training.workouts_since(member, monday)
+    activity_minutes = training.activity_totals(member, monday)["minutes"]
+    classes = (
+        classes_services.classes_attended_since(member, monday)
+        if module_services.is_enabled(member.gym, TRAINING_CLASSES)
+        else None
+    )
+    return WeekSummary(
+        workouts=workouts,
+        minutes=workout_minutes + activity_minutes,
+        classes=classes,
+        visits=len(set(attendance.visit_days(member, monday))),
+        visits_goal=member_portal.settings_for(member.gym).streak_visits_per_week,
     )
 
 

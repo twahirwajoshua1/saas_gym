@@ -141,8 +141,9 @@ html[data-theme="dark"] .portal .notice-error { background: var(--p-bad-bg); col
 .p-nav-in { display: flex; width: 100%; max-width: 480px; }
 .p-nav a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 8px; font-size: .68rem; font-weight: 500; color: var(--p-faint); text-decoration: none; }
 .p-nav a svg { width: 22px; height: 22px; padding: 2px 14px; box-sizing: content-box; border-radius: 999px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: background .15s; }
-.p-nav a[aria-current="page"] { color: var(--p-text); font-weight: 600; }
-.p-nav a[aria-current="page"] svg { background: var(--p-raised); stroke: var(--p-text); }
+.p-nav { box-shadow: 0 -4px 16px rgba(16, 20, 30, .06); }
+.p-nav a[aria-current="page"] { color: var(--p-link); font-weight: 600; }
+.p-nav a[aria-current="page"] svg { background: color-mix(in srgb, var(--p-link) 12%, transparent); stroke: var(--p-link); }
 @media (min-width: 900px) { .p-wrap { max-width: 560px; padding-top: 28px; } .p-nav-in { max-width: 560px; } }
 
 /* --- Streaks, calendar, figures --- */
@@ -172,6 +173,51 @@ html[data-theme="dark"] .portal .notice-error { background: var(--p-bad-bg); col
 .p-chips .on { background: var(--p-strong); color: var(--p-on-strong) !important; border-color: var(--p-strong); font-weight: 600; }
 .p-bar { height: 7px; border-radius: 4px; background: var(--p-raised); overflow: hidden; }
 .p-bar > i { display: block; height: 100%; background: var(--p-strong); border-radius: 4px; }
+.p-bar-accent > i { background: var(--p-link); }
+
+/* --- Home: the navy member card, quick actions, this week, nudges ---------
+   The card uses --j-brand, the gym's colour (navy until gyms set their own). */
+.h-hello h1 { margin: 2px 0 0; font-size: 1.45rem; }
+.h-hello p { margin: 2px 0 0; font-size: .9rem; }
+.h-card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px; background: var(--j-brand); color: #fff; box-shadow: 0 6px 18px rgba(18, 48, 90, .18); }
+.h-card-no { background: #3a1f1c; }
+.h-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.h-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.h-card-kicker { font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.h-status { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 600; background: rgba(255,255,255,.16); color: #fff; }
+.h-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.h-status-on { background: rgba(61, 220, 132, .18); color: #7ef0ae; }
+.h-status-bad { background: rgba(255, 120, 100, .2); color: #ffb3a6; }
+.h-photo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.3); }
+.h-name { margin: 0; font-size: 1.12rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.h-until { margin: 0; font-size: .8rem; opacity: .78; }
+.h-qr { flex: none; display: block; padding: 8px; border-radius: 12px; background: #fff; line-height: 0; }
+.h-qr svg { width: 124px; height: 124px; }
+.h-qr-hint { margin: -4px 0 0; text-align: center; font-size: .78rem; color: var(--p-dim); }
+/* Full-size QR: opened by the #qr-big link, no script needed. */
+.h-qr-big { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(10, 14, 22, .72); align-items: center; justify-content: center; padding: 20px; }
+.h-qr-big:target { display: flex; }
+.h-qr-big-in { width: 100%; max-width: 360px; background: var(--p-surface); color: var(--p-text); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.h-qr-big .qr-box { padding: 12px; border-radius: 14px; background: #fff; line-height: 0; }
+.h-qr-big .qr-box svg { width: min(72vw, 280px); height: min(72vw, 280px); }
+.p-btn-accent { background: var(--p-link); border-color: var(--p-link); color: #fff !important; }
+.p-btn-accent:hover { background: var(--p-link); opacity: .92; }
+.h-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; }
+.h-actions a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; background: var(--p-surface); border: 1px solid var(--p-line); box-shadow: var(--p-shadow); color: var(--p-text); font-size: .82rem; font-weight: 600; text-decoration: none; }
+.h-actions a:active { transform: scale(.98); }
+.h-action-icon { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 10%, transparent); }
+.h-week h2 { margin: 0; font-size: .95rem; }
+.h-week-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); text-align: center; }
+.h-week-row > div + div { border-left: 1px solid var(--p-line); }
+.h-week-row strong { display: block; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.h-week-row span { font-size: .76rem; color: var(--p-dim); }
+.h-nudge { flex-direction: row; align-items: center; gap: 12px; background: color-mix(in srgb, var(--p-link) 6%, var(--p-surface)); }
+.h-nudge p { margin: 2px 0 0; }
+.p-icon-chip-blue { width: 32px; height: 32px; border-radius: 999px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 14%, transparent); }
+.p-invite-card { flex-direction: row; align-items: center; gap: 12px; }
+.p-invite-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.p-invite-text .small { font-size: .82rem; }
+.p-invite-chev { color: var(--p-faint); font-size: 1.1rem; flex: none; }
 .p-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .p-big { font-size: 1.9rem; font-weight: 600; font-family: var(--font-display); letter-spacing: -0.02em; }
 .p-good { color: var(--p-ok); }
