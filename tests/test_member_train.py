@@ -90,3 +90,38 @@ def test_activity_tiles_get_their_own_pictures():
     assert picture_for("run", "other").endswith("run.svg")
     assert picture_for("swim", "other").endswith("pool.svg")
     assert picture_for("bike", "other").endswith("spin.svg")
+
+
+def lift(member, kg, days_ago):
+    when = timezone.now() - timedelta(days=days_ago)
+    workout = WorkoutSession.objects.create(gym=member.gym, member=member, started_at=when)
+    training.log_set(member=member, workout=workout, exercise="Bench press", kg=str(kg), reps=5)
+    workout.sets.update(done_at=when)
+
+
+def test_best_lift_is_compared_with_the_best_before_the_last_30_days(member):
+    lift(member, 70, days_ago=60)
+    lift(member, 75, days_ago=40)
+    lift(member, 80, days_ago=3)
+
+    row = training.lifts_summary(member)[0]
+
+    assert (row["best"], row["gain"]) == (80, 5)
+
+
+def test_a_lift_started_this_month_has_no_gain_yet(member):
+    lift(member, 60, days_ago=5)
+
+    assert training.lifts_summary(member)[0]["gain"] is None
+
+
+def test_progress_shows_plain_numbers_and_no_graph(client, member, token):
+    training.log_weight(member=member, kg="72.4", source="typed")
+    lift(member, 70, days_ago=60)
+    lift(member, 80, days_ago=3)
+
+    page = client.get(reverse("memberapp:progress", args=[token])).content.decode()
+
+    assert "<strong>72.4</strong>" in page
+    assert "+10 kg" in page and "Strength records" in page
+    assert "p-chart" not in page and "<polyline" not in page

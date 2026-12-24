@@ -149,7 +149,7 @@ html[data-theme="dark"] .portal .notice-error { background: var(--p-bad-bg); col
 /* --- Streaks, calendar, figures --- */
 .portal .streak-weeks { display: flex; gap: 6px; }
 .portal .streak-weeks span { flex: 1; text-align: center; padding: 6px 0; height: auto; border-radius: 8px; font-size: .78rem; background: var(--p-raised); color: var(--p-dim); border: 1px solid transparent; }
-.portal .streak-weeks .done { background: var(--p-strong); color: var(--p-on-strong); }
+.portal .streak-weeks .done { background: var(--p-link); color: #fff; }
 .portal .streak-weeks .rest { background: transparent; border-color: var(--p-line); }
 .portal .streak-weeks .now { background: transparent; border: 1px dashed var(--p-silver-2); color: var(--p-silver); }
 .portal .streak-weeks .missed { opacity: .4; }
@@ -461,3 +461,21 @@ a.j-line { text-decoration: none; }
 .t-kinds a[aria-current] { border-color: var(--p-link); background: color-mix(in srgb, var(--p-link) 8%, var(--p-surface)); color: var(--p-link); }
 .t-kinds img { width: 44px; height: 44px; border-radius: 10px; }
 .t-log { padding-top: 4px; }
+
+/* --- Progress: plain numbers, no graph (decision 0052) ---------------------- */
+.g-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); text-align: center; }
+.g-nums > div + div { border-left: 1px solid var(--p-line); }
+.g-nums strong { display: block; font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.g-nums span { font-size: .74rem; color: var(--p-dim); }
+.g-inline { display: flex; gap: 8px; }
+.g-inline .p-input { flex: 1; min-width: 0; }
+.g-inline .p-btn { width: auto; padding: 0 18px; }
+.g-photo { cursor: pointer; }
+.portal .g-lift, .g-lift { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--p-line); color: inherit; text-decoration: none; }
+.g-lift:first-of-type { border-top: 0; }
+.g-lift-name { font-weight: 600; color: var(--p-text); }
+.g-lift-best { color: var(--p-text); }
+.g-lift-best { font-weight: 700; font-variant-numeric: tabular-nums; }
+.g-gain { font-size: .76rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--p-ok); background: var(--p-ok-bg); }
+.g-gain.g-flat { color: var(--p-dim); background: var(--p-raised); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

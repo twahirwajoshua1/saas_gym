@@ -564,46 +564,15 @@ def progress(request, token):
         member,
         "progress",
         weight=view,
-        chart=_weight_chart(view),
         streak=streak,
         visits_month=training.visits_in_month(member, today=today),
         visits_total=attendance.visits_for(member).count(),
         together=training.trained_together(member, since=since),
-        lifts=training.lifts_summary(member),
+        lifts=training.lifts_summary(member, today)[:6],
         totals=training.activity_totals(member, today - timedelta(days=30)),
         reward_goal=(rules.streak_reward_percent, rules.streak_reward_weeks),
         last_weight_text=str(view.latest.kg) if view.latest else "",
     )
-
-
-def _weight_chart(view) -> dict | None:
-    """Points for a small line chart: the raw weights and the smooth line."""
-    if len(view.points) < 2:
-        return None
-    pts = view.points[-30:]
-    trend = view.trend[-30:]
-    values = [float(kg) for _d, kg in pts] + ([float(view.goal)] if view.goal else [])
-    low, high = min(values) - 0.5, max(values) + 0.5
-    width, height = 300, 90
-
-    def xy(index, kg, count):
-        x = 6 + (width - 12) * (index / max(1, count - 1))
-        y = 6 + (height - 12) * (1 - (float(kg) - low) / (high - low))
-        return round(x, 1), round(y, 1)
-
-    raw = [xy(i, kg, len(pts)) for i, (_d, kg) in enumerate(pts)]
-    smooth = [xy(i, kg, len(trend)) for i, (_d, kg) in enumerate(trend)]
-    goal_y = xy(0, view.goal, 1)[1] if view.goal else None
-    return {
-        "w": width,
-        "h": height,
-        "raw": " ".join(f"{x},{y}" for x, y in raw),
-        "smooth": " ".join(f"{x},{y}" for x, y in smooth),
-        "dots": raw,
-        "goal_y": goal_y,
-        "low": low,
-        "high": high,
-    }
 
 
 @require_http_methods(["GET", "POST"])

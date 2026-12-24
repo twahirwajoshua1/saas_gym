@@ -2,54 +2,66 @@
 {% load i18n %}
 {% block page_title %}{% translate "Progress" %}{% endblock %}
 {% block content %}
-  <h1>{% translate "Your progress" %}</h1>
-
-  <section class="p-card">
-    <div class="p-label">{% translate "Weight" %}</div>
-    {% if weight.latest %}
-      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span class="p-big">{{ weight.latest.kg }} kg</span>
-        {% if weight.change %}<span class="{% if weight.change < 0 %}p-good{% else %}p-gold{% endif %} small">{% if weight.change > 0 %}+{% endif %}{{ weight.change }} kg {% blocktranslate with d=weight.first.measured_on|date:"j M" %}since {{ d }}{% endblocktranslate %}</span>{% endif %}</div>
-    {% else %}<p class="muted">{% translate "Write your weight to start your line. Do it at the same time each day, for example in the morning." %}</p>{% endif %}
-    {% if chart %}
-      <svg class="p-chart" viewBox="0 0 {{ chart.w }} {{ chart.h }}" role="img" aria-label="{% translate 'Your weight over time' %}">
-        {% if chart.goal_y %}<line x1="0" x2="{{ chart.w }}" y1="{{ chart.goal_y }}" y2="{{ chart.goal_y }}" class="line-goal" stroke-dasharray="4 4"/>{% endif %}
-        <polyline points="{{ chart.raw }}" fill="none" class="line-raw" stroke-width="1.5"/>
-        <polyline points="{{ chart.smooth }}" fill="none" class="line" stroke-width="2.5" stroke-linejoin="round"/>
-      </svg>
-      <p class="small muted">{% translate "The bright line smooths out one heavy morning, so you see the real direction." %}</p>
-    {% endif %}
-    {% if weight.goal %}<p class="small">{% blocktranslate with g=weight.goal tg=weight.to_go %}Goal {{ g }} kg{% endblocktranslate %}{% if weight.to_go %} · {% blocktranslate with tg=weight.to_go %}{{ tg }} kg to go{% endblocktranslate %}{% endif %}</p>{% endif %}
-    <form method="post" class="stack" id="weigh">{% csrf_token %}
-      <input type="hidden" name="action" value="weight"><input type="hidden" name="from_photo" id="from-photo" value="0">
-      <div class="p-field"><label for="kg">{% translate "Today's weight (kg)" %}</label>
-        <input class="p-input" id="kg" name="kg" inputmode="decimal" value="{{ last_weight_text }}" placeholder="72.4" required></div>
-      <button class="p-btn p-btn-main">{% translate "Save weight" %}</button>
-    </form>
-    <label class="p-btn" style="cursor:pointer">{% translate "Read it from a photo of the scale" %}
-      <input type="file" accept="image/*" capture="environment" id="scale-photo" style="display:none"></label>
-    <p class="small muted" id="scale-note"></p>
-  </section>
-
-  <section class="p-card">
-    <div class="p-label">{% translate "Goal weight" %}</div>
-    <form method="post" class="p-row">{% csrf_token %}<input type="hidden" name="action" value="goal">
-      <input class="p-input" name="target_kg" inputmode="decimal" value="{{ weight.goal|default:'' }}" placeholder="68" aria-label="{% translate 'Goal weight in kg' %}">
-      <button class="p-btn" style="width:auto">{% translate "Save" %}</button></form>
-  </section>
-
-  <section class="p-card">
-    <div class="p-row"><strong>{% translate "Streak" %}</strong><span class="muted small">{{ streak.level|default:"" }}</span></div>
-    <div class="streak-weeks">{% for w in streak.recent %}<span class="{{ w }}">{{ forloop.counter }}</span>{% endfor %}</div>
-    <p class="small">{% blocktranslate count n=streak.weeks %}{{ n }} week in a row{% plural %}{{ n }} weeks in a row{% endblocktranslate %}.
-      {% if streak.visits_needed_this_week %}{% blocktranslate with n=streak.visits_needed_this_week %}{{ n }} more visit this week keeps it going.{% endblocktranslate %}{% else %}{% translate "This week counts." %}{% endif %}</p>
-    <p class="small muted">{% if streak.rest_left_this_month %}{% translate "One missed week a month is forgiven. This month's is still free." %}{% else %}{% translate "This month's missed week was used." %}{% endif %}</p>
-    {% if reward_goal.0 %}<p class="small p-gold">{% blocktranslate with p=reward_goal.0 w=reward_goal.1 %}{{ p }}% off a month after {{ w }} weeks in a row.{% endblocktranslate %}</p>{% endif %}
-  </section>
-
-  <div class="p-split">
-    <div><strong>{{ visits_month }}</strong><span class="small muted">{% translate "visits this month" %}</span></div>
-    <div><strong>{{ visits_total }}</strong><span class="small muted">{% translate "visits in all" %}</span></div>
+  <div class="h-hello">
+    <h1>{% translate "Progress" %}</h1>
+    <p class="muted">{% translate "How you are getting on, in plain numbers." %}</p>
   </div>
+
+  <section class="p-card">
+    <h2>{% translate "Weight" %}</h2>
+    {% if weight.latest %}
+      <div class="g-nums">
+        <div><strong>{{ weight.latest.kg }}</strong><span>{% translate "kg now" %}</span></div>
+        <div><strong class="{% if weight.change < 0 %}p-good{% elif weight.change > 0 %}p-gold{% endif %}">{% if weight.change > 0 %}+{% endif %}{{ weight.change|default:"0" }}</strong><span>{% blocktranslate with d=weight.first.measured_on|date:"j M" %}kg since {{ d }}{% endblocktranslate %}</span></div>
+        <div><strong>{{ weight.goal|default:"–" }}</strong><span>{% if weight.to_go %}{% blocktranslate with tg=weight.to_go %}kg goal · {{ tg }} to go{% endblocktranslate %}{% else %}{% translate "kg goal" %}{% endif %}</span></div>
+      </div>
+    {% else %}<p class="small muted" style="margin:0">{% translate "Write your weight to start. Do it at the same time each day, for example in the morning." %}</p>{% endif %}
+    <form method="post" class="g-inline" id="weigh">{% csrf_token %}
+      <input type="hidden" name="action" value="weight"><input type="hidden" name="from_photo" id="from-photo" value="0">
+      <label class="sr-only" for="kg">{% translate "Today's weight (kg)" %}</label>
+      <input class="p-input" id="kg" name="kg" inputmode="decimal" value="{{ last_weight_text }}" placeholder="{% translate 'Today, in kg' %}" required>
+      <button class="p-btn p-btn-accent">{% translate "Save" %}</button>
+    </form>
+    <label class="small strong p-link g-photo">{% translate "Read it from a photo of the scale" %}
+      <input type="file" accept="image/*" capture="environment" id="scale-photo" style="display:none"></label>
+    <p class="small muted" id="scale-note" style="margin:0"></p>
+    <form method="post" class="g-inline">{% csrf_token %}<input type="hidden" name="action" value="goal">
+      <label class="sr-only" for="goal">{% translate "Goal weight in kg" %}</label>
+      <input class="p-input" id="goal" name="target_kg" inputmode="decimal" value="{{ weight.goal|default:'' }}" placeholder="{% translate 'Your goal, in kg' %}">
+      <button class="p-btn">{% translate "Set goal" %}</button></form>
+  </section>
+
+  <section class="p-card">
+    <h2>{% translate "Consistency" %}</h2>
+    <div class="g-nums">
+      <div><strong>{{ streak.weeks }}</strong><span>{% blocktranslate count n=streak.weeks %}week in a row{% plural %}weeks in a row{% endblocktranslate %}</span></div>
+      <div><strong>{{ visits_month }}</strong><span>{% translate "visits this month" %}</span></div>
+      <div><strong>{{ visits_total }}</strong><span>{% translate "visits in all" %}</span></div>
+    </div>
+    <div class="streak-weeks" aria-hidden="true">{% for w in streak.recent %}<span class="{{ w }}">{{ forloop.counter }}</span>{% endfor %}</div>
+    <p class="small" style="margin:0">{% if streak.visits_needed_this_week %}{% blocktranslate count n=streak.visits_needed_this_week %}{{ n }} more visit this week keeps it going.{% plural %}{{ n }} more visits this week keep it going.{% endblocktranslate %}{% else %}{% translate "This week counts." %}{% endif %}
+      <span class="muted">{% if streak.rest_left_this_month %}{% translate "One missed week a month is forgiven; this month's is still free." %}{% else %}{% translate "This month's forgiven week was used." %}{% endif %}</span></p>
+    {% if reward_goal.0 %}<p class="small p-gold" style="margin:0">{% blocktranslate with p=reward_goal.0 w=reward_goal.1 %}{{ p }}% off a month after {{ w }} weeks in a row.{% endblocktranslate %}</p>{% endif %}
+  </section>
+
+  {% if lifts %}
+    <section class="p-card"><h2>{% translate "Strength records" %}</h2>
+      {% for l in lifts %}
+        <a class="g-lift" href="{% url 'memberapp:lift' token l.name|urlencode:'' %}">
+          <span class="g-lift-name">{{ l.name }}</span>
+          <span class="g-lift-best">{{ l.best|floatformat:"-1" }} kg</span>
+          {% if l.gain %}<span class="g-gain">+{{ l.gain|floatformat:"-1" }} kg</span>{% elif l.gain is not None %}<span class="g-gain g-flat">{% translate "same" %}</span>{% else %}<span class="g-gain g-flat">{% translate "new" %}</span>{% endif %}
+        </a>
+      {% endfor %}
+      <p class="small muted" style="margin:0">{% translate "Your best, and how much it grew in the last 30 days." %}</p>
+    </section>
+  {% endif %}
+
+  {% if totals.count %}
+    <section class="p-card"><h2>{% translate "Last 30 days" %}</h2>
+      <div class="g-nums"><div><strong>{{ totals.count }}</strong><span>{% translate "activities" %}</span></div><div><strong>{{ totals.minutes }}</strong><span>{% translate "minutes" %}</span></div>
+      {% if totals.swim_m %}<div><strong>{{ totals.swim_m }}</strong><span>{% translate "m swum" %}</span></div>{% elif totals.run_m %}<div><strong>{{ totals.run_m }}</strong><span>{% translate "m run" %}</span></div>{% endif %}</div></section>
+  {% endif %}
 
   {% if together %}
     <section class="p-card"><h2>{% translate "Trained together" %}</h2>
@@ -57,18 +69,7 @@
       <p class="small muted">{% translate "Days in the last 60 days when you both came." %}</p></section>
   {% endif %}
 
-  {% if lifts %}
-    <section class="p-card"><h2>{% translate "Lifts" %}</h2>
-      <ul class="p-list">{% for l in lifts %}<li><a class="item-main" style="color:inherit;text-decoration:none;flex:1" href="{% url 'memberapp:lift' token l.name|urlencode:'' %}"><strong>{{ l.name }}</strong><span class="small muted">{{ l.first|floatformat:"-1" }} → {{ l.last|floatformat:"-1" }} kg · {% translate "best" %} {{ l.best|floatformat:"-1" }}</span></a></li>{% endfor %}</ul></section>
-  {% endif %}
-  {% if totals.count %}
-    <section class="p-card"><h2>{% translate "Last 30 days" %}</h2>
-      <div class="p-split"><div><strong>{{ totals.count }}</strong><span class="small muted">{% translate "activities" %}</span></div><div><strong>{{ totals.minutes }}</strong><span class="small muted">{% translate "minutes" %}</span></div>
-      {% if totals.swim_m %}<div><strong>{{ totals.swim_m }} m</strong><span class="small muted">{% translate "swum" %}</span></div>{% endif %}
-      {% if totals.run_m %}<div><strong>{{ totals.run_m }} m</strong><span class="small muted">{% translate "run" %}</span></div>{% endif %}</div></section>
-  {% endif %}
-
-  <a class="p-btn" href="{% url 'memberapp:journey' token %}">{% translate "Goals, history and achievements" %}</a>
+  <a class="p-card b-more" href="{% url 'memberapp:journey' token %}"><span class="p-icon-chip-blue">{% include "memberapp/_icon_calendar.html" %}</span><strong>{% translate "Goals, history and achievements" %}</strong><span class="p-invite-chev" aria-hidden="true">›</span></a>
 
   <script>
     (function () {

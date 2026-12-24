@@ -404,7 +404,7 @@ def test_every_new_page_opens_and_has_its_words(client, alpha, eric, token, bran
         ("card", ("Check-in", "This week", "Eric")),
         ("book", ("Book a session", "Classes", "Places")),
         ("train", ("Start workout", "My plans", "Log activity", "When it's quiet")),
-        ("progress", ("Your progress", "Save weight", "Read it from a photo")),
+        ("progress", ("Progress", "Consistency", "visits this month", "Read it from a photo")),
         ("offers", ("Offers for you",)),
         ("invite", ("Train together, stay together",)),
     ):
@@ -477,7 +477,7 @@ def test_logging_a_swim_and_a_weight_from_the_pages(client, alpha, eric, token, 
     assert "1 km" in html and "2:25 / 100 m" in html
     client.post(reverse("memberapp:progress", args=[token]), {"action": "weight", "kg": "72.4"})
     html = client.get(reverse("memberapp:progress", args=[token])).content.decode()
-    assert "72.4 kg" in html
+    assert "<strong>72.4</strong><span>kg now</span>" in html
 
 
 def test_the_calendar_reminder_is_a_real_calendar_file(client, token):

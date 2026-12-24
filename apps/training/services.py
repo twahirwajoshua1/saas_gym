@@ -290,17 +290,25 @@ def exercise_history(member: Member, exercise: str) -> list[tuple[date, Decimal]
     return sorted(top.items())
 
 
-def lifts_summary(member: Member) -> list[dict]:
-    """Each exercise the member does: best kg, last kg, and how it has moved."""
+def lifts_summary(member: Member, today: date | None = None) -> list[dict]:
+    """
+    Each exercise the member does: best kg, last kg, and how it has moved.
+    "gain" compares today's best with the best before the last 30 days; it is
+    None when the exercise is newer than that.
+    """
+    cutoff = (today or timezone.localdate()) - timedelta(days=30)
     out = []
     for name in exercise_names(member):
         history = exercise_history(member, name)
         if not history:
             continue
+        best = max(kg for _, kg in history)
+        before = [kg for day, kg in history if day < cutoff]
         out.append(
             {
                 "name": name,
-                "best": max(kg for _, kg in history),
+                "best": best,
+                "gain": best - max(before) if before else None,
                 "last": history[-1][1],
                 "first": history[0][1],
                 "history": history,
