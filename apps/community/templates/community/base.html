@@ -18,12 +18,29 @@
 {% block body %}
   <main class="p-wrap c-wrap">
     <div class="p-top"><span class="p-gym">{% translate "Community" %}</span>
-      <span class="p-top-r">{% if actor %}<a class="p-icon" href="{% curl 'notifications' %}" aria-label="{% translate 'Notifications' %}">
+      <span class="p-top-r">{% if actor and ck == "m" %}<a class="p-icon{% if tab == 'find' %} is-on{% endif %}" href="{% curl 'find_gym' %}" aria-label="{% translate 'Find a gym' %}">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></a>
+        <a class="p-icon{% if tab == 'me' %} is-on{% endif %}" href="{% curl 'me' %}" aria-label="{% translate 'Me' %}">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></a>{% endif %}{% if actor %}<a class="p-icon" href="{% curl 'notifications' %}" aria-label="{% translate 'Notifications' %}">
           <svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4zM10 20a2 2 0 0 0 4 0"/></svg>{% if unread %}<b>{{ unread }}</b>{% endif %}</a>{% endif %}</span></div>
     {% include "components/messages.html" %}
     {% block content %}{% endblock %}
   </main>
-  {% if actor %}
+  {% if actor and ck == "m" %}
+  {# A member keeps the member app's five tabs here, so Community is one of them, not a separate app (decision 0054). #}
+  <nav class="p-nav" aria-label="{% translate 'Main' %}"><div class="p-nav-in">
+    <a href="{% url 'memberapp:card' ct %}">
+      <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>{% translate "Home" %}</a>
+    <a href="{% url 'memberapp:book' ct %}">
+      <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M12 13v5M9.5 15.5h5"/></svg>{% translate "Book" %}</a>
+    <a href="{% url 'memberapp:train' ct %}">
+      <svg viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12"/></svg>{% translate "Train" %}</a>
+    <a href="{% url 'memberapp:progress' ct %}">
+      <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>{% translate "Progress" %}</a>
+    <a href="{% curl 'home' %}" aria-current="page">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.6.2 4.5 1.9 5 4.8"/></svg>{% translate "Community" %}</a>
+  </div></nav>
+  {% elif actor %}
   <nav class="p-nav" aria-label="{% translate 'Main' %}"><div class="p-nav-in">
     <a href="{% curl 'home' %}" {% if tab == "home" %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>{% translate "Home" %}</a>

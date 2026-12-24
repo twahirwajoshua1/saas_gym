@@ -201,7 +201,8 @@ def test_accounts_open_on_their_own_page_and_can_be_narrowed(admin_client, admin
 
     owners = admin_client.get(reverse("platformadmin:account_list"), {"kind": "owner"})
     assert "Aline Uwase" in owners.content.decode()
-    assert "Platform Owner" not in owners.content.decode()
+    listed = owners.content.decode().split("<main", 1)[1]  # the list, not the account menu
+    assert "Platform Owner" not in listed
     admins = admin_client.get(reverse("platformadmin:account_list"), {"kind": "platform"})
     assert "Platform Owner" in admins.content.decode()
     assert "Aline Uwase" not in admins.content.decode()

@@ -10,6 +10,7 @@
     <p class="p-gym">{{ gym.name }}</p>
   </header>
 
+  {% if signup.status == "joined" %}{% include "members/_steps.html" with at=4 %}{% else %}{% include "members/_steps.html" with at=3 %}{% endif %}
   <section class="p-card j-done">
     <span class="j-tick" aria-hidden="true">✓</span>
     <h1>{% blocktranslate with name=signup.full_name.split.0 %}Thank you, {{ name }}{% endblocktranslate %}</h1>

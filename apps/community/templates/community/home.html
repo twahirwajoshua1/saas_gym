@@ -14,18 +14,23 @@
     <input class="p-input" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search tips and tutorials' %}" aria-label="{% translate 'Search' %}">
     <select name="topic" aria-label="{% translate 'Topic' %}" class="p-input"><option value="">{% translate "Any topic" %}</option>
       {% for value, label in topics %}<option value="{{ value }}" {% if topic == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    <button class="p-btn" type="submit">{% translate "Search" %}</button>
+    <button class="p-btn c-search-go" type="submit" aria-label="{% translate 'Search' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button>
   </form>
   {% if can_take_part %}
     <a class="p-btn p-btn-main" href="{% curl 'post_new' %}">{% translate "Share something" %}</a>
-    <a class="p-btn" href="{% curl 'challenge_new' %}">{% translate "Start a challenge" %}</a>
-    <a class="p-btn" href="{% curl 'meetup_new' %}">{% translate "Plan a meet-up" %}</a>
+    <div class="p-split c-two">
+      <a class="p-btn" href="{% curl 'challenge_new' %}">{% translate "Start a challenge" %}</a>
+      <a class="p-btn" href="{% curl 'meetup_new' %}">{% translate "Plan a meet-up" %}</a>
+    </div>
   {% endif %}
-  {% if ck != "x" %}<a class="p-btn" href="{% curl 'leaderboards' %}">{% translate "Leaderboards" %}</a>{% endif %}
-  <a class="p-btn" href="{% curl 'foods' %}">{% translate "Rwandan foods" %}</a>
-  <a class="p-btn" href="{% curl 'ask_nutritionist' %}">{% translate "Ask a nutritionist" %}</a>
-  {% if ck == "m" or ck == "e" %}<a class="p-btn" href="{% curl 'buddies' %}">{% translate "Gym buddies" %}</a>{% endif %}
-  {% if profile.is_trainer %}<a class="p-btn" href="{% curl 'witness_list' %}">{% translate "Asked to witness" %}</a>{% endif %}
+  {# The places to go, as tiles with an icon (decision 0054). #}
+  <nav class="c-tiles" aria-label="{% translate 'More in the community' %}">
+    {% if ck != "x" %}<a href="{% curl 'leaderboards' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/></svg>{% translate "Leaderboards" %}</a>{% endif %}
+    <a href="{% curl 'foods' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16a8 8 0 0 1-16 0z"/><path d="M9 8c0-2 1-3 3-4M13 8c0-1.5.8-2.5 2-3"/></svg>{% translate "Rwandan foods" %}</a>
+    <a href="{% curl 'ask_nutritionist' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"/><path d="M9 9h6M9 12h4"/></svg>{% translate "Ask a nutritionist" %}</a>
+    {% if ck == "m" or ck == "e" %}<a href="{% curl 'buddies' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.6.2 4.5 1.9 5 4.8"/></svg>{% translate "Gym buddies" %}</a>{% endif %}
+    {% if profile.is_trainer %}<a href="{% curl 'witness_list' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{% translate "Asked to witness" %}</a>{% endif %}
+  </nav>
   {% for card in cards %}{% include "community/_post.html" %}
   {% empty %}
     <div class="p-card"><p class="muted">{% if feed == "following" %}{% translate "Follow a coach to see their posts here." %}{% elif feed == "gym" %}{% translate "Nobody from your gym has posted yet." %}{% else %}{% translate "Nothing here yet. Be the first to share something." %}{% endif %}</p></div>

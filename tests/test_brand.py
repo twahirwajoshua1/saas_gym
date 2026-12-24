@@ -119,11 +119,13 @@ def test_the_join_page_uses_the_gyms_colour_logo_and_photos(alpha, client):
     assert photo.status_code == 200 and photo["Content-Type"] == "image/jpeg"
 
 
-def test_a_gym_without_a_logo_or_photos_still_has_a_cover(alpha, client):
+def test_a_gym_without_photos_gets_a_labelled_example_cover(alpha, client):
     page = client.get(reverse("members:join", args=[alpha.gym.public_id])).content.decode()
 
     assert "Alpha Fitness" in page and "j-cover" in page
-    assert "has-photo" not in page and 'class="j-logo"' not in page
+    # An example photo fills the cover, and says so (decision 0054).
+    assert "is-example" in page and "Example photo" in page
+    assert 'class="j-logo"' not in page
     assert client.get(reverse("members:join_logo", args=[alpha.gym.public_id])).status_code == 404
 
 

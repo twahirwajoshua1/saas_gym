@@ -55,7 +55,17 @@ def platform_staff_required(view):
 
 @platform_staff_required
 def gym_list(request):
-    return render(request, "platformadmin/gym_list.html", {"rows": services.gyms_with_counts()})
+    rows = services.gyms_with_counts()
+    contracts = corporate.contracts_for_platform()
+    totals = {
+        "gyms": len(rows),
+        "gyms_active": sum(1 for row in rows if row["gym"].is_active),
+        "active": sum(row["active"] for row in rows),
+        "members": sum(row["members"] for row in rows),
+        "companies": corporate.companies_with_counts().count(),
+        "contracts": sum(len(contracts[key]) for key in ("asked", "suspended", "running")),
+    }
+    return render(request, "platformadmin/gym_list.html", {"rows": rows, "totals": totals})
 
 
 @platform_staff_required

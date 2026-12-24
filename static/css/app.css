@@ -35,23 +35,23 @@
   --ink-2: #3c414b;        /* secondary text */
   --muted: #676d7a;        /* labels, captions (5.1:1 on white) */
   --faint: #9298a4;        /* placeholder, icons at rest */
-  --line: #e7e8ec;
-  --line-strong: #d5d8de;
-  --page: #f7f7f8;
-  --sunken: #f2f3f5;
+  --line: #e6e9f0;
+  --line-strong: #d3d8e2;
+  --page: #f5f7fb;
+  --sunken: #f0f3f8;
   --surface: #ffffff;
-  --accent: #1f4fd8;       /* the one action colour */
-  --accent-dark: #173fb0;
-  --accent-soft: #eef2fd;
-  --accent-line: #c9d6f8;
+  --accent: #1757f0;       /* the one action colour (mockups, 2026-12-25) */
+  --accent-dark: #0f45cc;
+  --accent-soft: #ecf2ff;
+  --accent-line: #c7d7fb;
   --ok: #0f6a3d;  --ok-bg: #eaf6ef;
   --warn-ink: #8a4f06; --warn-bg: #fdf4e4; --warn-line: #f1d39b;
   --danger: #b0281a; --danger-bg: #fcece9;
-  --info: #173fb0; --info-bg: #eef2fd;
-  --radius: 10px;
-  --radius-sm: 7px;
-  --shadow-xs: 0 1px 2px rgba(16, 20, 30, .04);
-  --shadow-sm: 0 1px 3px rgba(16, 20, 30, .06), 0 1px 2px rgba(16, 20, 30, .04);
+  --info: #0f45cc; --info-bg: #ecf2ff;
+  --radius: 14px;
+  --radius-sm: 9px;
+  --shadow-xs: 0 1px 2px rgba(20, 40, 90, .05);
+  --shadow-sm: 0 2px 8px rgba(20, 40, 90, .07), 0 1px 2px rgba(20, 40, 90, .04);
   --shadow-raised: 0 12px 32px rgba(16, 20, 30, .14), 0 0 0 1px var(--line);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: "Inter Tight", "Inter", system-ui, sans-serif;
@@ -837,16 +837,66 @@ details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color:
   .kpis-money > :nth-child(3):last-child { grid-column: 1 / -1; }
 }
 
-/* Company portal: deep navy menu (approved 2026-12-24) */
-.sidebar-navy { background: #12305A; color: #fff; border-right-color: #0c2243; }
-.sidebar-navy .sidebar-head, .sidebar-navy .nav-bottom, .sidebar-navy .sidebar-foot { border-color: rgba(255,255,255,.14); }
-.sidebar-navy .brand-sub { color: rgba(255,255,255,.65); }
-.sidebar-navy .logo { background: #fff; color: #12305A; }
-.sidebar-navy .nav a { color: rgba(255,255,255,.82); }
-.sidebar-navy .nav a .icon { color: rgba(255,255,255,.6); }
-.sidebar-navy .nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
-.sidebar-navy .nav a:hover .icon { color: #fff; }
-.sidebar-navy .nav a.is-current { background: rgba(255,255,255,.14); color: #fff; border-color: transparent; box-shadow: none; }
-.sidebar-navy .nav a.is-current .icon { color: #fff; }
-.sidebar-navy .badge-info { background: #fff; color: #12305A; }
 .photo-check { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex: none; }
+
+/* --- 18. Design refresh (mockups, 2026-12-25; docs/decisions/0054) ---
+   One look for every staff place: a white menu whose current row is filled
+   blue, white cards with soft corners, figures in tiles with a small blue
+   icon, and charts in the same blue. Later rules here win over the ones above. */
+body { font-size: 13.5px; }
+.sidebar { background: var(--surface); padding: 12px; }
+.sidebar-head { padding: 4px 6px 12px; }
+.logo { background: var(--accent); border-radius: 9px; }
+.nav { gap: 2px; }
+.nav a { min-height: 36px; padding: 0 11px; border-radius: 10px; font-size: 0.88rem; }
+.nav a:hover { background: var(--accent-soft); }
+.nav a.is-current { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 4px 12px rgba(23, 87, 240, .25); }
+.nav a.is-current .icon { color: #fff; }
+.nav a.is-current .badge { background: #fff; color: var(--accent-dark); }
+.nav-role { font-size: 0.7rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); padding: 2px 11px 0; }
+.topbar { background: rgba(255, 255, 255, .9); }
+.card, .panel { padding: 14px 16px; box-shadow: var(--shadow-sm); }
+h1 { font-size: 1.4rem; font-weight: 700; }
+h2 { font-size: 1rem; }
+.btn { min-height: 34px; border-radius: 9px; padding: 0 14px; }
+.btn-primary { box-shadow: 0 4px 12px rgba(23, 87, 240, .22); }
+.btn-small { min-height: 28px; border-radius: 8px; }
+.btn-big { min-height: 48px; border-radius: 12px; }
+input[type="text"], input[type="search"], input[type="tel"], input[type="email"], input[type="number"], input[type="date"], input[type="password"], select, textarea { border-radius: 10px; }
+table.data thead th { background: var(--sunken); }
+
+/* Figure tiles: label, big number, a line saying what it counts; a blue icon chip on the left. */
+.tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 12px; }
+.tile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon label" "icon value" "icon foot"; column-gap: 12px; row-gap: 1px; align-items: center; padding: 14px 16px; background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-sm); }
+.tile .stat-icon { grid-area: icon; width: 40px; height: 40px; border-radius: 12px; margin: 0; background: var(--accent-soft); color: var(--accent); align-self: center; }
+.tile .stat-label { grid-area: label; color: var(--muted) !important; font-size: 0.76rem; white-space: normal; }
+@media (max-width: 600px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .tile { grid-template-columns: minmax(0, 1fr); grid-template-areas: "icon" "label" "value" "foot"; row-gap: 3px; padding: 12px; } .tile .stat-icon { width: 34px; height: 34px; } .tile .stat-value { font-size: 1.2rem; } }
+.tile .stat-value { grid-area: value; font-size: 1.45rem; font-weight: 700; }
+.tile .stat-foot { grid-area: foot; }
+.tile.tone-money .stat-icon { background: var(--ok-bg); color: var(--ok); }
+.tile.tone-company .stat-icon { background: #f3effc; color: #5f43a1; }
+.tile.stat-warn { background: var(--surface); border-color: var(--warn-line); }
+.tile.stat-warn .stat-icon { background: var(--warn-bg); color: var(--warn-ink); }
+.tone-money, .tone-people, .tone-company { background: var(--surface); }
+.kpis .stat .stat-icon { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
+.kpis .stat-green .stat-icon { background: #fff; color: var(--ok); }
+.kpis .stat-warn .stat-icon { background: #fff; color: var(--warn-ink); }
+.kpis .stat-value { font-size: 1.45rem; font-weight: 700; }
+
+/* Ring chart: how many active members are on each package (owner's Today). */
+.ring-card { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.ring { --size: 128px; width: var(--size); height: var(--size); border-radius: 50%; flex: none; display: grid; place-items: center; position: relative; }
+.ring::after { content: ""; position: absolute; inset: 16px; border-radius: 50%; background: var(--surface); }
+.ring-mid { position: relative; z-index: 1; text-align: center; line-height: 1.15; }
+.ring-mid strong { display: block; font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; }
+.ring-mid span { font-size: 0.74rem; color: var(--muted); }
+.ring-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; flex: 1 1 180px; min-width: 0; }
+.ring-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.86rem; }
+.ring-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.ring-legend .num { color: var(--muted); }
+.ring-legend b { font-variant-numeric: tabular-nums; }
+
+/* Platform: same menu as the gym, on the left. */
+.platform-shell .sidebar .brand-sub { color: var(--accent); font-weight: 600; }
+.time-chip { display: inline-block; min-width: 48px; margin-right: 6px; padding: 1px 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-dark); font-variant-numeric: tabular-nums; text-align: center; }
+.item-list > li > .avatar { align-self: flex-start; margin-top: 2px; }

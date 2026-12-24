@@ -1,33 +1,55 @@
 {% extends "base.html" %}
-{% load platform_menu %}
-{% comment %}Layout for platform staff pages: a simple top bar and the page.{% endcomment %}
+{% load i18n icons platform_menu %}
+{% comment %}
+  Layout for platform staff pages: the same white menu as every staff place
+  (decision 0054), grouped into the platform's jobs, and the page on the right.
+{% endcomment %}
 {% block body %}
-  <header class="platform-bar">
-    <a href="{% url 'platformadmin:gym_list' %}"><strong>Gym Business OS · Platform</strong></a>
-    <nav>
-      <a href="{% url 'platformadmin:gym_list' %}">Gyms</a>
-      <a href="{% url 'platformadmin:company_list' %}">Companies</a>
-      <a href="{% url 'platformadmin:contract_list' %}">Contracts</a>
-      <a href="{% url 'platformadmin:rewards' %}">Rewards</a>
-      <a href="{% url 'platformadmin:deals' %}">Deals</a>
-      <a href="{% url 'platformadmin:exercises' %}">Exercises</a>
-      <a href="{% url 'platformadmin:experts' %}">Experts</a>
-      <a href="{% url 'platformadmin:account_list' %}">Accounts</a>
-      <a href="{% url 'platformadmin:sign_in_log' %}">Sign-in log</a>
-      <a href="{% url 'platformadmin:report_list' %}">Reports{% open_reports as waiting %}{% if waiting %} ({{ waiting }}){% endif %}</a>
-      <a href="{% url 'platformadmin:expert_list' %}">Badges{% open_experts as asking %}{% if asking %} ({{ asking }}){% endif %}</a>
-      <a href="{% url 'platformadmin:alert_emails' %}">Report emails</a>
-      <a href="{% url 'platformadmin:nightly' %}">Nightly job</a>
-      <a href="{% url 'admin:index' %}">Database admin</a>
-      <a href="{% url 'accounts:code_setup' %}">Sign-in code</a>
-      <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button type="submit" class="link-button">Sign out</button></form>
-    </nav>
-  </header>
-  <main class="content stack-lg platform-main">
-    {% nightly_warning as late %}
-    {% if late %}<p class="notice notice-warning" role="alert">{{ late }} <a href="{% url 'platformadmin:nightly' %}">See the runs</a>.</p>{% endif %}
-    {% if not request.user.sign_in_code.confirmed_at and request.resolver_match.url_name != 'code_setup' %}<p class="notice notice-warning">Your account has no sign-in code yet. It reaches every gym, so set one up before real gyms join: <a href="{% url 'accounts:code_setup' %}">Set up the code</a>.</p>{% endif %}
-    {% include "components/messages.html" %}
-    {% block content %}{% endblock %}
-  </main>
+  {% with name=request.resolver_match.url_name %}
+  <div class="shell platform-shell">
+    <input type="checkbox" id="nav-toggle" class="nav-toggle" aria-hidden="true" tabindex="-1">
+    <header class="sidebar">
+      <div class="sidebar-head">
+        <span class="logo">OS</span>
+        <div><span class="brand-name">Gym Business OS</span><span class="brand-sub">Platform</span></div>
+      </div>
+      <nav class="nav" aria-label="Main menu">
+        <a href="{% url 'platformadmin:gym_list' %}" {% if 'gym' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}Gyms</a>
+        <a href="{% url 'platformadmin:company_list' %}" {% if 'company' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "building" %}Companies</a>
+        <a href="{% url 'platformadmin:contract_list' %}" {% if 'contract' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "receipt" %}Contracts</a>
+        <a href="{% url 'platformadmin:account_list' %}" {% if 'account' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}Accounts</a>
+      </nav>
+      <nav class="nav" aria-label="For members">
+        <span class="nav-label">For members</span>
+        <a href="{% url 'platformadmin:rewards' %}" {% if name == 'rewards' %}class="is-current" aria-current="page"{% endif %}>{% icon "spark" %}Rewards</a>
+        <a href="{% url 'platformadmin:deals' %}" {% if name == 'deals' %}class="is-current" aria-current="page"{% endif %}>{% icon "tag" %}Deals</a>
+        <a href="{% url 'platformadmin:exercises' %}" {% if name == 'exercises' %}class="is-current" aria-current="page"{% endif %}>{% icon "trend" %}Exercises</a>
+        <a href="{% url 'platformadmin:experts' %}" {% if name == 'experts' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}Experts</a>
+        <a href="{% url 'platformadmin:expert_list' %}" {% if 'expert_' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "trophy" %}Badges{% open_experts as asking %}{% if asking %}<span class="count">{{ asking }}</span>{% endif %}</a>
+      </nav>
+      <nav class="nav" aria-label="Safety">
+        <span class="nav-label">Safety</span>
+        <a href="{% url 'platformadmin:report_list' %}" {% if 'report_' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "alert" %}Reports{% open_reports as waiting %}{% if waiting %}<span class="count">{{ waiting }}</span>{% endif %}</a>
+        <a href="{% url 'platformadmin:sign_in_log' %}" {% if 'sign_in' in name %}class="is-current" aria-current="page"{% endif %}>{% icon "key" %}Sign-in log</a>
+        <a href="{% url 'platformadmin:alert_emails' %}" {% if name == 'alert_emails' %}class="is-current" aria-current="page"{% endif %}>{% icon "bell" %}Report emails</a>
+        <a href="{% url 'platformadmin:nightly' %}" {% if name == 'nightly' %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}Nightly job</a>
+      </nav>
+      <nav class="nav nav-bottom" aria-label="Your account">
+        <a href="{% url 'accounts:code_setup' %}" {% if name == 'code_setup' %}class="is-current" aria-current="page"{% endif %}>{% icon "phone" %}Sign-in code</a>
+        <a href="{% url 'admin:index' %}">{% icon "settings" %}Database admin</a>
+      </nav>
+    </header>
+    <label class="nav-backdrop" for="nav-toggle" aria-hidden="true"></label>
+    <div class="main">
+      {% include "components/topbar.html" with where="Platform" role_name="Platform staff" search=False %}
+      <main class="content stack-lg">
+        {% nightly_warning as late %}
+        {% if late %}<p class="notice notice-warning" role="alert">{{ late }} <a href="{% url 'platformadmin:nightly' %}">See the runs</a>.</p>{% endif %}
+        {% if not request.user.sign_in_code.confirmed_at and name != 'code_setup' %}<p class="notice notice-warning">Your account has no sign-in code yet. It reaches every gym, so set one up before real gyms join: <a href="{% url 'accounts:code_setup' %}">Set up the code</a>.</p>{% endif %}
+        {% include "components/messages.html" %}
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+  {% endwith %}
 {% endblock %}

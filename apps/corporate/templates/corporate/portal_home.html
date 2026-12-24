@@ -20,19 +20,19 @@
     and what is owed right now. "This month" is not billed yet, and the
     card says so rather than letting it look like a final figure.
   {% endcomment %}
-  <div class="kpis kpis-money">
-    <div class="card stat">
-      <span class="stat-label">{% translate "Spent this month" %}</span>
+  <div class="tiles">
+    <div class="tile">
+      <span class="stat-icon">{% icon "wallet" 18 %}</span><span class="stat-label">{% translate "Spent this month" %}</span>
       <span class="stat-value">{{ spent_rwf|thousands }} <span class="cur">RWF</span></span>
       <span class="stat-foot">{% blocktranslate with s=month.start|date:"j" e=month.end|date:"j M" %}{{ s }}–{{ e }} · not billed yet{% endblocktranslate %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Spent last month" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "chart" 18 %}</span><span class="stat-label">{% translate "Spent last month" %}</span>
       <span class="stat-value">{{ last_spent_rwf|thousands }} <span class="cur">RWF</span></span>
       <span class="stat-foot">{{ last_month|date:"F Y" }}</span>
     </div>
-    <a class="card stat card-link {% if owed_rwf %}stat-warn{% endif %}" href="{% url 'corporate:portal_bills' %}">
-      <span class="stat-label">{% translate "Owed now" %}</span>
+    <a class="tile card-link {% if owed_rwf %}stat-warn{% endif %}" href="{% url 'corporate:portal_bills' %}">
+      <span class="stat-icon">{% icon "receipt" 18 %}</span><span class="stat-label">{% translate "Owed now" %}</span>
       <span class="stat-value">{{ owed_rwf|thousands }} <span class="cur">RWF</span></span>
       <span class="stat-foot">
         {% if overdue %}{% blocktranslate count n=overdue|length %}{{ n }} bill overdue{% plural %}{{ n }} bills overdue{% endblocktranslate %}
@@ -42,24 +42,24 @@
     </a>
   </div>
 
-  <div class="kpis">
-    <a class="card stat card-link" href="{% url 'corporate:portal_today' %}">
-      <span class="stat-label">{% translate "In today" %}</span>
+  <div class="tiles">
+    <a class="tile card-link" href="{% url 'corporate:portal_today' %}">
+      <span class="stat-icon">{% icon "scan" 18 %}</span><span class="stat-label">{% translate "In today" %}</span>
       <span class="stat-value">{{ here_today }}</span>
       <span class="stat-foot">{% blocktranslate with a=spent_today_rwf|thousands %}{{ a }} RWF so far today{% endblocktranslate %}</span>
     </a>
-    <a class="card stat card-link {% if to_verify_count %}stat-warn{% endif %}" href="{% url 'corporate:portal_visits' %}">
-      <span class="stat-label">{% translate "Visits to check" %}</span>
+    <a class="tile card-link {% if to_verify_count %}stat-warn{% endif %}" href="{% url 'corporate:portal_visits' %}">
+      <span class="stat-icon">{% icon "alert" 18 %}</span><span class="stat-label">{% translate "Visits to check" %}</span>
       <span class="stat-value">{{ to_verify_count }}</span>
       <span class="stat-foot">{% if to_verify_count %}{% translate "Held off the bill until settled" %}{% else %}{% translate "Nothing to check" %}{% endif %}</span>
     </a>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Came 4+ times" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">{% translate "Came 4+ times" %}</span>
       <span class="stat-value">{{ month.active }} <span class="cur">/ {{ month.listed }}</span></span>
       <span class="stat-foot">{% translate "of the staff on your list" %}</span>
     </div>
-    <a class="card stat card-link" href="{% url 'corporate:portal_league' %}">
-      <span class="stat-label">{% translate "League" %}</span>
+    <a class="tile card-link" href="{% url 'corporate:portal_league' %}">
+      <span class="stat-icon">{% icon "trophy" 18 %}</span><span class="stat-label">{% translate "League" %}</span>
       <span class="stat-value">{% if league_mine %}{{ league_mine.rank }}<span class="cur"> / {{ league|length }}</span>{% else %}—{% endif %}</span>
       <span class="stat-foot">{% if league %}{% blocktranslate with name=league.0.name %}{{ name }} leads{% endblocktranslate %}{% else %}{% translate "Not ranked yet" %}{% endif %}</span>
     </a>

@@ -338,7 +338,7 @@ def invite_photo_of(gym: Gym) -> bytes | None:
 
 # --- How the gym looks (brand settings, decision 0043) -------------------------
 
-DEFAULT_BRAND_COLOUR = "#12305a"
+DEFAULT_BRAND_COLOUR = "#1757f0"  # the product blue (decision 0054)
 MAX_GYM_PHOTOS = 5
 LOGO_SIDE = 320
 # White text on the colour must be readable: contrast of at least 4.5 to 1.

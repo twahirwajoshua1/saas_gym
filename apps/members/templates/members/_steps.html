@@ -1,0 +1,7 @@
+{% load i18n %}
+{# The three steps of joining (decision 0054). at: 2 = your details, 3 = paying, 4 = all done. #}
+<ol class="j-stepbar" aria-label="{% translate 'Joining steps' %}">
+  <li class="is-done"><i aria-hidden="true">1</i><span>{% translate "Plan" %}</span></li>
+  <li class="{% if at == 2 %}is-now{% else %}is-done{% endif %}"{% if at == 2 %} aria-current="step"{% endif %}><i aria-hidden="true">2</i><span>{% translate "Your details" %}</span></li>
+  <li class="{% if at == 3 %}is-now{% elif at == 4 %}is-done{% endif %}"{% if at == 3 %} aria-current="step"{% endif %}><i aria-hidden="true">3</i><span>{% translate "Payment" %}</span></li>
+</ol>

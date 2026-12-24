@@ -188,7 +188,8 @@ def test_the_menu_shows_how_many_reports_are_waiting(alpha, admin_user, client):
 
     page = client.get(reverse("platformadmin:gym_list")).content.decode()
 
-    assert "Reports (1)" in page
+    # The count sits in a small badge (decision 0054).
+    assert 'Reports<span class="count">1</span>' in page
     assert moderation.open_count(admin_user) == 1
 
 

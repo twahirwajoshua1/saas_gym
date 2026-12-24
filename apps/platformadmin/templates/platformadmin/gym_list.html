@@ -1,9 +1,17 @@
 {% extends "layouts/platform.html" %}
+{% load icons %}
 {% block title %}Gyms · Platform{% endblock %}
 {% block content %}
   <div class="page-head">
     <div><h1>Gyms</h1><p class="muted">{{ rows|length }} on the platform.</p></div>
     <div class="actions"><a class="btn btn-primary" href="{% url 'platformadmin:gym_create' %}">Register a gym</a></div>
+  </div>
+  {# Every figure counts records; nothing here is measured that the platform does not keep. #}
+  <div class="tiles">
+    <div class="tile"><span class="stat-icon">{% icon "home" 18 %}</span><span class="stat-label">Gyms</span><span class="stat-value">{{ totals.gyms }}</span><span class="stat-foot">{{ totals.gyms_active }} active</span></div>
+    <div class="tile"><span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">Active members</span><span class="stat-value">{{ totals.active }}</span><span class="stat-foot">{{ totals.members }} ever joined</span></div>
+    <a class="tile" href="{% url 'platformadmin:company_list' %}"><span class="stat-icon">{% icon "building" 18 %}</span><span class="stat-label">Companies</span><span class="stat-value">{{ totals.companies }}</span><span class="stat-foot">On the platform</span></a>
+    <a class="tile" href="{% url 'platformadmin:contract_list' %}"><span class="stat-icon">{% icon "receipt" 18 %}</span><span class="stat-label">Contracts</span><span class="stat-value">{{ totals.contracts }}</span><span class="stat-foot">Approved and listed</span></a>
   </div>
   <div class="card">
     {% if rows %}

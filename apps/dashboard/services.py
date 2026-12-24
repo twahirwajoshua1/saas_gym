@@ -88,6 +88,43 @@ class Overview:
     cancelled_today: list = field(default_factory=list)
     insights: list = field(default_factory=list)
 
+    @property
+    def package_total(self) -> int:
+        return sum(people for _name, people in self.active_by_package)
+
+    @property
+    def package_mix(self) -> list:
+        """Each package with its colour and share of the active members, for the ring."""
+        total = self.package_total
+        rows = []
+        for index, (name, people) in enumerate(self.active_by_package):
+            rows.append(
+                {
+                    "name": name,
+                    "people": people,
+                    "share": round(100 * people / total) if total else 0,
+                    "colour": RING_COLOURS[index % len(RING_COLOURS)],
+                }
+            )
+        return rows
+
+    @property
+    def package_ring(self) -> str:
+        """The CSS for the ring: one slice per package, in proportion to its members."""
+        total = self.package_total
+        if not total:
+            return "var(--sunken)"
+        parts, start = [], 0.0
+        for row in self.package_mix:
+            end = start + 360 * row["people"] / total
+            parts.append(f"{row['colour']} {start:.1f}deg {end:.1f}deg")
+            start = end
+        return "conic-gradient(" + ", ".join(parts) + ")"
+
+
+# Blues first, so the ring matches the rest of the page; more packages get other calm colours.
+RING_COLOURS = ["#1757f0", "#6b95f6", "#b9cdfb", "#0f6a3d", "#d99a2b", "#5f43a1", "#9298a4"]
+
 
 def overview(gym: Gym, today: date) -> Overview:
     start = month_start(today)

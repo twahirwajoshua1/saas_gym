@@ -16,10 +16,11 @@
         <span class="logo">{{ gym.name|initials }}</span>
         <div>
           <span class="brand-name">{{ gym.name }}</span>
-          <span class="brand-sub">{% if assignment.branch %}{{ assignment.branch.name }}{% else %}{{ role_name }}{% endif %}</span>
+          <span class="brand-sub">{% if assignment.branch %}{{ assignment.branch.name }}{% else %}Gym Business OS{% endif %}</span>
         </div>
       </div>
       {% if role_is_manager %}
+        <span class="nav-role">{{ role_name }}</span>
         <nav class="nav" aria-label="{% translate 'Main menu' %}">
           <a href="{% url 'gyms:home' %}" {% if nav_section == 'overview' %}class="is-current" aria-current="page"{% endif %}>{% icon "home" %}{% translate "Today" %}</a>
           {% if 'attendance_access' in modules_on and managers_at_desk %}
@@ -53,6 +54,7 @@
           <a href="{% url 'gyms:settings' %}" {% if nav_section == 'settings' or under_settings %}class="is-current" aria-current="page"{% endif %}>{% icon "settings" %}{% translate "Settings" %}</a>
         </nav>
       {% else %}
+        <span class="nav-role">{{ role_name }}</span>
         <nav class="nav" aria-label="{% translate 'Main menu' %}">
           {# A trainer's home is their own work, not the receptionist's desk. #}
           {% if 'attendance_access' in modules_on and role_can_check_in and not role_is_trainer %}

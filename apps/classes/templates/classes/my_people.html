@@ -24,6 +24,7 @@
       <ul class="item-list">
         {% for p in slipping %}
           <li>
+            <span class="avatar">{{ p.member.full_name|initials }}</span>
             <div class="item-main">
               <strong>{{ p.member.full_name }}</strong>
               <span class="muted small">
@@ -54,6 +55,7 @@
       <ul class="item-list">
         {% for p in new_people %}
           <li>
+            <span class="avatar">{{ p.member.full_name|initials }}</span>
             <div class="item-main">
               <strong>{{ p.member.full_name }}</strong>
               <span class="muted small">

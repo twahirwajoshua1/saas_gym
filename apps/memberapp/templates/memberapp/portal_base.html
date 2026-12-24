@@ -3,6 +3,8 @@
 {% comment %}
 The member's web app. Every member page extends this: light or dark (the member's pick), five tabs.
 `tab` is one of membership (Home), book, train, progress, offers.
+Tabs, left to right (decision 0054): Home, Book, Train, Progress, Community; plan it, do it, see it, share it.
+Community pages show the same five tabs to a member (community/base.html).
 {% endcomment %}
 {% block title %}{% block page_title %}{{ card.gym_name }}{% endblock %}{% endblock %}
 {% block head %}

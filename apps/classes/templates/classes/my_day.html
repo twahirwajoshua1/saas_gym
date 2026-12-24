@@ -16,6 +16,11 @@
     </div>
   </div>
 
+  <div class="tiles">
+    <div class="tile"><span class="stat-icon">{% icon "cal" 18 %}</span><span class="stat-label">{% translate "Classes today" %}</span><span class="stat-value">{{ sessions|length }}</span><span class="stat-foot">{% translate "On the timetable" %}</span></div>
+    <div class="tile"><span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">{% translate "One-to-one today" %}</span><span class="stat-value">{{ personal|length }}</span><span class="stat-foot">{% translate "Booked with you" %}</span></div>
+  </div>
+
   <div class="card stack">
     <h2>{% translate "Your classes today" %}</h2>
     {% if sessions %}
@@ -23,7 +28,7 @@
         {% for s in sessions %}
           <li>
             <div class="item-main">
-              <strong>{{ s.starts_at|time:"H:i" }} · {{ s.class_type.name }}</strong>
+              <strong><span class="time-chip">{{ s.starts_at|time:"H:i" }}</span> {{ s.class_type.name }}</strong>
               <span class="muted small">
                 {{ s.branch.name }} ·
                 {% blocktranslate count n=s.coming|length %}{{ n }} booked{% plural %}{{ n }} booked{% endblocktranslate %}
@@ -54,7 +59,7 @@
         {% for one in personal %}
           <li>
             <div class="item-main">
-              <strong>{{ one.starts_at|time:"H:i" }} · {{ one.member.full_name }}</strong>
+              <strong><span class="time-chip">{{ one.starts_at|time:"H:i" }}</span> {{ one.member.full_name }}</strong>
               <span class="muted small">
                 {{ one.minutes }} {% translate "minutes" %} · {{ one.branch.name }}
                 {% if one.first_time %} · {% translate "first time with you" %}{% endif %}

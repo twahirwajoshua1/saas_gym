@@ -171,3 +171,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 42. **A class with more than one coach (0053).** **BUILT 2026-12-24.** The rule "each coach 10 + 2 per person"
     needs classes to record several coaches; today a class has one. Until then the one
     coach gets 10 + 5 per person.
+43. **Design refresh defaults (0054).** Taken while Joshua was away, to be checked: same five
+    member tabs inside Community; labelled example cover photo; the three-step bar on joining;
+    the owner's membership ring; the platform's four figures; the coach's two figures; the
+    member dark mode kept, with lighter blue buttons.

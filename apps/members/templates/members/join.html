@@ -10,17 +10,8 @@
     part is simply shown and the form still works.
   {% endcomment %}
   <div class="j-scope" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};">
-  <header class="j-cover{% if brand.photos %} has-photo{% endif %}"{% if brand.photos %} style="--j-photo: url('{% url 'members:join_photo' gym.public_id brand.photos.0 %}')"{% endif %}>
-    {% if brand.has_logo %}<img class="j-logo" src="{% url 'members:join_logo' gym.public_id %}" alt="">{% endif %}
-    <p class="j-kicker">{% translate "Welcome to" %}</p>
-    <h1>{{ gym.name }}</h1>
-    <p class="j-facts">
-      {% if rules.opening_hours %}<span>{{ rules.opening_hours }}</span>{% endif %}
-      {% if rules.contact_phone %}<a href="tel:{{ rules.contact_phone }}">{{ rules.contact_phone }}</a>{% endif %}
-    </p>
-    {% if invite %}<p class="j-chip">{% blocktranslate with n=invite.full_name.split.0 %}{{ n }} invited you.{% endblocktranslate %}</p>{% endif %}
-    <a class="j-cta" href="#join-form" data-open-join>{% translate "Become a member" %}</a>
-  </header>
+  {% translate "Welcome to" as kicker %}
+  {% include "members/_cover.html" with kicker=kicker cta_href="#join-form" cta_open=True %}
 
   {% if already %}
     <div class="p-card p-note" role="alert">
@@ -118,6 +109,7 @@
 
     <fieldset class="j-step">
       <legend class="j-legend">{% translate "Sign up" %}</legend>
+      {% include "members/_steps.html" with at=2 %}
       <p class="j-choice-note" id="j-choice-note" hidden><span></span> <button type="button" class="j-change" data-back>{% translate "Change" %}</button></p>
       {% if known %}
         {% include "members/_welcome.html" %}

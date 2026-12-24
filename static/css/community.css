@@ -57,3 +57,20 @@
 .c-wrap .c-thread a { display: inline-flex; align-items: center; min-height: 36px; }
 .c-wrap .p-list a strong { display: inline; }
 .c-wrap h1 a, .c-wrap .c-person a.small { display: inline-flex; align-items: center; min-height: 36px; }
+.p-icon.is-on { color: var(--p-link); border-color: var(--p-link); }
+
+/* --- Design refresh (decision 0054) --- */
+.c-wrap .c-search { grid-template-columns: minmax(0, 1fr) minmax(0, 7.5rem) 48px; align-items: center; }
+.c-wrap .c-search .p-input { background: var(--p-surface); }
+.c-search-go { width: 48px; padding: 0; }
+.c-search-go svg, .c-tiles svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.c-two .p-btn { font-size: .9rem; }
+.c-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.c-tiles a { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 10px 12px; border-radius: 14px; background: var(--p-surface); border: 1px solid var(--p-line); box-shadow: var(--p-shadow); color: var(--p-text) !important; font-weight: 600; font-size: .88rem; line-height: 1.2; text-decoration: none; }
+.c-tiles a svg { flex: none; width: 36px; height: 36px; padding: 7px; box-sizing: border-box; border-radius: 10px; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 10%, transparent); }
+.c-person { align-items: center; text-align: center; }
+.c-person h1 { justify-content: center; }
+.c-person .c-avatar { width: 84px; height: 84px; font-size: 1.6rem; }
+.c-menu { align-self: stretch; text-align: left; }
+.c-person .c-form { align-self: stretch; text-align: left; }
+.c-tabs a[aria-current="page"] { box-shadow: 0 4px 12px color-mix(in srgb, var(--p-strong) 30%, transparent); }

@@ -14,12 +14,8 @@
     the sign-up that already exists. Nothing personal is shown or asked here.
   {% endcomment %}
   <div class="j-scope" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};">
-  <header class="j-cover{% if brand.photos %} has-photo{% endif %}"{% if brand.photos %} style="--j-photo: url('{% url 'members:join_photo' gym.public_id brand.photos.0 %}')"{% endif %}>
-    {% if brand.has_logo %}<img class="j-logo" src="{% url 'members:join_logo' gym.public_id %}" alt="">{% endif %}
-    <h1>{{ gym.name }}</h1>
-    {% if rules.about_text %}<p class="j-facts">{{ rules.about_text }}</p>{% endif %}
-    <a class="j-cta" href="{% url 'members:join' gym.public_id %}">{% translate "Become a member" %}</a>
-  </header>
+  {% url 'members:join' gym.public_id as join_url %}
+  {% include "members/_cover.html" with cta_href=join_url about=rules.about_text %}
 
   <div class="j-offer">
     {% if rules.opening_hours or rules.street_address or map_link or rules.contact_phone %}

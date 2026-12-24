@@ -9,10 +9,10 @@
 
 /* Light */
 body.portal {
-  --p-bg: #f4f5f7; --p-surface: #ffffff; --p-raised: #f2f3f5; --p-line: #e5e7eb;
+  --p-bg: #f5f7fb; --p-surface: #ffffff; --p-raised: #f0f3f8; --p-line: #e6e9f0;
   --p-text: #111318; --p-dim: #676d7a; --p-faint: #9298a4;
-  --p-strong: #111318; --p-on-strong: #ffffff;      /* main buttons, chosen chips */
-  --p-link: #1f4fd8;
+  --p-strong: #1757f0; --p-on-strong: #ffffff;      /* main buttons, chosen chips: the brand blue (decision 0054) */
+  --p-link: #1757f0;
   --p-silver: #3c414b; --p-silver-2: #7a808c;        /* kept names: secondary text */
   --p-ok: #0f6a3d; --p-ok-bg: #eaf6ef;
   --p-bad: #b0281a; --p-bad-bg: #fcece9;
@@ -20,7 +20,7 @@ body.portal {
   --p-nav: rgba(255, 255, 255, .9);
   --p-hero: radial-gradient(120% 80% at 50% 0%, #ffffff 0%, #f1f3f7 70%);
   --p-hero-no: radial-gradient(120% 80% at 50% 0%, #fff5f3 0%, #fbe6e2 70%);
-  --p-shadow: 0 1px 2px rgba(16, 20, 30, .04), 0 1px 3px rgba(16, 20, 30, .04);
+  --p-shadow: 0 2px 10px rgba(20, 40, 90, .06), 0 1px 2px rgba(20, 40, 90, .04);
   --p-bar-dim: #d5d8de; --p-bar-low: #3c9a6b; --p-chart: #111318; --p-chart-2: #b9bec7;
   color-scheme: light;
 }
@@ -29,7 +29,7 @@ body.portal {
 html[data-theme="dark"] body.portal {
   --p-bg: #0e1013; --p-surface: #16191e; --p-raised: #1e2228; --p-line: #2a2f36;
   --p-text: #eceef1; --p-dim: #9aa1ac; --p-faint: #6c737e;
-  --p-strong: #d4d8de; --p-on-strong: #14171c;
+  --p-strong: #3b74f5; --p-on-strong: #ffffff;
   --p-link: #93b0ff;
   --p-silver: #c9ced6; --p-silver-2: #8b929d;
   --p-ok: #8fd3ad; --p-ok-bg: #15261d;
@@ -46,7 +46,7 @@ html[data-theme="dark"] body.portal {
   html:not([data-theme="light"]) body.portal {
     --p-bg: #0e1013; --p-surface: #16191e; --p-raised: #1e2228; --p-line: #2a2f36;
     --p-text: #eceef1; --p-dim: #9aa1ac; --p-faint: #6c737e;
-    --p-strong: #d4d8de; --p-on-strong: #14171c;
+    --p-strong: #3b74f5; --p-on-strong: #ffffff;
     --p-link: #93b0ff;
     --p-silver: #c9ced6; --p-silver-2: #8b929d;
     --p-ok: #8fd3ad; --p-ok-bg: #15261d;
@@ -176,10 +176,10 @@ html[data-theme="dark"] .portal .notice-error { background: var(--p-bad-bg); col
 .p-bar-accent > i { background: var(--p-link); }
 
 /* --- Home: the navy member card, quick actions, this week, nudges ---------
-   The card uses --j-brand, the gym's colour (navy until gyms set their own). */
+   The card uses --j-brand, the gym's colour (brand blue until gyms set their own). */
 .h-hello h1 { margin: 2px 0 0; font-size: 1.45rem; }
 .h-hello p { margin: 2px 0 0; font-size: .9rem; }
-.h-card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px; background: var(--j-brand); color: #fff; box-shadow: 0 6px 18px rgba(18, 48, 90, .18); }
+.h-card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 18px; background: radial-gradient(140% 120% at 100% 0%, var(--j-brand-2) 0%, var(--j-brand) 62%); color: #fff; box-shadow: 0 10px 24px color-mix(in srgb, var(--j-brand) 30%, transparent); }
 .h-card-no { background: #3a1f1c; }
 .h-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .h-card-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
@@ -313,7 +313,7 @@ body:not(.j-js) .j-dock { display: none; }
 /* --- Joining page, round 2 (docs/plans/joining-and-members.md) ---------------
    --j-brand is the gym's colour. Until gyms can set their own (brand settings,
    a later step), every gym gets this deep blue with a gold accent. */
-:root { --j-brand: #12305a; --j-brand-2: #1d4a85; --j-accent: #f5b400; }
+:root { --j-brand: #1757f0; --j-brand-2: #4f82f5; --j-accent: #1757f0; }
 .j-cover { position: relative; overflow: hidden; margin: 8px -4px 4px; padding: 26px 20px 22px; border-radius: 22px; color: #fff;
   background: radial-gradient(130% 90% at 100% 0%, var(--j-brand-2) 0%, var(--j-brand) 60%); display: flex; flex-direction: column; gap: 8px; }
 .j-cover::after { content: ""; position: absolute; right: -60px; bottom: -70px; width: 220px; height: 220px; border-radius: 50%; border: 28px solid rgba(255,255,255,.06); }
@@ -323,7 +323,7 @@ body:not(.j-js) .j-dock { display: none; }
 .j-facts a { color: inherit; }
 .j-chip { align-self: flex-start; margin: 2px 0 0; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.14); font-size: .82rem; }
 .j-cta { position: relative; z-index: 1; margin-top: 10px; display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 14px;
-  background: var(--j-accent); color: #1a1300; font-weight: 700; font-size: 1.05rem; text-decoration: none; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  background: var(--j-brand); color: #fff !important; font-weight: 700; font-size: 1.05rem; text-decoration: none; box-shadow: 0 8px 20px color-mix(in srgb, var(--j-brand) 40%, transparent); }
 .j-cta:active { transform: scale(.98); }
 
 .j-perks h2 { font-size: 1.05rem; margin: 6px 2px 10px; }
@@ -381,8 +381,10 @@ button.j-price:active { transform: scale(.96); }
 
 /* Brand: the gym's own photo behind the cover, its logo, and a strip of photos. */
 .j-cover.has-photo { background:
-  linear-gradient(180deg, color-mix(in srgb, var(--j-brand) 55%, transparent) 0%, color-mix(in srgb, var(--j-brand) 92%, #000) 100%),
-  var(--j-photo) center / cover no-repeat; min-height: 270px; justify-content: flex-end; }
+  linear-gradient(180deg, rgba(8, 15, 35, .08) 0%, rgba(8, 15, 35, .35) 45%, rgba(8, 15, 35, .86) 100%),
+  var(--j-photo) center / cover no-repeat; min-height: 300px; justify-content: flex-end; }
+.j-cover.has-photo::after { display: none; }
+.j-example { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 3px 9px; border-radius: 99px; background: rgba(8, 15, 35, .55); color: rgba(255,255,255,.9); font-size: .7rem; font-weight: 600; }
 .j-logo { align-self: flex-start; max-height: 52px; max-width: 160px; object-fit: contain; border-radius: 10px; background: rgba(255,255,255,.92); padding: 6px 8px; margin-bottom: 6px; }
 .j-member-card .j-logo { position: absolute; right: 16px; top: 16px; max-height: 40px; z-index: 1; margin: 0; }
 .j-gallery { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -4px; padding: 0 4px 4px; }
@@ -401,7 +403,7 @@ button.j-price:active { transform: scale(.96); }
 .j-card-prices .j-price { width: auto; flex: 1 1 calc(33% - 8px); min-width: 92px; min-height: 56px; position: relative; }
 .j-card-prices .j-price small { font-size: .68rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; opacity: .75; }
 .j-card-prices .j-price .j-now { font-size: 1.02rem; }
-.j-card-prices .j-price em { position: absolute; top: -8px; left: 8px; padding: 1px 6px; border-radius: 8px; background: var(--j-accent); color: #1a1a1a; opacity: 1; }
+.j-card-prices .j-price em { position: absolute; top: -8px; left: 8px; padding: 1px 6px; border-radius: 8px; background: var(--j-accent); color: #fff; opacity: 1; }
 @media (max-width: 640px) {
   .j-table-wrap { display: none; }
   .j-cards { display: block; }
@@ -548,3 +550,17 @@ a.j-line { text-decoration: none; }
 .portal .x-groups img, .portal .x-nopic { width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; object-fit: cover; object-position: center 35%; background: var(--p-raised); margin-bottom: 8px; }
 .portal .x-groups strong, .portal .x-groups small { padding: 0 4px; }
 .portal .x-groups small { color: var(--p-dim); }
+
+/* --- Design refresh (decision 0054): the joining steps and white fields --- */
+.j-stepbar { list-style: none; margin: 2px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); position: relative; }
+.j-stepbar li { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: .74rem; font-weight: 600; color: var(--p-faint); position: relative; }
+.j-stepbar li + li::before { content: ""; position: absolute; top: 14px; right: 50%; width: 100%; height: 2px; background: var(--p-line); z-index: 0; }
+.j-stepbar li.is-done + li::before, .j-stepbar li.is-now::before { background: var(--p-link); }
+.j-stepbar i { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .8rem; background: var(--p-surface); border: 2px solid var(--p-line); color: var(--p-faint); }
+.j-stepbar .is-done i { background: var(--p-link); border-color: var(--p-link); color: #fff; }
+.j-stepbar .is-now i { border-color: var(--p-link); color: var(--p-link); box-shadow: 0 0 0 4px color-mix(in srgb, var(--p-link) 14%, transparent); }
+.j-stepbar .is-done, .j-stepbar .is-now { color: var(--p-text); }
+.j-form .p-field input, .j-form .p-field select, .j-form .j-dob select { background: var(--p-surface); }
+.j-price { background: var(--p-surface); border: 1px solid var(--p-line); box-shadow: var(--p-shadow); }
+.j-price:hover { border-color: var(--j-brand); }
+.j-done .j-tick { width: 64px; height: 64px; font-size: 2rem; background: #16a34a; color: #fff; }
