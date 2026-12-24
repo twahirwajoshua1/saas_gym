@@ -1,47 +1,87 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n %}
+{% load i18n icons %}
 {% block page_title %}{% translate "Offers" %}{% endblock %}
 {% block content %}
-  <h1>{% translate "Offers for you" %}</h1>
-  {% if welcome_back %}
-    <section class="p-card p-offer"><span class="p-tag">{% translate "Welcome back" %}</span>
-      <strong>{% blocktranslate with n=away_days %}It has been {{ n }} days. Your next visit starts a fresh week.{% endblocktranslate %}</strong>
-      <p class="small muted">{% translate "Even a short session counts. We kept your place." %}</p></section>
+  <div class="h-hello">
+    <h1>{% translate "Offers for you" %}</h1>
+    <p class="muted">{% translate "Promotions, deals and rewards from your gym." %}</p>
+  </div>
+
+  {% comment %}Only what really exists is shown: nothing here is a made-up example.{% endcomment %}
+
+  {% if welcome_back or birthday or new_month %}
+    <section class="o-section">
+      {% if welcome_back %}
+        <div class="p-card o-row"><span class="p-icon-chip-blue">{% icon "spark" 18 %}</span>
+          <div class="o-text"><strong>{% translate "Welcome back" %}</strong>
+            <span>{% blocktranslate with n=away_days %}It has been {{ n }} days. Your next visit starts a fresh week; even a short session counts.{% endblocktranslate %}</span></div></div>
+      {% endif %}
+      {% if birthday %}
+        <div class="p-card o-row"><span class="p-icon-chip-blue">{% icon "spark" 18 %}</span>
+          <div class="o-text"><strong>{% translate "Your birthday week" %}</strong><span>{% translate "Happy birthday. Ask reception about your treat." %}</span></div></div>
+      {% endif %}
+      {% if new_month %}
+        <a class="p-card o-row" href="{% url 'memberapp:journey' token %}"><span class="p-icon-chip-blue">{% icon "cal" 18 %}</span>
+          <div class="o-text"><strong>{% translate "A new month" %}</strong><span>{% translate "A fresh page. Set a goal for this month." %}</span></div><span class="p-invite-chev" aria-hidden="true">›</span></a>
+      {% endif %}
+    </section>
   {% endif %}
-  {% if birthday %}
-    <section class="p-card p-offer"><span class="p-tag">{% translate "Your birthday week" %}</span>
-      <strong>{% translate "Happy birthday. Ask reception about your treat." %}</strong></section>
+
+  {% if rewards %}
+    <section class="o-section"><h2 class="o-head">{% translate "Yours to use" %}</h2>
+      {% for r in rewards %}
+        <div class="p-card o-row o-mine"><span class="p-icon-chip-blue">{% icon "tag" 18 %}</span>
+          <div class="o-text"><strong>{% blocktranslate with p=r.percent %}{{ p }}% off one month{% endblocktranslate %}</strong>
+            <span>{% if r.kind == "invite" %}{% translate "Because a friend you invited joined." %}{% elif r.kind == "friend" %}{% translate "A welcome gift for joining with a friend." %}{% else %}{% translate "For keeping your streak going." %}{% endif %} {% translate "Taken off the next time you renew a monthly membership." %}</span></div></div>
+      {% endfor %}
+    </section>
   {% endif %}
-  {% if new_month %}
-    <section class="p-card"><span class="p-tag">{% translate "New month" %}</span><strong>{% translate "A fresh page. Set a goal for this month." %}</strong>
-      <a class="p-btn" href="{% url 'memberapp:journey' token %}">{% translate "Write a goal" %}</a></section>
+
+  <section class="o-section"><h2 class="o-head">{% translate "Current promotions" %}</h2>
+    {% for p in promotions %}
+      <div class="p-card o-row o-promo"><span class="o-badge">{{ p.promotion.value_label }}</span>
+        <div class="o-text"><strong>{{ p.promotion.name }}</strong>
+          <span>{% if p.packages %}{% for pk in p.packages %}{{ pk.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% else %}{% translate "Every package" %}{% endif %}{% if p.promotion.new_joiners_only %} · {% translate "for new members" %}{% endif %}</span>
+          <span>{% blocktranslate with day=p.promotion.ends_on|date:"j M" %}Until {{ day }} · taken off when you pay{% endblocktranslate %}</span></div></div>
+    {% empty %}
+      <div class="p-card o-empty"><span>{% translate "No promotions right now. They appear here as soon as your gym starts one." %}</span></div>
+    {% endfor %}
+  </section>
+
+  {% if sells_memberships %}
+    <section class="o-section"><h2 class="o-head">{% translate "Membership packages" %}</h2>
+      <a class="p-card o-row" href="{% url 'memberapp:card_renew' token %}"><span class="p-icon-chip-blue">{% icon "refresh" 18 %}</span>
+        <div class="o-text"><strong>{% translate "See packages and renew" %}</strong><span>{% translate "Every package your gym sells, with its price and the days it covers." %}</span></div>
+        <span class="p-invite-chev" aria-hidden="true">›</span></a>
+    </section>
   {% endif %}
-  {% for r in rewards %}
-    <section class="p-card p-offer"><span class="p-tag">{% translate "Yours to use" %}</span>
-      <strong>{% blocktranslate with p=r.percent %}{{ p }}% off one month{% endblocktranslate %}</strong>
-      <p class="small muted">{% if r.kind == "invite" %}{% translate "Because a friend you invited joined." %}{% elif r.kind == "friend" %}{% translate "A welcome gift for joining with a friend." %}{% else %}{% translate "For keeping your streak going." %}{% endif %} {% translate "Taken off the next time you renew a monthly membership." %}</p></section>
-  {% endfor %}
-  {% for d in deals %}
-    <section class="p-card p-offer"><span class="p-tag">{{ d.partner }}</span>
-      <strong>{{ d.title }}</strong>
-      {% if d.details %}<p class="small muted">{{ d.details }}</p>{% endif %}
-      {% if d.code %}<p class="small">{% translate "Show this code:" %} <strong>{{ d.code }}</strong></p>{% endif %}
-      {% if d.valid_until %}<p class="small muted">{% blocktranslate with day=d.valid_until|date:"j M Y" %}Until {{ day }}{% endblocktranslate %}</p>{% endif %}</section>
-  {% endfor %}
-  {% if deals_exist and not deals %}
-    <section class="p-card"><span class="p-tag">{% translate "Member deals" %}</span>
-      <strong>{% translate "Deals from our partners are for members with an active membership." %}</strong>
-      <p class="small muted">{% translate "Renew at reception and they appear here." %}</p></section>
-  {% endif %}
-  {% for a in announcements %}
-    <section class="p-card"><span class="p-tag">{{ a.created_at|date:"j M" }}</span><p style="margin:0">{{ a.text }}</p></section>
-  {% endfor %}
+
+  <section class="o-section"><h2 class="o-head">{% translate "Special deals" %}</h2>
+    {% for d in deals %}
+      <div class="p-card o-row"><span class="p-icon-chip-blue">{% icon "card" 18 %}</span>
+        <div class="o-text"><span class="o-from">{{ d.partner }}</span><strong>{{ d.title }}</strong>
+          {% if d.details %}<span>{{ d.details }}</span>{% endif %}
+          {% if d.code %}<span>{% translate "Show this code:" %} <b class="o-code">{{ d.code }}</b></span>{% endif %}
+          {% if d.valid_until %}<span>{% blocktranslate with day=d.valid_until|date:"j M Y" %}Until {{ day }}{% endblocktranslate %}</span>{% endif %}</div></div>
+    {% empty %}
+      <div class="p-card o-empty"><span>{% if deals_exist %}{% translate "Deals from our partners are for members with an active membership. Renew and they appear here." %}{% else %}{% translate "No partner deals yet." %}{% endif %}</span></div>
+    {% endfor %}
+  </section>
+
   {% if friend_percent or referral_percent %}
-    <a class="p-card" href="{% url 'memberapp:invite' token %}" style="text-decoration:none;color:inherit"><span class="p-tag">{% translate "Bring a friend" %}</span>
-      <strong>{% blocktranslate with p=friend_percent %}Your friend gets {{ p }}% off their first month.{% endblocktranslate %}</strong>
-      <p class="small muted">{% blocktranslate with p=referral_percent %}You get {{ p }}% off a month when they join.{% endblocktranslate %}</p></a>
+    <section class="o-section"><h2 class="o-head">{% translate "Refer a friend" %}</h2>
+      <a class="p-card o-row" href="{% url 'memberapp:invite' token %}"><span class="p-icon-chip-blue">{% icon "users" 18 %}</span>
+        <div class="o-text"><strong>{% blocktranslate with p=friend_percent %}Your friend gets {{ p }}% off their first month{% endblocktranslate %}</strong>
+          <span>{% blocktranslate with p=referral_percent %}You get {{ p }}% off a month when they join.{% endblocktranslate %}</span></div>
+        <span class="p-invite-chev" aria-hidden="true">›</span></a>
+    </section>
   {% endif %}
-  {% if not rewards and not deals and not deals_exist and not announcements and not welcome_back and not birthday and not new_month and not friend_percent and not referral_percent %}
-    <div class="p-card"><p class="muted">{% translate "Nothing new yet. Deals and events from your gym will show up here." %}</p></div>
+
+  {% if announcements %}
+    <section class="o-section"><h2 class="o-head">{% translate "From your gym" %}</h2>
+      {% for a in announcements %}
+        <div class="p-card o-row"><span class="o-date">{{ a.created_at|date:"j M" }}</span><div class="o-text"><span class="o-plain">{{ a.text }}</span></div></div>
+      {% endfor %}
+    </section>
   {% endif %}
 {% endblock %}

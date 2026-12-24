@@ -322,3 +322,22 @@ def upcoming_classes(member: Member, today: date | None = None, limit: int = 6) 
         "held_on", "starts_at"
     )
     return [row for row in class_rows(member, sessions) if not row["past"]][:limit]
+
+
+def promotions_for_member(member: Member, today: date | None = None) -> list[dict]:
+    """
+    The gym's running promotions this member could use: new-joiner offers only
+    for someone who has never bought here. Each with the packages it covers
+    (empty: every package) and its last day. The desk takes it off at payment.
+    """
+    new_joiner = members.is_new_joiner(member)
+    on_sale = {p.pk: p for p in members.packages_on_sale(member.gym)}
+    out = []
+    for promo, ids in members.running_promotions(member.gym, today):
+        if promo.new_joiners_only and not new_joiner:
+            continue
+        covered = [on_sale[i] for i in ids if i in on_sale]
+        if ids and not covered:
+            continue  # its packages are no longer sold
+        out.append({"promotion": promo, "packages": covered})
+    return out

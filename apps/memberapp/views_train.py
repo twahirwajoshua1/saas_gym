@@ -627,6 +627,8 @@ def offers(request, token):
         "memberapp/offers.html",
         member,
         "offers",
+        promotions=services.promotions_for_member(member, today),
+        sells_memberships=bool(services.renewal_choices(member)),
         rewards=list(member_portal.unused_rewards(member)),
         announcements=list(member_portal.announcements(member.gym, limit=6)),
         friend_percent=rules.friend_percent,
