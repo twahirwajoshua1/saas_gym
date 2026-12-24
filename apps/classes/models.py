@@ -293,3 +293,24 @@ class Review(GymOwnedModel):
     @property
     def is_shown(self) -> bool:
         return self.hidden_at is None
+
+
+class ClassCoach(GymOwnedModel):
+    """
+    A coach who helps take a class, besides its main coach (decision 0053,
+    question 42). With two or more coaches, each earns 10 coins + 2 per person
+    who came; alone, 10 + 5.
+    """
+
+    session = models.ForeignKey(ClassSession, on_delete=models.CASCADE, related_name="helpers")
+    trainer = models.ForeignKey(TrainerProfile, on_delete=models.PROTECT, related_name="+")
+    added_by = models.ForeignKey("people.Person", on_delete=models.PROTECT, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["session", "trainer"], name="one_helper_place_each")
+        ]
+
+    def __str__(self):
+        return f"{self.trainer} helps {self.session_id}"

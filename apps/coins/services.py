@@ -73,7 +73,7 @@ MEMBER_WAYS = [
 ]
 COACH_WAYS = [
     Way("A session with a client who checked in", "10", "no limit"),
-    Way("A class you taught", "10 + 5 per person who came"),
+    Way("A class you taught", "10 + 5 per person who came", "with other coaches: 10 + 2 each"),
     Way("The same client again within 30 days", "10", "once a month per client"),
     Way("A massage marked done", "10"),
     Way("A client taps Thank you after a session", "5", "once per session"),

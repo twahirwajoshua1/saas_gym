@@ -23,7 +23,7 @@ from django.db.models import Q
 
 from apps.attendance.models import CheckIn, CheckInMethod
 from apps.billing.models import Allocation
-from apps.classes.models import Booking, PersonalSession
+from apps.classes.models import Booking, ClassCoach, PersonalSession
 from apps.coins.models import CoinEntry, MessageTap, Rule, TapReason, WeeklyPromise
 from apps.community.models import Crew
 from apps.corporate.models import CorporateVisit, VisitMethod
@@ -178,13 +178,25 @@ def _gym_rules(gym: Gym, since: date, until: date, out: _Collector) -> None:
             b.session.class_type.name,
         )
         per_session[b.session].append(b)
+    helpers = defaultdict(list)
+    for h in (
+        ClassCoach.objects.for_gym(gym)
+        .filter(session__in=list(per_session))
+        .select_related("trainer__staff")
+    ):
+        helpers[h.session_id].append(h.trainer.staff.person_id)
     for session, bookings in per_session.items():
-        if session.trainer_id and session.cancelled_at is None:
+        if not session.trainer_id or session.cancelled_at is not None:
+            continue
+        # One coach: 10 + 5 a person. Two or more: each 10 + 2 a person (decision 0053).
+        coaches = [session.trainer.staff.person_id, *helpers[session.id]]
+        each = 10 + (2 if len(coaches) > 1 else 5) * len(bookings)
+        for person_id in coaches:
             out.add(
-                session.trainer.staff.person_id,
+                person_id,
                 Rule.CLASS_TAUGHT,
                 f"class:{session.id}",
-                10 + 5 * len(bookings),
+                each,
                 gym.id,
                 session.held_on,
                 f"{session.class_type.name}: {len(bookings)} came",

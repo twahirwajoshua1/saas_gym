@@ -272,3 +272,37 @@ def test_a_class_pays_the_coach_10_plus_5_a_person(alpha, branch, monthly, desk,
     settle()
 
     assert coins_of(coach.staff.person, Rule.CLASS_TAUGHT) == 20  # 10 + 2 people who came
+
+
+def test_two_coaches_on_a_class_each_get_10_plus_2_a_person(
+    alpha, branch, monthly, desk, coach, add_staff
+):
+    from apps.classes import services as classes  # noqa: PLC0415
+    from apps.classes.models import Booking, ClassSession, ClassType, TrainerProfile  # noqa: PLC0415
+
+    helper_staff = add_staff(alpha.gym, "0788000445", Role.TRAINER, name="Helper", branch=branch)
+    helper = TrainerProfile.objects.create(gym=alpha.gym, staff=helper_staff.assignment)
+    kind = ClassType.objects.create(gym=alpha.gym, name="Circuit")
+    session = ClassSession.objects.create(
+        gym=alpha.gym,
+        class_type=kind,
+        branch=branch,
+        trainer=coach,
+        held_on=timezone.localdate(),
+        starts_at=timezone.localtime().time(),
+        minutes=45,
+        places=10,
+    )
+    classes.add_helper(by=alpha.assignment, session=session, trainer=helper)
+    with pytest.raises(InvalidDetails):
+        classes.add_helper(by=alpha.assignment, session=session, trainer=coach)
+    for i, phone in enumerate(("0788111601", "0788111602", "0788111603")):
+        member = new_member(desk, monthly, name=f"Mover {i}", phone=phone)
+        Booking.objects.create(
+            gym=alpha.gym, session=session, member=member, came_at=timezone.now()
+        )
+
+    settle()
+
+    assert coins_of(coach.staff.person, Rule.CLASS_TAUGHT) == 16  # 10 + 2 x 3
+    assert coins_of(helper.staff.person, Rule.CLASS_TAUGHT) == 16

@@ -18,6 +18,7 @@ from apps.audit import services as audit
 from apps.classes.models import (
     WEEKDAY_NAMES,
     Booking,
+    ClassCoach,
     ClassSession,
     ClassType,
     PersonalSession,
@@ -315,6 +316,49 @@ def add_to_timetable(
         details={"first_day": str(first_day), "at": at.strftime("%H:%M"), "made": len(made)},
     )
     return made
+
+
+def helpers(session: ClassSession) -> list[TrainerProfile]:
+    """Coaches helping with a class, besides its main coach."""
+    return [
+        h.trainer
+        for h in ClassCoach.objects.for_gym(session.gym)
+        .filter(session=session)
+        .select_related("trainer__staff__person")
+    ]
+
+
+@transaction.atomic
+def add_helper(*, by: StaffAssignment, session: ClassSession, trainer: TrainerProfile) -> None:
+    """Another coach helps take this class. Managers only; any time, even once booked."""
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, session)
+    _same_gym(by, trainer)
+    if trainer.gives_massages:
+        raise InvalidDetails("trainer", "gives_massages")
+    if session.is_cancelled:
+        raise InvalidDetails("session", "called_off")
+    if session.trainer_id is None:
+        raise InvalidDetails("trainer", "no_main_coach")
+    if trainer.pk == session.trainer_id:
+        raise InvalidDetails("trainer", "already_coach")
+    ClassCoach.objects.get_or_create(
+        gym=by.gym, session=session, trainer=trainer, defaults={"added_by": by.person}
+    )
+    audit.record(
+        action="class.helper_added",
+        summary=f"{trainer.full_name} helps take {session.class_type.name} on {session.held_on}",
+        gym=by.gym,
+        actor=by.person,
+        target=session,
+    )
+
+
+@transaction.atomic
+def remove_helper(*, by: StaffAssignment, session: ClassSession, trainer: TrainerProfile) -> None:
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, session)
+    ClassCoach.objects.for_gym(by.gym).filter(session=session, trainer=trainer).delete()
 
 
 def timetable(gym: Gym, start: date, days: int = 7, branch: Branch | None = None):

@@ -34,6 +34,21 @@
       {% else %}
         <p class="muted">{% translate "Nobody is down to take this class yet." %}</p>
       {% endif %}
+      {% if helpers or helper_choices and session.trainer %}
+        <p class="class-panel-label">{% translate "Helping coaches" %}</p>
+        {% for h in helpers %}
+          <div class="row-line"><span>{{ h.full_name }}</span>
+            {% if is_manager %}<form method="post" action="{% url 'classes:session_helper' session.public_id %}">{% csrf_token %}<input type="hidden" name="trainer" value="{{ h.public_id }}"><button class="btn btn-small" name="action" value="remove">{% translate "Take off" %}</button></form>{% endif %}</div>
+        {% endfor %}
+        {% if helper_choices and session.trainer %}
+          <form method="post" action="{% url 'classes:session_helper' session.public_id %}" class="row">{% csrf_token %}
+            <label class="visually-hidden" for="helper">{% translate "Add a coach" %}</label>
+            <select id="helper" name="trainer" class="select-inline">{% for t in helper_choices %}{% if t not in helpers %}<option value="{{ t.public_id }}">{{ t.full_name }}</option>{% endif %}{% endfor %}</select>
+            <button class="btn btn-small" name="action" value="add">{% translate "Add a coach" %}</button>
+          </form>
+          <p class="small muted">{% translate "With two or more coaches, each earns 10 coins and 2 per person who came." %}</p>
+        {% endif %}
+      {% endif %}
 
       <p class="class-panel-label">{% translate "About this class" %}</p>
       {% if session.class_type.what_to_expect %}

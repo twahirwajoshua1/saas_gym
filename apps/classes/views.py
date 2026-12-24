@@ -69,6 +69,8 @@ MESSAGES = {
     ("session", "already_held"): _("This class has already started."),
     ("places", "below_booked"): _("More people than that have already booked."),
     ("starts_at", "already_on"): _("This class is already on the timetable at that time."),
+    ("trainer", "no_main_coach"): _("Choose the main coach first, then add helpers."),
+    ("trainer", "already_coach"): _("That is already the main coach."),
 }
 
 
@@ -195,11 +197,36 @@ def session_detail(request, public_id):
         "rating": average,
         "rating_count": count,
         "is_manager": request.assignment.role in MANAGER_ROLES,
+        "helpers": services.helpers(session),
+        "helper_choices": [
+            t for t in services.list_trainers(request.gym) if t.pk != session.trainer_id
+        ]
+        if request.assignment.role in MANAGER_ROLES and not session.is_cancelled
+        else [],
     }
     # Clicked on the calendar: just the panel, shown over the calendar.
     if request.headers.get("HX-Request"):
         return render(request, "classes/_session_panel.html", {**context, "in_panel": True})
     return render(request, "classes/session_detail.html", context)
+
+
+@gym_required(*MANAGER_ROLES)
+@module_required(TRAINING_CLASSES)
+@require_POST
+def session_helper(request, public_id):
+    """Add or take off a coach who helps take a class (decision 0053, question 42)."""
+    session = get_object_or_404(ClassSession.objects.for_gym(request.gym), public_id=public_id)
+    trainer = get_object_or_404(
+        TrainerProfile.objects.for_gym(request.gym), public_id=request.POST.get("trainer")
+    )
+    try:
+        if request.POST.get("action") == "remove":
+            services.remove_helper(by=request.assignment, session=session, trainer=trainer)
+        else:
+            services.add_helper(by=request.assignment, session=session, trainer=trainer)
+    except InvalidDetails as problem:
+        messages.error(request, MESSAGES.get((problem.field, problem.reason), _("Check this.")))
+    return redirect("classes:session_detail", public_id=session.public_id)
 
 
 @gym_required(*MANAGER_ROLES)

@@ -14,6 +14,7 @@ urlpatterns = [
     path("classes/schedule/", views.schedule, name="schedule"),
     path("classes/session/<uuid:public_id>/", views.session_detail, name="session_detail"),
     path("classes/session/<uuid:public_id>/edit/", views.session_edit, name="session_edit"),
+    path("classes/session/<uuid:public_id>/helpers/", views.session_helper, name="session_helper"),
     path("classes/session/<uuid:public_id>/cancel/", views.session_cancel, name="session_cancel"),
     path("classes/session/<uuid:public_id>/came/", views.mark_came, name="mark_came"),
     path("classes/session/<uuid:public_id>/door/", views.add_at_door, name="add_at_door"),
