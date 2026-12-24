@@ -49,6 +49,7 @@
           <a href="{% url 'dashboard:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Reports" %}</a>
         </nav>
         <nav class="nav nav-bottom" aria-label="{% translate 'Settings' %}">
+          <a href="{% url 'frontdesk:my_coins' %}" {% if nav_section == 'coins' %}class="is-current" aria-current="page"{% endif %}>{% icon "spark" %}{% translate "My coins" %}</a>
           <a href="{% url 'gyms:settings' %}" {% if nav_section == 'settings' or under_settings %}class="is-current" aria-current="page"{% endif %}>{% icon "settings" %}{% translate "Settings" %}</a>
         </nav>
       {% else %}
@@ -79,6 +80,7 @@
           {% if 'training_classes' in modules_on and role_can_check_in %}
             <a href="{% url 'classes:timetable' %}" {% if nav_section == 'classes' %}class="is-current" aria-current="page"{% endif %}>{% icon "cal" %}{% translate "Sessions" %}</a>
           {% endif %}
+          <a href="{% url 'frontdesk:my_coins' %}" {% if nav_section == 'coins' %}class="is-current" aria-current="page"{% endif %}>{% icon "spark" %}{% translate "My coins" %}</a>
         </nav>
         {% if role_is_front_desk %}
           <nav class="nav" aria-label="{% translate 'Money and reports' %}">

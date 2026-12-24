@@ -123,6 +123,7 @@ LOCAL_APPS = [
     "apps.spreadsheets",
     "apps.memberapp",
     "apps.community",
+    "apps.coins",
     "apps.platformadmin",
     # Only adds the create_sample_gyms command.
     "apps.sampledata",

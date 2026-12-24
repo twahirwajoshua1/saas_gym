@@ -1,0 +1,31 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "Hand over a reward" %}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "Hand over a reward" %}</h1>
+    <p class="muted">{% translate "Someone shows a 6-letter code from their coins page. Type it to see the reward." %}</p></div></div>
+  <form method="get" class="card form">
+    <div class="field"><label for="code">{% translate "Code" %}</label>
+      <input id="code" name="code" value="{{ code }}" autocomplete="off" autocapitalize="characters" maxlength="8" required></div>
+    <div class="form-actions"><button class="btn">{% translate "Look it up" %}</button></div>
+  </form>
+  {% if looked %}
+    {% if not found %}
+      <p class="notice notice-error">{% translate "No reward has this code. Check the letters with them." %}</p>
+    {% else %}
+      <section class="card stack">
+        <h2>{{ found.reward_name }}</h2>
+        <p>{% translate "For" %} <strong>{{ found.person.full_name }}</strong> · {{ found.coins }} {% translate "coins" %}</p>
+        {% if found.handed_over_at %}
+          <p class="notice notice-warn">{% blocktranslate with d=found.handed_over_at|date:"j M Y, H:i" %}Already handed over on {{ d }}.{% endblocktranslate %}</p>
+        {% elif found.cancelled_at %}
+          <p class="notice notice-warn">{% translate "They cancelled this reward; their coins went back." %}</p>
+        {% else %}
+          <p class="small muted">{% translate "Check it is really them (their face, or the name on their card), then hand it over." %}</p>
+          <form method="post">{% csrf_token %}<input type="hidden" name="code" value="{{ found.code }}"><input type="hidden" name="action" value="hand_over">
+            <button class="btn btn-primary">{% translate "Handed over" %}</button></form>
+        {% endif %}
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

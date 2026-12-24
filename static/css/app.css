@@ -821,3 +821,12 @@ details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color:
 .cstep li.done span { background: var(--accent); color: #fff; }
 .cstep li.now { border-top-color: var(--accent); color: inherit; font-weight: 600; }
 .cstep li.now span { background: var(--accent-soft); color: var(--accent); }
+
+/* Coins (decision 0053) */
+.coin-head { display: flex; flex-direction: column; gap: 4px; }
+.coin-big { font-size: 40px; font-weight: 800; letter-spacing: -0.02em; }
+.coin-code { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 0.15em; padding: 4px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.coin-plus { color: var(--ok); }
+.coin-minus { color: var(--danger); }
+
+.row-tight { display: inline-flex; gap: 6px; flex-wrap: wrap; }

@@ -514,3 +514,14 @@ a.j-line { text-decoration: none; }
 .portal .pr-ok, .portal .pr-wait { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; vertical-align: middle; }
 .portal .pr-ok { background: var(--p-ok-bg); color: var(--p-ok); }
 .portal .pr-wait { background: var(--p-gold-bg); color: var(--p-strong); }
+
+/* My coins (decision 0053) */
+.portal .c-head { display: flex; flex-direction: column; gap: 4px; }
+.portal .c-big { font-size: 40px; font-weight: 800; color: var(--p-text); letter-spacing: -0.02em; }
+.portal .c-code { font-family: ui-monospace, monospace; font-weight: 700; letter-spacing: 0.15em; color: var(--p-link); font-size: 18px; }
+.portal .c-promise { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.portal .c-way { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--p-line); font-size: 14px; color: var(--p-text); }
+.portal .c-way:last-child { border-bottom: 0; }
+.portal .c-way strong { white-space: nowrap; }
+.portal .c-plus { color: var(--p-ok); }
+.portal .c-minus { color: var(--p-bad); }

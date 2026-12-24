@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.frontdesk import views
+from apps.frontdesk import views, views_coins
 
 app_name = "frontdesk"
 
@@ -9,6 +9,9 @@ urlpatterns = [
     path("gym/desk/search/", views.desk_search, name="desk_search"),
     path("gym/members/", views.people, name="people"),
     path("gym/my-shift/", views.my_shift, name="my_shift"),
+    path("gym/my-coins/", views_coins.my_coins, name="my_coins"),
+    path("gym/rewards/hand-over/", views_coins.reward_hand_over, name="reward_hand_over"),
+    path("gym/members/<uuid:public_id>/message/", views_coins.message_tap, name="message_tap"),
     path("gym/door/", views.door, name="door"),
     path("gym/door/massage/", views.door_massage, name="door_massage"),
     path("gym/signups/<uuid:public_id>/pay/", views.signup_accept, name="signup_accept"),

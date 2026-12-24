@@ -1,0 +1,32 @@
+{% load i18n %}
+{# One person's coins: the same wallet whether they work here or train here (decision 0053). #}
+<section class="card coin-head">
+  <div><span class="coin-big">{{ balance }}</span> <span class="muted">{% translate "coins" %}</span></div>
+  <p class="small muted">{% blocktranslate %}+{{ this_week }} this week.{% endblocktranslate %} {% translate "Coins for visits, classes and sales are added each night, from the gym's own records." %}</p>
+</section>
+
+{% if claims %}
+<section class="card stack">
+  <h2>{% translate "Rewards waiting for you" %}</h2>
+  <ul class="item-list">
+    {% for c in claims %}
+      <li><div class="item-main"><strong>{{ c.reward_name }}</strong><span class="small muted">{% translate "Show this code at a gym's desk" %}</span></div>
+        <div class="item-actions"><span class="coin-code">{{ c.code }}</span>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="claim" value="{{ c.public_id }}"><button class="btn btn-small">{% translate "Cancel" %}</button></form></div></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card stack">
+  <h2>{% translate "Rewards" %}</h2>
+  {% for r in rewards %}
+    {% if forloop.first %}<ul class="item-list">{% endif %}
+    <li><div class="item-main"><strong>{{ r.name }}</strong>{% if r.description %}<span class="small muted">{{ r.description }}</span>{% endif %}</div>
+      <div class="item-actions"><span class="badge">{{ r.coins }} {% translate "coins" %}</span>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="claim"><input type="hidden" name="reward" value="{{ r.public_id }}"><button class="btn btn-small btn-primary" {% if r.coins > balance %}disabled{% endif %}>{% translate "Get it" %}</button></form></div></li>
+    {% if forloop.last %}</ul>{% endif %}
+  {% empty %}
+    <p class="muted">{% translate "No rewards yet. Keep earning: the platform team adds them." %}</p>
+  {% endfor %}
+</section>

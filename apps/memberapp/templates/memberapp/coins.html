@@ -1,0 +1,65 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n icons %}
+{% block page_title %}{% translate "My coins" %}{% endblock %}
+{% block content %}
+  <div class="h-hello"><h1>{% translate "My coins" %}</h1></div>
+
+  {# One wallet for the person, whatever gym they visit (decision 0053). #}
+  <section class="p-card c-head">
+    <div><span class="c-big">{{ balance }}</span> <span class="muted">{% translate "coins" %}</span></div>
+    <p class="small muted">{% blocktranslate %}+{{ this_week }} this week.{% endblocktranslate %} {% translate "Coins for visits and classes are added each night." %}</p>
+  </section>
+
+  {% if claims %}
+    <section class="o-section"><h2 class="o-head">{% translate "Show this code at the desk" %}</h2>
+      {% for c in claims %}
+        <div class="p-card o-row"><div class="o-text"><strong>{{ c.reward_name }}</strong><span class="c-code">{{ c.code }}</span></div>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="claim" value="{{ c.public_id }}"><button class="p-btn">{% translate "Cancel" %}</button></form></div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="o-section"><h2 class="o-head">{% translate "My weekly promise" %}</h2>
+    <form method="post" class="p-card stack-sm">{% csrf_token %}<input type="hidden" name="action" value="promise">
+      <p class="small muted">{% translate "How many times a week will you come? Keep it and earn 10 coins for each visit promised." %}</p>
+      <div class="c-promise" role="group" aria-label="{% translate 'Visits a week' %}">
+        {% for n in "1234" %}<button class="p-btn {% if promise and promise.visits|stringformat:'d' == n %}p-btn-main{% endif %}" name="visits" value="{{ n }}">{{ n }}</button>{% endfor %}
+      </div>
+      {% if promise %}<p class="small muted">{% blocktranslate with n=promise.visits d=promise.from_week|date:"j M" %}{{ n }} a week, from the week of {{ d }}. A change counts from next Monday.{% endblocktranslate %}</p>{% endif %}
+    </form>
+  </section>
+
+  {% if to_thank %}
+    <section class="o-section"><h2 class="o-head">{% translate "Say thank you" %}</h2>
+      {% for s in to_thank %}
+        <div class="p-card o-row"><div class="o-text"><strong>{{ s.trainer.staff.person.full_name }}</strong><span>{{ s.held_on|date:"D j M" }}</span></div>
+          {% if s.thanked %}<span class="small muted">{% translate "Thanked" %} ✓</span>
+          {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="thanks"><input type="hidden" name="session" value="{{ s.public_id }}"><button class="p-btn p-btn-main">{% translate "Thank you" %}</button></form>{% endif %}</div>
+      {% endfor %}
+      <p class="small muted">{% translate "Your coach gets 5 coins from us. It costs you nothing." %}</p>
+    </section>
+  {% endif %}
+
+  <section class="o-section"><h2 class="o-head">{% translate "Rewards" %}</h2>
+    {% for r in rewards %}
+      <div class="p-card o-row"><span class="p-icon-chip-blue">{% icon "spark" 18 %}</span>
+        <div class="o-text"><strong>{{ r.name }}</strong><span>{% if r.description %}{{ r.description }} · {% endif %}{{ r.coins }} {% translate "coins" %}</span></div>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="claim"><input type="hidden" name="reward" value="{{ r.public_id }}"><button class="p-btn {% if r.coins <= balance %}p-btn-main{% endif %}" {% if r.coins > balance %}disabled{% endif %}>{% translate "Get it" %}</button></form></div>
+    {% empty %}
+      <p class="p-card muted">{% translate "No rewards yet. Keep earning: they are on their way." %}</p>
+    {% endfor %}
+  </section>
+
+  <section class="o-section"><h2 class="o-head">{% translate "How to earn" %}</h2>
+    <div class="p-card">
+      {% for w in ways %}<div class="c-way"><span>{% translate w.what %}{% if w.limit %} <small class="muted">· {% translate w.limit %}</small>{% endif %}</span><strong>{{ w.coins }}</strong></div>{% endfor %}
+    </div>
+  </section>
+
+  <section class="o-section"><h2 class="o-head">{% translate "History" %}</h2>
+    <div class="p-card">
+      {% for e in entries %}<div class="c-way"><span>{{ e.get_rule_display }} <small class="muted">· {{ e.earned_on|date:"j M" }}{% if e.gym %} · {{ e.gym.name }}{% endif %}</small></span><strong class="{% if e.coins < 0 %}c-minus{% else %}c-plus{% endif %}">{% if e.coins > 0 %}+{% endif %}{{ e.coins }}</strong></div>
+      {% empty %}<p class="muted">{% translate "Nothing yet. Your first check-in earns 20 coins, plus 10." %}</p>{% endfor %}
+    </div>
+  </section>
+{% endblock %}

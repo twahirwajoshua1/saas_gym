@@ -15,6 +15,8 @@ from django.views.decorators.http import require_POST
 from apps.accounts import services as accounts
 from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
+from apps.coins import services as coin_services
+from apps.coins.models import CoinReward
 from apps.community import experts, moderation
 from apps.corporate import services as corporate
 from apps.corporate.models import Company, CompanyOfficer, CompanyRequest, Contract
@@ -134,6 +136,39 @@ def company_list(request):
         {
             "companies": corporate.companies_with_counts(),
             "requests": corporate.open_company_requests(),
+        },
+    )
+
+
+@platform_staff_required
+def rewards(request):
+    """What coins buy (decision 0053): our decision, set here. Nothing shows until added."""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "add":
+                made = coin_services.add_reward(
+                    user=request.user,
+                    name=request.POST.get("name", ""),
+                    coins=request.POST.get("coins", ""),
+                    description=request.POST.get("description", ""),
+                )
+                messages.success(request, f"Added: {made.name} for {made.coins} coins.")
+            elif action in ("on", "off"):
+                reward = get_object_or_404(CoinReward, public_id=request.POST.get("reward"))
+                coin_services.switch_reward(user=request.user, reward=reward, on=action == "on")
+                messages.success(
+                    request, f"{reward.name}: {'offered' if action == 'on' else 'off'}."
+                )
+        except InvalidDetails:
+            messages.error(request, "Give the reward a name and a number of coins.")
+        return redirect("platformadmin:rewards")
+    return render(
+        request,
+        "platformadmin/rewards.html",
+        {
+            "rewards": CoinReward.objects.all(),
+            "claims": coin_services.claims_for_platform(),
         },
     )
 

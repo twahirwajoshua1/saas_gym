@@ -1,0 +1,38 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Rewards · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Coin rewards</h1>
+    <p class="muted">What people can get with their coins, the same at every gym. Members and staff see only what is listed here and switched on. Coins are never cash or mobile money. A gym's desk hands a reward over when the person shows its code.</p></div></div>
+
+  <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <h2>Add a reward</h2>
+    <div class="form-row">
+      <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="80" placeholder="e.g. Water bottle" required></div>
+      <div class="field"><label for="coins">Coins</label><input id="coins" name="coins" inputmode="numeric" size="8" required></div>
+    </div>
+    <div class="field"><label for="description">What they get, and where <span class="optional">(optional)</span></label><input id="description" name="description" maxlength="300"></div>
+    <div class="form-actions"><button class="btn btn-primary">Add</button></div>
+  </form>
+
+  <section class="card stack">
+    <h2>Rewards</h2>
+    {% for r in rewards %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ r.name }}</strong><span class="small muted">{{ r.coins }} coins{% if r.description %} · {{ r.description }}{% endif %}</span></div>
+        <form method="post" class="item-actions">{% csrf_token %}<input type="hidden" name="reward" value="{{ r.public_id }}">
+          {% if r.is_active %}<span class="badge badge-on">Offered</span><button class="btn btn-small" name="action" value="off">Switch off</button>
+          {% else %}<span class="badge badge-off">Off</span><button class="btn btn-small" name="action" value="on">Offer again</button>{% endif %}</form></li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">None yet. Nobody sees rewards until you add one.</p>{% endfor %}
+  </section>
+
+  <section class="card stack">
+    <h2>Taken</h2>
+    {% for c in claims %}
+      {% if forloop.first %}<div class="table-wrap"><table class="data"><thead><tr><th>When</th><th>Who</th><th>Reward</th><th>Coins</th><th>Handed over</th></tr></thead><tbody>{% endif %}
+      <tr><td>{{ c.claimed_at|date:"j M Y" }}</td><td>{{ c.person.full_name }}</td><td>{{ c.reward_name }}</td><td>{{ c.coins }}</td>
+        <td>{% if c.handed_over_at %}{{ c.handed_over_at|date:"j M" }} · {{ c.handed_over_gym.name }}{% elif c.cancelled_at %}Cancelled{% else %}Waiting · code {{ c.code }}{% endif %}</td></tr>
+      {% if forloop.last %}</tbody></table></div>{% endif %}
+    {% empty %}<p class="muted">Nothing taken yet.</p>{% endfor %}
+  </section>
+{% endblock %}

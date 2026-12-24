@@ -9,6 +9,9 @@
 
   {% comment %}Only what really exists is shown: nothing here is a made-up example.{% endcomment %}
 
+  <a class="p-card o-row" href="{% url 'memberapp:coins' token %}"><span class="p-icon-chip-blue">{% icon "spark" 18 %}</span>
+    <div class="o-text"><strong>{% translate "My coins" %}</strong><span>{% translate "Rewards you can get with the coins you earn." %}</span></div><span class="p-invite-chev" aria-hidden="true">›</span></a>
+
   {% if welcome_back or birthday or new_month %}
     <section class="o-section">
       {% if welcome_back %}

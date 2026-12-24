@@ -24,6 +24,7 @@ from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.classes import services as classes
 from apps.classes.models import ClassSession, PersonalSession, TrainerProfile
+from apps.coins import services as coins
 from apps.community import services as community
 from apps.community import social
 from apps.core import streaks, tenant_db
@@ -185,6 +186,7 @@ def card(request, token):
         # With Community in the bar, Offers lives on Home as a card (option A+D).
         glance=social.glance_for_member(member) if community_on else None,
         offers_count=services.offers_count(member, today) if community_on else 0,
+        coin_balance=coins.balance(member.person),
         greeting=_("Good morning")
         if hour < 12
         else _("Good afternoon")

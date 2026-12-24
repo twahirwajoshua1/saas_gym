@@ -1,0 +1,28 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "My coins" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><h1>{% translate "My coins" %}</h1></div>
+  {% include "frontdesk/_wallet.html" %}
+
+  <section class="card stack">
+    <h2>{% translate "How you earn at work" %}</h2>
+    <table class="data"><tbody>
+      {% for w in ways %}<tr><td>{% translate w.what %}{% if w.limit %} <span class="small muted">· {% translate w.limit %}</span>{% endif %}</td><td class="num"><strong>{{ w.coins }}</strong></td></tr>{% endfor %}
+    </tbody></table>
+    <details><summary class="small">{% translate "And when you train as a member" %}</summary>
+      <table class="data"><tbody>
+        {% for w in member_ways %}<tr><td>{% translate w.what %}{% if w.limit %} <span class="small muted">· {% translate w.limit %}</span>{% endif %}</td><td class="num">{{ w.coins }}</td></tr>{% endfor %}
+      </tbody></table></details>
+  </section>
+
+  <section class="card stack">
+    <h2>{% translate "History" %}</h2>
+    {% for e in entries %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ e.get_rule_display }}</strong><span class="small muted">{{ e.earned_on|date:"j M" }}{% if e.note %} · {{ e.note }}{% endif %}{% if e.gym %} · {{ e.gym.name }}{% endif %}</span></div>
+        <div class="item-actions"><strong class="{% if e.coins < 0 %}coin-minus{% else %}coin-plus{% endif %}">{% if e.coins > 0 %}+{% endif %}{{ e.coins }}</strong></div></li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">{% translate "Nothing yet." %}</p>{% endfor %}
+  </section>
+{% endblock %}

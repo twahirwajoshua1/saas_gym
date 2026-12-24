@@ -17,8 +17,10 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.accounts.models import SignInEvent
+from apps.coins import earning
 from apps.community import challenges, social
 from apps.core.models import JobRun
+from apps.corporate import services as corporate
 
 log = logging.getLogger(__name__)
 
@@ -41,11 +43,22 @@ def _prune_sign_in_log() -> str:
     return f"Removed {removed} sign-in log entries older than 12 months."
 
 
+def _settle_coins() -> str:
+    done = earning.settle(timezone.localdate())
+    return f"Added {done.added} coin entries, reversed {done.reversed}."
+
+
+def _contract_reminders() -> str:
+    return f"Sent {corporate.send_contract_reminders()} contract-ending reminders."
+
+
 # (name, step). Add a step here and it runs every night.
 STEPS = [
     ("Community views", _forget_old_views),
     ("Crew invitations", _forget_old_invites),
     ("Sign-in log", _prune_sign_in_log),
+    ("Coins", _settle_coins),
+    ("Contracts ending", _contract_reminders),
 ]
 
 

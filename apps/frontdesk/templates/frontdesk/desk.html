@@ -28,6 +28,7 @@
           <noscript><button type="submit" class="btn btn-small">{% translate "Set" %}</button></noscript>
         </form>
       {% endif %}
+      {% if role_is_front_desk %}<a class="btn btn-small" href="{% url 'frontdesk:reward_hand_over' %}">{% icon "spark" %}{% translate "Reward code" %}</a>{% endif %}
     </div>
   </div>
 

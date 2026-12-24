@@ -70,6 +70,22 @@ visits, which for company employees are billed. The WhatsApp button must record
 who messaged whom and when before it opens WhatsApp. If two people messaged a
 member, the last one before the renewal gets the coins.
 
+### How coins are built (2026-12-24)
+
+- Coins are worked out once a night from the records (nightly job, step "Coins"),
+  looking back 45 days. Each entry names its source, so nothing is paid twice;
+  an entry whose record no longer counts (a reversed payment, a cancelled class)
+  gets a reversing entry. Entries cannot be changed or deleted (database trigger).
+- Coins are earned only through the nightly step, except "Thank you", which
+  pays the coach at once. A promise change counts from the next Monday.
+- The wallet belongs to the person, not to a gym. Only the person sees it.
+  Message taps belong to a gym and are isolated like every gym table.
+- Rewards are added by the platform team (Platform → Rewards). The person gets
+  a 6-letter code and the desk hands the reward over (Home → Reward code).
+- Not built yet (open questions 41, 42): coach-confirmed records, finished
+  challenges, coaches' reliable weeks and client streaks, clean shifts, and
+  classes with several coaches.
+
 ## Receptionist desk
 
 - "Need you now" counts everything in the "Needs you" list (question 38).

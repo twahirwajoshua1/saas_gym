@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.memberapp import views, views_join, views_site, views_train
+from apps.memberapp import views, views_coins, views_join, views_site, views_train
 
 app_name = "memberapp"
 
@@ -61,6 +61,7 @@ urlpatterns = [
     ),
     path("card/<str:token>/train/reminder.ics", views_train.calendar_reminder, name="reminder"),
     path("card/<str:token>/offers/", views_train.offers, name="offers"),
+    path("card/<str:token>/coins/", views_coins.coins_page, name="coins"),
     path("card/<str:token>/invite/", members_only(views.invite), name="invite"),
     path("card/<str:token>/invite-photo/", views.invite_photo, name="invite_photo"),
     path("card/<str:token>/journey/", views.journey, name="journey"),

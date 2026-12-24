@@ -110,6 +110,14 @@
       <span class="p-invite-chev" aria-hidden="true">›</span>
     </a>
   {% endif %}
+  {% if coin_balance is not None %}
+    <a class="p-card h-crew" href="{% url 'memberapp:coins' token %}">
+      <span class="p-icon-chip-blue">{% icon "spark" 18 %}</span>
+      <span class="p-invite-text"><strong>{% blocktranslate count n=coin_balance %}{{ n }} coin{% plural %}{{ n }} coins{% endblocktranslate %}</strong>
+        <span class="small muted">{% translate "Earn them by coming. Spend them on rewards." %}</span></span>
+      <span class="p-invite-chev" aria-hidden="true">›</span>
+    </a>
+  {% endif %}
 
   {% if starter_week %}
     <section class="p-card">

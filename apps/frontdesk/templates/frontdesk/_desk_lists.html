@@ -148,8 +148,12 @@
             <span class="small muted">{{ r.detail }} · {{ r.phone|phone }}</span>
           </div>
           <div class="item-actions">
-            <a class="btn btn-small btn-primary" href="{{ r.whatsapp_url }}" target="_blank" rel="noopener">{% translate "WhatsApp" %}</a>
-            <a class="btn btn-small" href="{{ r.sms_url }}">{% translate "SMS" %}</a>
+            {# Recorded first (who messaged whom, when), then WhatsApp or SMS opens. #}
+            <form method="post" action="{% url 'frontdesk:message_tap' r.member.public_id %}" target="_blank" class="row-tight">{% csrf_token %}
+              <input type="hidden" name="reason" value="{{ r.reason }}">
+              <button class="btn btn-small btn-primary" name="to" value="{{ r.whatsapp_url }}">{% translate "WhatsApp" %}</button>
+              <button class="btn btn-small" name="to" value="{{ r.sms_url }}">{% translate "SMS" %}</button>
+            </form>
           </div>
         </li>
       {% endfor %}

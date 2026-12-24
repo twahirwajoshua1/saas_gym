@@ -8,6 +8,7 @@ Figures for an application the gym has not switched on are left out (None).
 
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from urllib.parse import quote
 
 from django.db.models import Count, Sum
 from django.utils import timezone
@@ -237,7 +238,28 @@ def renewals(gym: Gym, today: date, view: str) -> list:
     for membership in memberships:
         membership.owes_rwf = balances.get(membership.member_id, 0)
         membership.days_from_today = (membership.end_date - today).days
+        _add_message(gym, membership, lapsed=view == RenewalView.LAPSED)
     return memberships
+
+
+def _add_message(gym: Gym, membership, *, lapsed: bool) -> None:
+    """The WhatsApp and SMS links, with the words written; the gym's own phone sends."""
+    first = membership.member.full_name.split()[0]
+    day = f"{membership.end_date.day} {membership.end_date:%b}"
+    if lapsed:
+        text = (
+            f"Hello {first}, we miss you at {gym.name}. Your {membership.package_name} "
+            f"ended on {day}. Come back any time: renew at the desk or reply here."
+        )
+    else:
+        text = (
+            f"Hello {first}, your {membership.package_name} at {gym.name} ends on {day}. "
+            "Would you like to renew? Reply here or pass by the desk."
+        )
+    phone = membership.member.person.phone
+    membership.tap_reason = "lapsed" if lapsed else "ending"
+    membership.whatsapp_url = f"https://wa.me/{phone.lstrip('+')}?text={quote(text)}"
+    membership.sms_url = f"sms:{phone}?body={quote(text)}"
 
 
 # --- Trial passes, and whether they turn into members -------------------------
