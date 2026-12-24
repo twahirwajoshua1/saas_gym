@@ -671,3 +671,43 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .me-photo { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 1.8rem; font-weight: 800; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 12%, var(--p-surface)); border: 3px solid var(--p-surface); box-shadow: 0 0 0 1px var(--p-line), var(--p-shadow); }
 .me-head h1 { font-size: 1.35rem; margin-top: 6px; }
 .me-head p { margin: 0; }
+
+/* --- Joining, mockup look (decision 0055): period tabs and plan cards ------- */
+.j-period { display: none; }
+@media (max-width: 640px) { .j-period { display: flex; flex-direction: column; gap: 10px; } }
+.j-period-pick { position: absolute; opacity: 0; pointer-events: none; }
+.j-period-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--p-raised); overflow-x: auto; }
+.j-period-tabs label { flex: 1 0 auto; text-align: center; padding: 9px 12px; border-radius: 10px; font-size: .85rem; font-weight: 600; color: var(--p-dim); cursor: pointer; white-space: nowrap; }
+.j-plans { list-style: none; margin: 0; padding: 0; display: none; flex-direction: column; gap: 10px; }
+.j-plan { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--p-line); background: var(--p-surface); color: var(--p-text) !important; font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-shadow: var(--p-shadow); }
+.j-plan > i { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--p-faint); }
+.j-plan:hover, .j-plan:focus-visible, .j-plan.is-popular { border-color: var(--j-brand); background: color-mix(in srgb, var(--j-brand) 5%, var(--p-surface)); }
+.j-plan.is-popular > i { border-color: var(--j-brand); background: radial-gradient(circle, var(--j-brand) 45%, transparent 50%); }
+.j-plan .j-pic { width: 44px; height: 44px; border-radius: 12px; }
+.j-plan > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.j-plan strong { font-size: .98rem; }
+.j-plan small { color: var(--p-dim); font-size: .82rem; }
+.j-plan small s { margin-right: 2px; }
+.j-plan em { position: absolute; top: -9px; right: 12px; padding: 2px 8px; border-radius: 99px; background: var(--j-brand); color: #fff; font-style: normal; font-size: .68rem; font-weight: 700; }
+/* Tab n shows list n (up to six periods). */
+.j-period-pick:nth-of-type(1):checked ~ .j-plans:nth-of-type(1) { display: flex; }
+.j-period-pick:nth-of-type(1):checked ~ .j-period-tabs label:nth-child(1) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
+.j-period-pick:nth-of-type(2):checked ~ .j-plans:nth-of-type(2) { display: flex; }
+.j-period-pick:nth-of-type(2):checked ~ .j-period-tabs label:nth-child(2) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
+.j-period-pick:nth-of-type(3):checked ~ .j-plans:nth-of-type(3) { display: flex; }
+.j-period-pick:nth-of-type(3):checked ~ .j-period-tabs label:nth-child(3) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
+.j-period-pick:nth-of-type(4):checked ~ .j-plans:nth-of-type(4) { display: flex; }
+.j-period-pick:nth-of-type(4):checked ~ .j-period-tabs label:nth-child(4) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
+.j-period-pick:nth-of-type(5):checked ~ .j-plans:nth-of-type(5) { display: flex; }
+.j-period-pick:nth-of-type(5):checked ~ .j-period-tabs label:nth-child(5) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
+.j-period-pick:nth-of-type(6):checked ~ .j-plans:nth-of-type(6) { display: flex; }
+.j-period-pick:nth-of-type(6):checked ~ .j-period-tabs label:nth-child(6) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
+/* What members get: a checklist with icons, as on the mockup's landing page. */
+.j-perks .j-perk-grid { grid-template-columns: 1fr; gap: 0; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 16px; box-shadow: var(--p-shadow); overflow: hidden; }
+.j-perks .j-perk { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ic t" "ic x"; column-gap: 12px; align-items: center; padding: 12px 14px; border: 0; border-top: 1px solid var(--p-line); border-radius: 0; box-shadow: none; background: none; }
+.j-perks .j-perk:first-child { border-top: 0; }
+.j-perks .j-perk .j-icon { grid-area: ic; margin: 0; width: 40px; height: 40px; padding: 8px; }
+.j-perks .j-perk strong { grid-area: t; }
+.j-perks .j-perk span { grid-area: x; }
+.j-line { background: var(--p-surface); border: 1.5px solid var(--p-line); border-radius: 16px; box-shadow: var(--p-shadow); }
+.j-line:hover { border-color: var(--j-brand); }

@@ -62,3 +62,20 @@ def picture_for(name: str, kind: str = "class", size: str = "small") -> str:
 def muscle_picture(group: str) -> str:
     """The photo with that muscle group marked in blue, or "" when there is none."""
     return _address(MUSCLES[group], "small") if group in MUSCLES else ""
+
+
+@register.simple_tag
+def periods(rows, columns):
+    """
+    For the phone's plan chooser: how many plans each period sells, and which tab
+    opens first (Monthly when it sells something, as in the mockups; else the first
+    period that does). Tabs with nothing are hidden.
+    """
+    counts = [
+        sum(1 for row in rows if (row.cells[i].can_pick or row.cells[i].can_pick_day))
+        for i in range(len(columns))
+    ]
+    start = next((i for i, label in enumerate(columns) if label == "Monthly" and counts[i]), None)
+    if start is None:
+        start = next((i for i, n in enumerate(counts) if n), 0)
+    return {"counts": counts, "start": start + 1}

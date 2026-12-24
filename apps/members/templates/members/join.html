@@ -44,15 +44,16 @@
     {# --- Prices: two tables with the same columns ------------------------- #}
     {% if offer.facility_rows %}
       <section class="p-card j-table-card">
-        <h2>{% translate "One facility" %}</h2>
-        {% include "members/_join_table.html" with rows=offer.facility_rows columns=offer.columns %}
+        <h2>{% translate "Choose a membership" %}</h2>
+        <p class="small muted">{% translate "One facility" %}</p>
+        {% include "members/_join_table.html" with rows=offer.facility_rows columns=offer.columns group="f" %}
       </section>
     {% endif %}
     {% if offer.package_rows %}
       <section class="p-card j-table-card">
         <h2>{% translate "Packages" %}</h2>
         <p class="small muted">{% translate "Several facilities for one price." %}</p>
-        {% include "members/_join_table.html" with rows=offer.package_rows columns=offer.columns %}
+        {% include "members/_join_table.html" with rows=offer.package_rows columns=offer.columns group="p" %}
       </section>
     {% endif %}
     <p class="j-table-note small muted">{% translate "Prices in Rwandan francs. Tap a price to sign up for it." %}</p>

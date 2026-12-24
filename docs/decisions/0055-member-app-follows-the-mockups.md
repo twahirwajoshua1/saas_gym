@@ -23,6 +23,11 @@ have the data to support what they have."
 - **Me** (the profile): photo or initials, name, "Member · gym", then a list (My
   profile, Membership, My bookings, Saved posts, Notices, Settings, Contact the gym).
 
+- **Joining (phone):** "Choose a membership" with one tab per period the gym sells
+  (Monthly opens first when it sells something; periods with nothing are hidden) and a
+  selectable card per facility or package. "What members get" is a checklist with icons.
+  Tickets and massages are white cards. Computers keep the price table.
+
 ## Not taken from the mockups (no data or not true)
 
 - A separate **Classes** tab: classes stay the first tab inside Book (decision 0054).
