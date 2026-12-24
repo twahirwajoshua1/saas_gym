@@ -104,6 +104,12 @@ def _resolve(request, kind, token) -> Actor:
             raise Http404("This card is set up on another phone.")
         profile, gyms = community.enter_as_employee(employee)
         return Actor(profile, "e", token, gyms[0], employee=employee, gyms=tuple(gyms))
+    if kind == "x":
+        # An expert the platform team signed up: no gym, their own link (2026-12-24).
+        access = experts.access_for_token(token)
+        if access is None:
+            raise Http404("No expert with this link.")
+        return Actor(experts.enter_as_expert(access), "x", token, None)
     if not request.user.is_authenticated:
         raise PermissionDenied("Sign in first.")
     assignment = tenancy.current_assignment(request)
@@ -1191,6 +1197,8 @@ def leaderboards(request, actor):
     """This gym's top 5 for visits, weight and each class type. Usernames and percentages only."""
     period = request.GET.get("period", "week")
     period = period if period in competitions.PERIODS else "week"
+    if actor.gym is None:  # an expert with no gym has no gym leaderboard
+        return redirect(_url(actor, "home"))
     return show(
         request,
         actor,
@@ -1208,6 +1216,8 @@ def leaderboards(request, actor):
 @require_GET
 def crew_activity(request, actor, public_id):
     group = _my_crew(actor, public_id)
+    if actor.gym is None:
+        return redirect(_url(actor, "crew_detail", group.public_id))
     return show(
         request,
         actor,

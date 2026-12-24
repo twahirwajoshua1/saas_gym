@@ -134,7 +134,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     platform pages. An email cannot come from the job itself when the job is not running; it
     would need a second, separate check. Not built.
 
-37. **Expert sign-up without a gym.** Built: any member or coach can ask for a verified badge
+37. **Expert sign-up without a gym.** **DECIDED AND BUILT 2026-12-24: every nutritionist joins a gym as a member, then asks for the badge. The few with exceptional talent are signed up by the platform team (Platform > Experts): verified at once, no gym, a personal link sent from our own WhatsApp.** Built: any member or coach can ask for a verified badge
     (profession plus a picture of the proof, checked by platform staff, picture deleted after
     the decision). NOT built: a stranger creating a brand-new account as a nutritionist. The
     system has no public sign-up today, and cannot confirm a phone number is really theirs

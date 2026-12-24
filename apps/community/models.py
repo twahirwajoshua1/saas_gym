@@ -652,3 +652,21 @@ class NutritionQuestion(models.Model):
 
     def __str__(self):
         return self.question[:60]
+
+
+class ExpertAccess(models.Model):
+    """
+    The personal link of an expert the platform team signed up directly: one of
+    the few with exceptional talent who belong to no gym (decided 2026-12-24).
+    Every other nutritionist joins a gym as a member, then asks for the badge.
+    The link is their way in, like a member's card link; it can be taken away.
+    """
+
+    person = models.OneToOneField(Person, on_delete=models.PROTECT, related_name="expert_access")
+    token = models.CharField(max_length=64, unique=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Expert link for {self.person_id}"

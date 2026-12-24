@@ -7,6 +7,8 @@ approve or refuse. The picture is deleted at once when the decision is made. An 
 person's badge shows on every profile they have. Without a badge nobody may show a title.
 """
 
+import secrets
+
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
@@ -16,12 +18,16 @@ from apps.community import images, moderation
 from apps.community import services as community
 from apps.community.blocked_words import contains_blocked_word
 from apps.community.models import (
+    ExpertAccess,
     ExpertCredential,
     ExpertStatus,
     Profession,
     Profile,
+    ProfileKind,
 )
 from apps.members.services import InvalidDetails
+from apps.people import services as people_services
+from apps.people.phones import InvalidPhoneNumber, normalize_phone
 
 NOTE_MAX = 150
 REASON_MAX = 150
@@ -142,4 +148,84 @@ def revoke(user, credential: ExpertCredential, reason: str = "") -> None:
         gym=None,
         actor=user.person,
         target=credential,
+    )
+
+
+# --- Experts the platform team signs up directly (decided 2026-12-24) --------------
+
+
+def access_for_token(token: str) -> ExpertAccess | None:
+    if not token or len(token) < 32:
+        return None
+    return (
+        ExpertAccess.objects.filter(token=token, revoked_at__isnull=True)
+        .select_related("person")
+        .first()
+    )
+
+
+@transaction.atomic
+def sign_up_expert(user, *, full_name: str, phone: str, profession: str) -> ExpertAccess:
+    """
+    Make a verified expert who belongs to no gym, with a personal link. Platform
+    staff only, after speaking to them. A person who already has a link gets a
+    new one (the old one stops working).
+    """
+    moderation.require_platform_staff(user)
+    if profession not in Profession.values:
+        raise InvalidDetails("profession", "invalid")
+    try:
+        standard = normalize_phone(phone)
+    except InvalidPhoneNumber:
+        raise InvalidDetails("phone", "invalid") from None
+    person = people_services.find_person_by_phone(standard)
+    if person is None:
+        try:
+            person = people_services.create_person(full_name=full_name, phone=standard)
+        except people_services.InvalidPersonDetails:
+            raise InvalidDetails("full_name", "required") from None
+    credential, _ = ExpertCredential.objects.get_or_create(
+        person=person, defaults={"profession": profession}
+    )
+    credential.profession = profession
+    credential.status = ExpertStatus.APPROVED
+    credential.reason = ""
+    credential.proof = None
+    credential.decided_at = timezone.now()
+    credential.decided_by = user.person
+    credential.save()
+    _set_badge(person.id, Profession(profession).label)
+    access, _ = ExpertAccess.objects.update_or_create(
+        person=person,
+        defaults={
+            "token": secrets.token_urlsafe(32),
+            "created_by": user.person,
+            "revoked_at": None,
+        },
+    )
+    audit.record(
+        action="community.expert_signed_up",
+        summary=f"Signed up {person.full_name} as {credential.get_profession_display()}",
+        gym=None,
+        actor=user.person,
+        target=credential,
+    )
+    return access
+
+
+@transaction.atomic
+def revoke_access(user, access: ExpertAccess) -> None:
+    """Take the personal link away. The badge stays unless taken away separately."""
+    moderation.require_platform_staff(user)
+    access.revoked_at = timezone.now()
+    access.save(update_fields=["revoked_at"])
+
+
+def enter_as_expert(access: ExpertAccess) -> Profile:
+    return community._profile_for(access.person, ProfileKind.MEMBER)
+
+
+def signed_up_experts():
+    return ExpertAccess.objects.select_related("person", "person__credential").order_by(
+        "-created_at"
     )

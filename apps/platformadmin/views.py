@@ -2,6 +2,7 @@
 
 from datetime import date
 from functools import wraps
+from urllib.parse import quote
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -9,6 +10,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -18,6 +20,8 @@ from apps.audit.models import AuditEntry
 from apps.coins import services as coin_services
 from apps.coins.models import CoinReward
 from apps.community import experts, moderation
+from apps.community import experts as community_experts
+from apps.community.models import ExpertAccess, Profession
 from apps.corporate import services as corporate
 from apps.corporate.models import Company, CompanyOfficer, CompanyRequest, Contract
 from apps.gyms.models import Branch, Gym
@@ -248,6 +252,52 @@ def exercises(request):
             if request.GET.get("edit")
             else None,
         },
+    )
+
+
+@platform_staff_required
+def expert_signups(request):
+    """
+    Sign up the few exceptional experts who belong to no gym (decided 2026-12-24).
+    Every other nutritionist joins a gym as a member and asks for the badge.
+    """
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "revoke":
+                access = get_object_or_404(ExpertAccess, pk=request.POST.get("access"))
+                community_experts.revoke_access(request.user, access)
+                messages.success(request, f"{access.person.full_name}'s link no longer works.")
+            else:
+                access = community_experts.sign_up_expert(
+                    request.user,
+                    full_name=request.POST.get("full_name", ""),
+                    phone=request.POST.get("phone", ""),
+                    profession=request.POST.get("profession", ""),
+                )
+                messages.success(request, f"{access.person.full_name} is verified. Send the link.")
+                return redirect(f"{reverse('platformadmin:experts')}?new={access.pk}")
+        except InvalidDetails as problem:
+            texts = {
+                ("phone", "invalid"): "That phone number is not right.",
+                ("full_name", "required"): "Give their name.",
+                ("profession", "invalid"): "Choose their profession.",
+            }
+            messages.error(request, texts.get((problem.field, problem.reason), "Check it."))
+        return redirect("platformadmin:experts")
+    rows = []
+    for access in community_experts.signed_up_experts():
+        link = request.build_absolute_uri(reverse("community:x_home", args=[access.token]))
+        text = (
+            f"Hello {access.person.full_name.split()[0]}, welcome to Gym Business OS. "
+            f"This is your personal link; keep it to yourself: {link}"
+        )
+        access.whatsapp_url = f"https://wa.me/{access.person.phone.lstrip('+')}?text={quote(text)}"
+        access.link = link
+        rows.append(access)
+    return render(
+        request,
+        "platformadmin/experts.html",
+        {"rows": rows, "professions": Profession.choices, "new": request.GET.get("new")},
     )
 
 

@@ -1,0 +1,31 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Experts · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Experts we sign up</h1>
+    <p class="muted">Only for the few with exceptional talent who belong to no gym. Every other nutritionist joins a gym as a member and asks for the badge from their profile (see Badges). Speak to the person first: signing them up verifies them at once.</p></div></div>
+
+  <form method="post" class="card form">{% csrf_token %}
+    <h2>Sign up an expert</h2>
+    <div class="form-row">
+      <div class="field"><label for="full_name">Name</label><input id="full_name" name="full_name" maxlength="150" required></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" inputmode="tel" required placeholder="07…"></div>
+      <div class="field"><label for="profession">Profession</label>
+        <select id="profession" name="profession" required>{% for code, label in professions %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary">Sign up and verify</button></div>
+    <p class="small muted">They get a personal link, sent from your own WhatsApp. It is their way in, like a member's card link; they choose a username the first time.</p>
+  </form>
+
+  <section class="card stack"><h2>Signed up</h2>
+    {% for a in rows %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li class="{% if new == a.pk|stringformat:'d' %}card-attention{% endif %}"><div class="item-main"><strong>{{ a.person.full_name }}</strong>
+        <span class="small muted">{{ a.person.credential.get_profession_display }} · {{ a.created_at|date:"j M Y" }}{% if a.revoked_at %} · link taken away{% endif %}</span></div>
+        {% if not a.revoked_at %}
+          <div class="row"><a class="btn btn-small btn-primary" href="{{ a.whatsapp_url }}" target="_blank" rel="noopener">Send the link on WhatsApp</a>
+            <form method="post">{% csrf_token %}<input type="hidden" name="access" value="{{ a.pk }}"><button class="btn btn-small" name="action" value="revoke">Take the link away</button></form></div>
+        {% endif %}</li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">None yet.</p>{% endfor %}
+  </section>
+{% endblock %}

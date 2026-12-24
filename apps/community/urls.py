@@ -72,6 +72,7 @@ PREFIXES = {
     "m": "card/<str:token>/community/",
     "e": "e/<str:token>/community/",
     "s": "community/",
+    "x": "x/<str:token>/community/",  # experts the platform team signed up
 }
 
 
