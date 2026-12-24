@@ -86,6 +86,19 @@ ERRORS = {
     ("received_on", "future"): _("The date cannot be in the future."),
     ("payment", "already_reversed"): _("This payment was already reversed."),
     ("line", "cannot_credit"): _("This line was already credited."),
+    ("gym", "not_found"): _("Choose a gym from the list."),
+    ("gym", "already_open"): _(
+        "You already have a contract waiting with this gym. Finish it first."
+    ),
+    ("start_date", "required"): _("Choose the first day."),
+    ("end_date", "required"): _("Choose the last day."),
+    ("status", "not_waiting_for_prices"): _("This contract is not waiting for your prices."),
+    ("status", "not_proposed"): _("These prices are not waiting for your check."),
+    ("status", "already_asked"): _("You already asked to end it. Wait for the platform team."),
+    ("prices", "branch_without_service"): _(
+        "A branch price needs the service's own price filled in too."
+    ),
+    ("bill", "already_verified"): _("This bill is already marked Verified."),
 }
 
 
@@ -138,7 +151,9 @@ def start(request):
 @corporate_gym(*CHECK_IN_ROLES)
 def gym_home(request):
     today = timezone.localdate()
-    contracts = Contract.objects.for_gym(request.gym).select_related("company")
+    contracts = list(Contract.objects.for_gym(request.gym).select_related("company"))
+    for contract in contracts:
+        contract.days_left = services.days_left(contract, today)
     is_manager = request.assignment.role in MANAGER_ROLES
     return render(
         request,
@@ -159,62 +174,12 @@ def gym_home(request):
     )
 
 
-def _price_grid(gym, contract=None, posted=None):
-    """Rows of (service, [(branch, field name, value)]) for the contract price table."""
-    current = services.prices_for(contract) if contract else {}
-    branches = list(Branch.objects.for_gym(gym).filter(is_active=True))
-    rows = []
-    for service in Service.objects.for_gym(gym).filter(is_active=True):
-        cells = []
-        for branch in branches:
-            name = f"price_{service.public_id}_{branch.public_id}"
-            if posted is not None:
-                value = posted.get(name, "")
-            else:
-                price = current.get((service.id, branch.id))
-                value = f"{price}" if price else ""
-            cells.append((branch, name, value))
-        rows.append((service, cells))
-    return branches, rows
-
-
-def _fill_with_reduction(rows, percent: int):
-    """Put member price minus `percent` in every box (rounded to 100 francs)."""
-    filled = []
-    for service, cells in rows:
-        price = max(100, int(round(service.price_rwf * (100 - percent) / 100, -2)))
-        filled.append((service, [(branch, name, str(price)) for branch, name, _ in cells]))
-    return filled
-
-
 def _reduction(posted) -> int | None:
     try:
         percent = int((posted.get("reduction") or "").strip().rstrip("%"))
     except ValueError:
         return None
     return percent if 0 <= percent < 100 else None
-
-
-def _read_terms(request, rows):
-    prices = {}
-    for service, cells in rows:
-        for branch, _name, value in cells:
-            if value.strip():
-                amount = parse_rwf(value)
-                if amount is None:
-                    raise InvalidDetails("prices", "invalid")
-                prices[(service.id, branch.id)] = amount
-    start = parse_date(request.POST.get("start_date", ""))
-    end = parse_date(request.POST.get("end_date", ""))
-    if start is None:
-        raise InvalidDetails("start_date", "required")
-    if end is None:
-        raise InvalidDetails("end_date", "required")
-    try:
-        days = int(request.POST.get("payment_days", ""))
-    except ValueError as error:
-        raise InvalidDetails("payment_days", "out_of_range") from error
-    return services.ContractTerms(start_date=start, end_date=end, payment_days=days, prices=prices)
 
 
 def _price_grid_for_company(contract):
@@ -231,14 +196,14 @@ def _price_grid_for_company(contract):
 
 @corporate_gym(*MANAGER_ROLES)
 def contract_new(request):
+    """
+    Find a company on the platform, or ask the platform team to add it. The
+    contract itself is opened by the company (decision 0052); the gym then
+    fills in its prices.
+    """
     posted = request.POST if request.method == "POST" else None
-    branches, rows = _price_grid(request.gym, posted=posted)
     values = {
         "company_code": "",
-        "contract_number": "",
-        "start_date": f"{timezone.localdate():%Y-%m-%d}",
-        "end_date": "",
-        "payment_days": "30",
         "company_search": "",
         "contact_name": "",
         "contact_phone": "",
@@ -248,15 +213,10 @@ def contract_new(request):
     if posted is not None:
         values = {key: posted.get(key, "") for key in values}
         action = posted.get("action")
-        # Step 1: find the company by part of its name (or its code).
         if action == "search":
             searched = True
             matches = services.search_companies(values["company_search"])
-            if len(matches) == 1:
-                values["company_code"] = matches[0]["code"]
-            else:
-                values["company_code"] = ""
-        # Not on the platform: the gym asks the platform team, never adds it itself.
+            values["company_code"] = matches[0]["code"] if len(matches) == 1 else ""
         if action == "ask_platform":
             try:
                 services.request_company(
@@ -280,31 +240,6 @@ def contract_new(request):
                 )
                 return redirect("corporate:gym_home")
         found = services.company_for_code(values["company_code"])
-        if action == "fill":
-            percent = _reduction(posted)
-            if percent is None:
-                error = _("Enter the reduction as a whole number from 0 to 99.")
-            else:
-                rows = _fill_with_reduction(rows, percent)
-        if found is None and action not in ("search", "ask_platform"):
-            error = error_text(InvalidDetails("company_code", "not_found"))
-        elif found is not None and action == "propose":
-            try:
-                terms = _read_terms(request, rows)
-                contract = services.propose_contract(
-                    by=request.assignment,
-                    company_code=values["company_code"],
-                    terms=terms,
-                    contract_number=values["contract_number"],
-                )
-            except InvalidDetails as problem:
-                error = error_text(problem)
-            else:
-                messages.success(
-                    request,
-                    _("Contract sent to %(company)s for approval.") % {"company": found[1]},
-                )
-                return redirect("corporate:contract_detail", public_id=contract.public_id)
     return render(
         request,
         "corporate/contract_form.html",
@@ -312,8 +247,6 @@ def contract_new(request):
             "values": values,
             "found": found,
             "error": error,
-            "branches": branches,
-            "rows": rows,
             "matches": matches,
             "searched": searched,
         },
@@ -337,71 +270,106 @@ def contract_detail(request, public_id):
             "contract": contract,
             "branches": branches,
             "rows": rows,
-            "can_change": contract.status in (ContractStatus.PROPOSED, ContractStatus.DECLINED),
-            "can_end": contract.status == ContractStatus.APPROVED
-            and contract.ended_on is None
-            and request.assignment.role in OWNER_ONLY,
+            "needs_prices": contract.status in (ContractStatus.OPENED, ContractStatus.SENT_BACK),
+            "history": services.history(contract),
             "today": timezone.localdate(),
+            "days_left": services.days_left(contract),
         },
     )
 
 
+def _service_price_rows(gym, contract, posted, percent=None):
+    """
+    One row per service: the price for every branch, then a box per branch to
+    set that branch higher or lower. Filled from what the gym sent before.
+    """
+    current = services.prices_for(contract)
+    branches = list(Branch.objects.for_gym(gym).filter(is_active=True))
+    rows = []
+    for service in Service.objects.for_gym(gym).filter(is_active=True):
+        name = f"price_{service.public_id}"
+        given = [current[(service.id, b.id)] for b in branches if (service.id, b.id) in current]
+        usual = max(set(given), key=given.count) if given else None
+        if percent is not None:
+            value = str(max(100, int(round(service.price_rwf * (100 - percent) / 100, -2))))
+        elif posted is not None:
+            value = posted.get(name, "")
+        else:
+            value = str(usual) if usual else ""
+        cells = []
+        for branch in branches:
+            cell = f"{name}_{branch.public_id}"
+            if posted is not None and percent is None:
+                own = posted.get(cell, "")
+            else:
+                price = current.get((service.id, branch.id))
+                own = str(price) if price and price != usual and percent is None else ""
+            cells.append((branch, cell, own))
+        rows.append((service, name, value, cells))
+    return branches, rows
+
+
+def _read_gym_prices(posted, rows) -> services.GymPrices:
+    each, by_branch = {}, {}
+    for service, _name, value, cells in rows:
+        if value.strip():
+            amount = parse_rwf(value)
+            if amount is None:
+                raise InvalidDetails("prices", "invalid")
+            each[service.id] = amount
+        for branch, _cell, own in cells:
+            if own.strip():
+                amount = parse_rwf(own)
+                if amount is None:
+                    raise InvalidDetails("prices", "invalid")
+                by_branch[(service.id, branch.id)] = amount
+    try:
+        days = int(posted.get("payment_days", ""))
+    except ValueError as error:
+        raise InvalidDetails("payment_days", "out_of_range") from error
+    return services.GymPrices(payment_days=days, each_service=each, branch_prices=by_branch)
+
+
 @corporate_gym(*MANAGER_ROLES)
-def contract_edit(request, public_id):
+def contract_prices(request, public_id):
+    """Step 2: the gym fills in its prices for a contract the company opened."""
     contract = _contract(request, public_id)
+    if contract.status not in (ContractStatus.OPENED, ContractStatus.SENT_BACK):
+        return redirect("corporate:contract_detail", public_id=contract.public_id)
     posted = request.POST if request.method == "POST" else None
-    branches, rows = _price_grid(request.gym, contract=contract, posted=posted)
-    values = {
-        "company_code": contract.company.code,
-        "start_date": f"{contract.start_date:%Y-%m-%d}",
-        "end_date": f"{contract.end_date:%Y-%m-%d}",
-        "payment_days": str(contract.payment_days),
-    }
-    error = ""
+    error, percent = "", None
     if posted is not None and posted.get("action") == "fill":
-        values |= {k: posted.get(k, "") for k in ("start_date", "end_date", "payment_days")}
         percent = _reduction(posted)
         if percent is None:
             error = _("Enter the reduction as a whole number from 0 to 99.")
-        else:
-            rows = _fill_with_reduction(rows, percent)
-    elif posted is not None:
-        values |= {k: posted.get(k, "") for k in ("start_date", "end_date", "payment_days")}
+    branches, rows = _service_price_rows(request.gym, contract, posted, percent)
+    payment_days = (posted or {}).get("payment_days") or str(contract.payment_days)
+    if posted is not None and posted.get("action") == "send":
         try:
-            services.change_proposal(
-                by=request.assignment, contract=contract, terms=_read_terms(request, rows)
+            services.fill_prices(
+                by=request.assignment, contract=contract, prices=_read_gym_prices(posted, rows)
             )
         except InvalidDetails as problem:
             error = error_text(problem)
         else:
-            messages.success(request, _("The changed contract was sent to the company again."))
+            messages.success(
+                request,
+                _("Prices sent to %(company)s. They check them and confirm.")
+                % {"company": contract.company.name},
+            )
             return redirect("corporate:contract_detail", public_id=contract.public_id)
     return render(
         request,
-        "corporate/contract_form.html",
+        "corporate/contract_prices.html",
         {
-            "values": values,
-            "found": (contract.company_id, contract.company.name),
             "contract": contract,
-            "error": error,
             "branches": branches,
             "rows": rows,
+            "error": error,
+            "payment_days": payment_days,
+            "reduction": (posted or {}).get("reduction", ""),
         },
     )
-
-
-@corporate_gym(*OWNER_ONLY)
-@require_POST
-def contract_end(request, public_id):
-    contract = _contract(request, public_id)
-    on = parse_date(request.POST.get("ended_on", "")) or timezone.localdate()
-    try:
-        services.end_contract(by=request.assignment, contract=contract, on=on)
-    except InvalidDetails as problem:
-        messages.error(request, error_text(problem))
-    else:
-        messages.success(request, _("The contract ends on %(day)s.") % {"day": f"{on:%d %b %Y}"})
-    return redirect("corporate:contract_detail", public_id=contract.public_id)
 
 
 # --- The company desk ---------------------------------------------------------------

@@ -1,0 +1,47 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Contracts · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Company contracts</h1>
+    <p class="muted">Only the platform team suspends a contract or approves an early end, so one click by one person cannot break things for a company, a gym and every employee. The company sees every reason you write.</p></div></div>
+
+  <section class="card stack {% if asked %}card-attention{% endif %}">
+    <h2>Asking to end early</h2>
+    {% for c in asked %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ c.company.name }} · {{ c.gym.name }}</strong>
+        <span class="small muted">Last day asked: {{ c.end_asked_for|date:"j M Y" }} · by {{ c.end_asked_by.full_name }}, {{ c.end_asked_at|date:"j M Y" }} · “{{ c.end_asked_reason }}”</span></div>
+        <form method="post" action="{% url 'platformadmin:contract_action' c.public_id %}" class="row">{% csrf_token %}
+          <input name="note" class="input" style="max-width:220px" placeholder="Note (needed to refuse)">
+          <button name="action" value="end_approve" class="btn btn-small btn-primary">Approve</button>
+          <button name="action" value="end_refuse" class="btn btn-small">Refuse</button>
+        </form></li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">No requests.</p>{% endfor %}
+  </section>
+
+  <section class="card stack">
+    <h2>Suspended</h2>
+    {% for c in suspended %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ c.company.name }} · {{ c.gym.name }}</strong>
+        <span class="small muted">Since {{ c.suspended_at|date:"j M Y" }} · “{{ c.suspended_reason }}”</span></div>
+        <form method="post" action="{% url 'platformadmin:contract_action' c.public_id %}" class="row">{% csrf_token %}
+          <button name="action" value="resume" class="btn btn-small">Lift the suspension</button></form></li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">None.</p>{% endfor %}
+  </section>
+
+  <section class="card stack">
+    <h2>Running</h2>
+    {% for c in running %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ c.company.name }} · {{ c.gym.name }}</strong>
+        <span class="small muted">{{ c.start_date|date:"j M Y" }} – {{ c.last_day|date:"j M Y" }}</span></div>
+        <details><summary class="small">Suspend</summary>
+          <form method="post" action="{% url 'platformadmin:contract_action' c.public_id %}" class="row">{% csrf_token %}
+            <input name="note" class="input" style="max-width:240px" placeholder="Reason, e.g. bills unpaid for 3 months" required>
+            <button name="action" value="suspend" class="btn btn-small btn-danger">Suspend</button></form></details></li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">None.</p>{% endfor %}
+  </section>
+{% endblock %}

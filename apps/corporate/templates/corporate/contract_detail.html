@@ -6,30 +6,33 @@
   <div class="page-head">
     <div>
       <h1>{{ contract.company.name }}</h1>
-      <p class="muted">{{ contract.start_date|date:"j M Y" }} – {{ contract.last_day|date:"j M Y" }} · {% blocktranslate with d=contract.payment_days %}bills paid within {{ d }} days{% endblocktranslate %}</p>
+      <p class="muted">{{ contract.start_date|date:"j M Y" }} – {{ contract.last_day|date:"j M Y" }}{% if contract.status != "opened" %} · {% blocktranslate with d=contract.payment_days %}bills paid within {{ d }} days{% endblocktranslate %}{% endif %}{% if contract.contract_number %} · {{ contract.contract_number }}{% endif %}</p>
     </div>
-    {% if can_change %}<div class="actions"><a class="btn" href="{% url 'corporate:contract_edit' contract.public_id %}">{% translate "Change" %}</a></div>{% endif %}
+    {% if needs_prices %}<div class="actions"><a class="btn btn-primary" href="{% url 'corporate:contract_prices' contract.public_id %}">{% translate "Fill in your prices" %}</a></div>{% endif %}
   </div>
 
-  {% if contract.status == "proposed" %}<p class="notice notice-warn">{% translate "Waiting for the company to approve. Employees cannot check in until then." %}</p>
-  {% elif contract.status == "declined" %}<p class="notice notice-error">{% translate "The company declined this contract. Change it and send it again, or talk to them." %}</p>
+  {% if contract.status == "opened" %}{% include "corporate/_contract_steps.html" with step=2 %}
+    <p class="notice notice-warn">{% translate "The company opened this contract. Fill in your prices so they can check them." %}</p>
+  {% elif contract.status == "sent_back" %}{% include "corporate/_contract_steps.html" with step=2 %}
+    <p class="notice notice-warn"><strong>{% translate "Sent back by the company:" %}</strong> {{ contract.sent_back_note }}</p>
+  {% elif contract.status == "proposed" %}{% include "corporate/_contract_steps.html" with step=3 %}
+    <p class="notice notice-warn">{% translate "Waiting for the company to check your prices. Employees cannot check in until they confirm." %}</p>
+  {% elif contract.status == "declined" %}<p class="notice notice-error">{% translate "The company declined this contract." %}</p>
+  {% elif contract.is_suspended %}<p class="notice notice-error"><strong>{% translate "Suspended by the platform team." %}</strong> {{ contract.suspended_reason }} {% translate "Employees cannot check in; visits before this are still billed." %}</p>
   {% elif contract.ended_on %}<p class="notice notice-warn">{% blocktranslate with d=contract.ended_on|date:"j M Y" %}Ended early: last day {{ d }}.{% endblocktranslate %}</p>
-  {% else %}<p class="notice notice-success">{% translate "Approved by the company." %}</p>{% endif %}
+  {% elif contract.last_day < today %}<p class="notice">{% translate "This contract has ended." %}</p>
+  {% else %}
+    {% if days_left <= 30 %}<p class="notice notice-warn">{% blocktranslate count d=days_left %}Ends in {{ d }} day.{% plural %}Ends in {{ d }} days.{% endblocktranslate %} {% translate "To continue, the company opens a new contract." %}</p>
+    {% else %}<p class="notice notice-success">{% translate "Confirmed by the company." %}</p>{% endif %}
+    {% if contract.end_is_asked %}<p class="notice notice-warn">{% blocktranslate with d=contract.end_asked_for|date:"j M Y" %}The company asked to end it on {{ d }}. The platform team decides.{% endblocktranslate %}</p>{% endif %}
+  {% endif %}
 
+  {% if contract.status != "opened" %}
   <div class="card stack">
     <h2>{% translate "Prices" %}</h2>
     {% if rows %}{% include "corporate/_prices_table.html" %}{% else %}<p class="muted">{% translate "No prices." %}</p>{% endif %}
   </div>
-
-  {% if can_end %}
-    <div class="card stack">
-      <h2>{% translate "End the contract early" %}</h2>
-      <form method="post" action="{% url 'corporate:contract_end' contract.public_id %}" class="form-row">
-        {% csrf_token %}
-        <div class="field"><label for="ended_on">{% translate "Last day" %}</label><input id="ended_on" type="date" name="ended_on" value="{{ today|date:'Y-m-d' }}"></div>
-        <div class="field"><label>&nbsp;</label><button type="submit" class="btn">{% translate "End contract" %}</button></div>
-      </form>
-      <p class="muted small">{% translate "Visits up to the last day are still billed." %}</p>
-    </div>
   {% endif %}
+
+  {% include "corporate/_contract_history.html" %}
 {% endblock %}

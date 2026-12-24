@@ -35,12 +35,14 @@ from apps.audit import services as audit
 from apps.corporate.models import (
     BillLine,
     BillPayment,
+    BillVerification,
     Company,
     CompanyLogEntry,
     CompanyOfficer,
     CompanyRequest,
     Contract,
     ContractPrice,
+    ContractRevision,
     ContractStatus,
     CorporateBill,
     CorporateSequence,
@@ -54,6 +56,7 @@ from apps.corporate.models import (
     PaymentReversal,
     PinAttempt,
     ReportOutcome,
+    RevisionAction,
     VisitActivity,
     VisitMethod,
 )
@@ -63,6 +66,7 @@ from apps.members.models import Service
 from apps.members.services import InvalidDetails
 from apps.modules import services as module_services
 from apps.modules.catalog import CORPORATE_WELLNESS
+from apps.people import email as people_email
 from apps.people import services as people_services
 from apps.people.models import Person
 from apps.people.phones import InvalidPhoneNumber, normalize_phone
@@ -869,7 +873,11 @@ def close_company_request(*, request: CompanyRequest, outcome: str, actor: Perso
 def propose_contract(
     *, by: StaffAssignment, company_code: str, terms: ContractTerms, contract_number: str = ""
 ) -> Contract:
-    """The gym proposes a contract to a company. It starts once the company approves it."""
+    """
+    A contract with all its prices at once, waiting for the company's approval.
+    No screen uses this any more: the company opens contracts (decision 0052),
+    see open_contract. Kept as a short way to set one up in tests.
+    """
     require_role(by, MANAGER_ROLES)
     _require_module(by.gym)
     found = company_for_code(company_code)
@@ -898,30 +906,6 @@ def propose_contract(
 
 
 @transaction.atomic
-def change_proposal(*, by: StaffAssignment, contract: Contract, terms: ContractTerms) -> Contract:
-    """Change a contract the company has not decided on yet (or has declined)."""
-    require_role(by, MANAGER_ROLES)
-    _same_gym(by, contract)
-    if contract.status not in (ContractStatus.PROPOSED, ContractStatus.DECLINED):
-        raise InvalidDetails("status", "already_approved")
-    _check_terms(by, terms)
-    contract.start_date, contract.end_date = terms.start_date, terms.end_date
-    contract.payment_days = terms.payment_days
-    contract.status = ContractStatus.PROPOSED
-    contract.decided_by, contract.decided_at = None, None
-    contract.save()
-    _save_prices(contract, terms.prices)
-    audit.record(
-        action="corporate.contract_changed",
-        summary=f"Contract with {contract.company.name} was changed and proposed again",
-        gym=by.gym,
-        actor=by.person,
-        target=contract,
-    )
-    return contract
-
-
-@transaction.atomic
 def decide_contract(*, by: CompanyOfficer, contract: Contract, approve: bool) -> Contract:
     """The company approves or declines a proposed contract. Approved terms are fixed."""
     _require_officer(by)
@@ -931,46 +915,13 @@ def decide_contract(*, by: CompanyOfficer, contract: Contract, approve: bool) ->
     contract.status = ContractStatus.APPROVED if approve else ContractStatus.DECLINED
     contract.decided_by, contract.decided_at = by.person, timezone.now()
     contract.save()
+    _revision(contract, RevisionAction.APPROVED if approve else RevisionAction.DECLINED, by.person)
     log(
         by.company,
         by.person,
         "contract.approved" if approve else "contract.declined",
         f"Contract with {contract.gym.name} was {'approved' if approve else 'declined'}",
     )
-    return contract
-
-
-@transaction.atomic
-def end_contract(*, by, contract: Contract, on: date) -> Contract:
-    """
-    End an approved contract early, from either side. Visits up to `on` are
-    still billed. `by` is the gym's owner or the company's officer.
-    """
-    if isinstance(by, CompanyOfficer):
-        _require_officer(by)
-        _same_company(by, contract)
-    else:
-        require_role(by, OWNER_ONLY)
-        _same_gym(by, contract)
-    if contract.status != ContractStatus.APPROVED or contract.ended_on is not None:
-        raise InvalidDetails("status", "not_approved")
-    if not contract.start_date - timedelta(days=1) <= on <= contract.end_date:
-        raise InvalidDetails("ended_on", "out_of_range")
-    if on < timezone.localdate() - timedelta(days=1):
-        raise InvalidDetails("ended_on", "in_the_past")
-    contract.ended_on = on
-    contract.save()
-    summary = f"Contract between {contract.company.name} and {contract.gym.name} ends {on:%d %b %Y}"
-    if isinstance(by, CompanyOfficer):
-        log(by.company, by.person, "contract.ended", summary)
-    else:
-        audit.record(
-            action="corporate.contract_ended",
-            summary=summary,
-            gym=by.gym,
-            actor=by.person,
-            target=contract,
-        )
     return contract
 
 
@@ -988,11 +939,400 @@ def _last_day(contract: Contract) -> date:
 
 def running_contract(gym: Gym, company_id: int, on: date) -> Contract | None:
     contracts = Contract.objects.for_gym(gym).filter(
-        company_id=company_id, status=ContractStatus.APPROVED, start_date__lte=on
+        company_id=company_id,
+        status=ContractStatus.APPROVED,
+        suspended_at__isnull=True,
+        start_date__lte=on,
     )
     return contracts.filter(
         Q(ended_on__isnull=True, end_date__gte=on) | Q(ended_on__gte=on)
     ).first()
+
+
+# --- The three steps, suspending and ending early (decision 0052) -------------
+#
+# 1. The company opens the contract: which gym, the dates, its own reference.
+# 2. The gym fills in its prices: one price per service for all its branches,
+#    and a branch may be set higher or lower.
+# 3. The company checks them against what was negotiated: it confirms, sends
+#    them back with a note, or declines. Every version is kept.
+# Only the platform team suspends a contract, and an early end is asked by the
+# company and approved or refused by the platform team, so that one click by
+# one person cannot break things for a company, a gym and every employee.
+
+ENDING_SOON_DAYS = 30
+REMINDER_DAYS = (30, 14, 7)
+
+
+def _revision(contract: Contract, action: str, by: Person | None, note: str = "", prices=None):
+    return ContractRevision.objects.create(
+        gym=contract.gym,
+        contract=contract,
+        company=contract.company,
+        action=action,
+        note=(note or "")[:500],
+        prices=prices or [],
+        by=by,
+    )
+
+
+def history(contract: Contract):
+    """Every step of the contract, oldest first, with every version of the prices."""
+    return ContractRevision.objects.filter(contract=contract).select_related("by")
+
+
+def _require_platform(user) -> None:
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        raise PermissionDenied("Only the platform team can do this.")
+
+
+def gyms_open_to_companies() -> list[dict]:
+    """Gyms a company can open a contract with: their id and name only."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT id, name FROM corporate_gyms_open()")
+        return [{"id": gym_id, "name": name} for gym_id, name in cursor.fetchall()]
+
+
+@transaction.atomic
+def open_contract(
+    *, by: CompanyOfficer, gym_id: int, start_date, end_date, contract_number: str = ""
+) -> Contract:
+    """Step 1: the company opens a contract with a gym. The gym then fills in its prices."""
+    _require_officer(by)
+    if gym_id not in {g["id"] for g in gyms_open_to_companies()}:
+        raise InvalidDetails("gym", "not_found")
+    if start_date is None:
+        raise InvalidDetails("start_date", "required")
+    if end_date is None:
+        raise InvalidDetails("end_date", "required")
+    if end_date < start_date:
+        raise InvalidDetails("end_date", "before_start")
+    waiting = (ContractStatus.OPENED, ContractStatus.PROPOSED, ContractStatus.SENT_BACK)
+    if Contract.objects.filter(company=by.company, gym_id=gym_id, status__in=waiting).exists():
+        raise InvalidDetails("gym", "already_open")
+    contract = Contract.objects.create(
+        gym_id=gym_id,
+        company=by.company,
+        contract_number=_clean(contract_number)[:60],
+        start_date=start_date,
+        end_date=end_date,
+        status=ContractStatus.OPENED,
+        opened_by=by.person,
+    )
+    _revision(contract, RevisionAction.OPENED, by.person)
+    log(
+        by.company,
+        by.person,
+        "contract.opened",
+        f"Contract opened with {contract.gym.name} from {start_date:%d %b %Y}",
+    )
+    return contract
+
+
+@dataclass(frozen=True)
+class GymPrices:
+    payment_days: int
+    # {service_id: price_rwf}: the same at every branch.
+    each_service: dict
+    # {(service_id, branch_id): price_rwf}: a branch set higher or lower.
+    branch_prices: dict = field(default_factory=dict)
+
+
+def expand_prices(gym: Gym, prices: GymPrices) -> dict:
+    """{(service_id, branch_id): price} for every active branch of the gym."""
+    branches = list(Branch.objects.for_gym(gym).filter(is_active=True).values_list("id", flat=True))
+    expanded = {}
+    for service_id, price in prices.each_service.items():
+        for branch_id in branches:
+            expanded[(service_id, branch_id)] = prices.branch_prices.get(
+                (service_id, branch_id), price
+            )
+    return expanded
+
+
+def _snapshot(contract: Contract) -> list[dict]:
+    rows = ContractPrice.objects.filter(contract=contract).select_related("service", "branch")
+    return [
+        {"service": p.service.name, "branch": p.branch.name, "price": p.price_rwf}
+        for p in rows.order_by("service__name", "branch__name")
+    ]
+
+
+@transaction.atomic
+def fill_prices(*, by: StaffAssignment, contract: Contract, prices: GymPrices) -> Contract:
+    """Step 2: the gym fills in (or corrects) its prices and sends them to the company."""
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, contract)
+    if contract.status not in (ContractStatus.OPENED, ContractStatus.SENT_BACK):
+        raise InvalidDetails("status", "not_waiting_for_prices")
+    for key in prices.branch_prices:
+        if key[0] not in prices.each_service:
+            raise InvalidDetails("prices", "branch_without_service")
+    terms = ContractTerms(
+        start_date=contract.start_date,
+        end_date=contract.end_date,
+        payment_days=prices.payment_days,
+        prices=expand_prices(by.gym, prices),
+    )
+    _check_terms(by, terms)
+    contract.payment_days = prices.payment_days
+    contract.status = ContractStatus.PROPOSED
+    contract.proposed_by = by.person
+    contract.save(update_fields=["payment_days", "status", "proposed_by"])
+    _save_prices(contract, terms.prices)
+    _revision(contract, RevisionAction.PRICES, by.person, prices=_snapshot(contract))
+    audit.record(
+        action="corporate.contract_priced",
+        summary=f"Prices sent to {contract.company.name} for checking",
+        gym=by.gym,
+        actor=by.person,
+        target=contract,
+    )
+    email_officers(
+        contract.company,
+        f"{contract.gym.name} sent its prices",
+        f"{contract.gym.name} filled in its prices for your contract. Sign in to the company "
+        "pages to check them against what you agreed, then confirm or send them back.",
+    )
+    return contract
+
+
+@transaction.atomic
+def send_back(*, by: CompanyOfficer, contract: Contract, note: str) -> Contract:
+    """Step 3, not matching: the company sends the prices back with a note."""
+    _require_officer(by)
+    _same_company(by, contract)
+    if contract.status != ContractStatus.PROPOSED:
+        raise InvalidDetails("status", "not_proposed")
+    note = _clean(note)
+    if not note:
+        raise InvalidDetails("note", "required")
+    contract.status = ContractStatus.SENT_BACK
+    contract.sent_back_note = note[:500]
+    contract.save(update_fields=["status", "sent_back_note"])
+    _revision(contract, RevisionAction.SENT_BACK, by.person, note=note)
+    log(by.company, by.person, "contract.sent_back", f"Prices sent back to {contract.gym.name}")
+    return contract
+
+
+@transaction.atomic
+def suspend_contract(*, user, contract: Contract, reason: str) -> Contract:
+    """Platform team only. Nobody can check in; past visits are still billed."""
+    _require_platform(user)
+    reason = _clean(reason)
+    if not reason:
+        raise InvalidDetails("reason", "required")
+    if contract.status != ContractStatus.APPROVED or contract.is_suspended:
+        raise InvalidDetails("status", "not_approved")
+    contract.suspended_at = timezone.now()
+    contract.suspended_reason = reason[:300]
+    contract.save(update_fields=["suspended_at", "suspended_reason"])
+    _revision(contract, RevisionAction.SUSPENDED, user.person, note=reason)
+    email_officers(
+        contract.company,
+        f"Contract with {contract.gym.name} suspended",
+        f"The platform team suspended your contract with {contract.gym.name}: {reason}\n"
+        "Your employees cannot check in there until it is lifted.",
+    )
+    return contract
+
+
+@transaction.atomic
+def resume_contract(*, user, contract: Contract, note: str = "") -> Contract:
+    _require_platform(user)
+    if not contract.is_suspended:
+        raise InvalidDetails("status", "not_suspended")
+    contract.suspended_at = None
+    contract.suspended_reason = ""
+    contract.save(update_fields=["suspended_at", "suspended_reason"])
+    _revision(contract, RevisionAction.RESUMED, user.person, note=_clean(note))
+    email_officers(
+        contract.company,
+        f"Contract with {contract.gym.name} running again",
+        f"The suspension of your contract with {contract.gym.name} was lifted.",
+    )
+    return contract
+
+
+@transaction.atomic
+def ask_to_end(*, by: CompanyOfficer, contract: Contract, on: date, reason: str) -> Contract:
+    """The company asks to end a running contract early; the platform team decides."""
+    _require_officer(by)
+    _same_company(by, contract)
+    if contract.status != ContractStatus.APPROVED or contract.ended_on is not None:
+        raise InvalidDetails("status", "not_approved")
+    if contract.end_is_asked:
+        raise InvalidDetails("status", "already_asked")
+    reason = _clean(reason)
+    if not reason:
+        raise InvalidDetails("reason", "required")
+    _check_end_day(contract, on)
+    contract.end_asked_for, contract.end_asked_reason = on, reason[:300]
+    contract.end_asked_by, contract.end_asked_at = by.person, timezone.now()
+    contract.end_refused_note = ""
+    contract.save(
+        update_fields=[
+            "end_asked_for",
+            "end_asked_reason",
+            "end_asked_by",
+            "end_asked_at",
+            "end_refused_note",
+        ]
+    )
+    _revision(contract, RevisionAction.END_ASKED, by.person, note=f"{on:%d %b %Y}: {reason}")
+    log(by.company, by.person, "contract.end_asked", f"Asked to end {contract.gym.name} early")
+    return contract
+
+
+def _check_end_day(contract: Contract, on: date) -> None:
+    if on is None or not contract.start_date - timedelta(days=1) <= on <= contract.end_date:
+        raise InvalidDetails("ended_on", "out_of_range")
+    if on < timezone.localdate() - timedelta(days=1):
+        raise InvalidDetails("ended_on", "in_the_past")
+
+
+@transaction.atomic
+def decide_end_request(*, user, contract: Contract, approve: bool, note: str = "") -> Contract:
+    """The platform team approves (the contract ends that day) or refuses an early end."""
+    _require_platform(user)
+    if not contract.end_is_asked:
+        raise InvalidDetails("status", "not_asked")
+    note = _clean(note)
+    if not approve and not note:
+        raise InvalidDetails("note", "required")
+    if approve:
+        _check_end_day(contract, contract.end_asked_for)
+        contract.ended_on = contract.end_asked_for
+    else:
+        contract.end_refused_note = note[:300]
+    asked_for = contract.end_asked_for
+    contract.end_asked_for, contract.end_asked_reason = None, ""
+    contract.end_asked_by, contract.end_asked_at = None, None
+    contract.save()
+    _revision(
+        contract,
+        RevisionAction.END_APPROVED if approve else RevisionAction.END_REFUSED,
+        user.person,
+        note=note,
+    )
+    email_officers(
+        contract.company,
+        f"Your request to end the contract with {contract.gym.name}",
+        (
+            f"Approved: the last day is {asked_for:%d %b %Y}. Visits until then are still billed."
+            if approve
+            else f"Refused: {note}"
+        ),
+    )
+    return contract
+
+
+def contracts_for_platform():
+    """Suspended contracts and early-end requests first, for the platform team."""
+    contracts = Contract.objects.filter(status=ContractStatus.APPROVED).select_related(
+        "gym", "company", "end_asked_by"
+    )
+    asked = [c for c in contracts if c.end_is_asked]
+    suspended = [c for c in contracts if c.is_suspended and not c.end_is_asked]
+    today = timezone.localdate()
+    running = [
+        c for c in contracts if not c.end_is_asked and not c.is_suspended and c.last_day >= today
+    ]
+    return {"asked": asked, "suspended": suspended, "running": running}
+
+
+# --- Expiring soon -------------------------------------------------------------------
+
+
+def days_left(contract: Contract, today: date | None = None) -> int:
+    return (contract.last_day - (today or timezone.localdate())).days
+
+
+def ending_soon(contracts, today: date | None = None) -> list[Contract]:
+    """Running contracts with 30 days or fewer left, soonest first, each with .days_left."""
+    today = today or timezone.localdate()
+    found = []
+    for contract in contracts:
+        if contract.status != ContractStatus.APPROVED or contract.last_day < today:
+            continue
+        contract.days_left = days_left(contract, today)
+        if contract.days_left <= ENDING_SOON_DAYS:
+            found.append(contract)
+    return sorted(found, key=lambda c: c.days_left)
+
+
+def officer_addresses(company: Company) -> list[str]:
+    """The email of every active officer of the company (on their account or person)."""
+    addresses = []
+    officers = CompanyOfficer.objects.filter(company=company, is_active=True).select_related(
+        "person", "person__user_account"
+    )
+    for officer in officers:
+        account = getattr(officer.person, "user_account", None)
+        address = (account.email if account and account.email else "") or officer.person.email
+        if address and address.lower() not in addresses:
+            addresses.append(address.lower())
+    return addresses
+
+
+def email_officers(company: Company, subject: str, body: str) -> int:
+    """Email the company's officers through the mailbox in .env. Returns how many went."""
+    sent = 0
+    for address in officer_addresses(company):
+        if people_email.send(address, subject, f"{body}\n\n{company.name} · Gym Business OS"):
+            sent += 1
+    return sent
+
+
+@transaction.atomic
+def send_contract_reminders(today: date | None = None) -> int:
+    """
+    Email officers when a running contract has 30, 14 or 7 days left; each
+    reminder goes once. Run once a day (manage.py send_contract_reminders).
+    Runs as the platform, outside any one gym or company.
+    """
+    today = today or timezone.localdate()
+    sent = 0
+    contracts = Contract.objects.filter(status=ContractStatus.APPROVED).select_related(
+        "gym", "company"
+    )
+    for contract in contracts:
+        left = days_left(contract, today)
+        due = min((d for d in REMINDER_DAYS if left <= d), default=None)
+        if left < 0 or due is None or (contract.reminded_days and contract.reminded_days <= due):
+            continue
+        email_officers(
+            contract.company,
+            f"Your contract with {contract.gym.name} ends in {left} days",
+            f"Your contract with {contract.gym.name} ends on {contract.last_day:%d %b %Y}. "
+            "To continue, open a new contract with the gym from the company pages.",
+        )
+        contract.reminded_days = due
+        contract.save(update_fields=["reminded_days"])
+        sent += 1
+    return sent
+
+
+# --- The officer marks a monthly bill Verified -----------------------------------
+
+
+@transaction.atomic
+def verify_bill(*, by: CompanyOfficer, bill: CorporateBill) -> BillVerification:
+    """The officer checked the bill against their own records. Once, permanently."""
+    _require_officer(by)
+    _same_company(by, bill)
+    if BillVerification.objects.filter(bill=bill).exists():
+        raise InvalidDetails("bill", "already_verified")
+    done = BillVerification.objects.create(
+        gym=bill.gym, bill=bill, company=bill.company, by=by.person
+    )
+    log(
+        by.company,
+        by.person,
+        "bill.verified",
+        f"Bill {bill.number} from {bill.gym.name} marked Verified",
+    )
+    return done
 
 
 # --- The employee's card ------------------------------------------------------

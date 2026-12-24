@@ -8,13 +8,13 @@
       <p class="muted">{% translate "Employees of companies with a contract use the gym; the company pays a monthly bill." %}</p>
     </div>
     <div class="actions">
-      {% if is_manager %}<a class="btn btn-primary" href="{% url 'corporate:contract_new' %}">{% translate "New contract" %}</a>{% endif %}
+      {% if is_manager %}<a class="btn btn-primary" href="{% url 'corporate:contract_new' %}">{% translate "Find a company" %}</a>{% endif %}
     </div>
   </div>
 
   {% if company_requests %}
     <section class="card stack">
-      <div><h2>{% translate "Companies you asked us to add" %}</h2><p class="sub">{% translate "Our platform team contacts the company and sets it up. Once it is done, start the contract with New contract." %}</p></div>
+      <div><h2>{% translate "Companies you asked us to add" %}</h2><p class="sub">{% translate "Our platform team contacts the company and sets it up. Once it is done, the company opens the contract with you." %}</p></div>
       <ul class="item-list">
         {% for r in company_requests %}
           <li><div class="item-main"><strong>{{ r.company_name }}</strong><span class="small muted">{{ r.asked_at|date:"j M Y" }}{% if r.outcome %} · {{ r.outcome }}{% endif %}</span></div>
@@ -66,19 +66,16 @@
             <li>
               <div class="item-main">
                 <a href="{% url 'corporate:contract_detail' contract.public_id %}"><strong>{{ contract.company.name }}</strong></a>
-                <span class="muted small">{% if contract.contract_number %}{{ contract.contract_number }} · {% endif %}{{ contract.start_date|date:"j M Y" }} – {{ contract.last_day|date:"j M Y" }} · {% blocktranslate with d=contract.payment_days %}pays within {{ d }} days{% endblocktranslate %}</span>
+                <span class="muted small">{% if contract.contract_number %}{{ contract.contract_number }} · {% endif %}{{ contract.start_date|date:"j M Y" }} – {{ contract.last_day|date:"j M Y" }}{% if contract.status != "opened" %} · {% blocktranslate with d=contract.payment_days %}pays within {{ d }} days{% endblocktranslate %}{% endif %}</span>
               </div>
-              {% if contract.status == "approved" %}
-                {% if contract.last_day < today %}<span class="badge badge-off">{% translate "Ended" %}</span>{% else %}<span class="badge badge-on">{% translate "Running" %}</span>{% endif %}
-              {% elif contract.status == "proposed" %}<span class="badge badge-warn">{% translate "Waiting for approval" %}</span>
-              {% else %}<span class="badge badge-danger">{% translate "Declined" %}</span>{% endif %}
+              {% include "corporate/_contract_badge.html" with c=contract side="gym" %}
             </li>
           {% endfor %}
         </ul>
       {% else %}
         <div class="empty">
           <p><strong>{% translate "No company contracts yet" %}</strong></p>
-          <p class="muted">{% translate "Start a contract with the company's name. If they are already on the platform, their code links the two." %}</p>
+          <p class="muted">{% translate "A company opens a contract with you from its own pages. Use Find a company to see if they are on the platform." %}</p>
         </div>
       {% endif %}
     </div>

@@ -18,6 +18,20 @@
     <div class="stat {% if state.overdue %}stat-warn{% endif %}"><span class="stat-label">{% translate "Still owed" %}</span><span class="stat-value">{{ state.owed_rwf|rwf }}</span></div>
   </div>
 
+  {# The company's officer marks the bill Verified once checked against their records. #}
+  {% with v=bill.verification %}
+    {% if v %}
+      <p class="notice notice-success"><strong>{% translate "Verified by the company" %}</strong> · {{ v.by.full_name }}, {{ v.at|date:"j M Y" }}</p>
+    {% elif side == "company" %}
+      <form method="post" action="{% url 'corporate:portal_bill_verify' bill.public_id %}" class="card stack">{% csrf_token %}
+        <p class="muted">{% translate "Checked every line against your own records? Mark the bill Verified, so the gym and your finance team know." %}</p>
+        <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Mark as Verified" %}</button></div>
+      </form>
+    {% else %}
+      <p class="notice">{% translate "Not verified by the company yet." %}</p>
+    {% endif %}
+  {% endwith %}
+
   {% for group in groups %}
     {% with name=group.name lines=group.lines total=group.total %}
     <details class="card stack fold" {% if not group.show_kind %}open{% endif %}>

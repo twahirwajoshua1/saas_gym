@@ -1,22 +1,20 @@
 {% extends "layouts/gym.html" %}
 {% load i18n %}
-{% block title %}{% if contract %}{% translate "Change contract" %}{% else %}{% translate "New contract" %}{% endif %} · {{ gym.name }}{% endblock %}
+{% block title %}{% translate "Find a company" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <a class="back-link" href="{% url 'corporate:gym_home' %}">← {% translate "Companies" %}</a>
-  <div class="page-head"><h1>{% if contract %}{% translate "Change contract" %}{% else %}{% translate "New contract with a company" %}{% endif %}</h1></div>
+  <div class="page-head"><div><h1>{% translate "A contract with a company" %}</h1>
+    <p class="muted">{% translate "The company opens the contract from its own pages. You then fill in your prices, and the company checks them against what you agreed." %}</p></div></div>
 
   <div class="card">
     <form method="post" class="form" novalidate>
       {% csrf_token %}
       {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
 
-      {% if contract %}
-        <p><strong>{{ found.1 }}</strong></p>
-        <input type="hidden" name="company_code" value="{{ values.company_code }}">
-      {% elif found %}
+      {% if found %}
         <div class="spread notice notice-success">
           <span>{% translate "Company:" %} <strong>{{ found.1 }}</strong></span>
-          <button type="submit" name="action" value="search" class="btn btn-small">{% translate "Choose another" %}</button>
+          <button type="submit" name="action" value="search" class="btn btn-small">{% translate "Find another" %}</button>
         </div>
         <input type="hidden" name="company_code" value="{{ values.company_code }}">
         <input type="hidden" name="company_search" value="{{ values.company_search }}">
@@ -47,7 +45,7 @@
         {% if searched and not matches %}
           <section class="card stack" style="background:var(--sunken)">
             <div><h2>{% blocktranslate with q=values.company_search %}“{{ q }}” is not on the platform yet{% endblocktranslate %}</h2>
-              <p class="sub">{% translate "Our platform team will contact the company, check it is genuine, and its own IT person will set up its logins. You then find it here and send the contract." %}</p></div>
+              <p class="sub">{% translate "Our platform team will contact the company, check it is genuine, and its own IT person will set up its logins. The company then opens the contract with you." %}</p></div>
             <div class="form-row">
               <div class="field"><label for="contact_name">{% translate "Who to contact there" %} <span class="optional">({% translate "optional" %})</span></label><input id="contact_name" name="contact_name" value="{{ values.contact_name }}" autocomplete="off"></div>
               <div class="field"><label for="contact_phone">{% translate "Their phone" %} <span class="optional">({% translate "optional" %})</span></label><input id="contact_phone" name="contact_phone" value="{{ values.contact_phone }}" inputmode="tel" autocomplete="off"></div>
@@ -59,52 +57,10 @@
       {% endif %}
 
       {% if found %}
-        <div class="field">
-          <label for="contract_number">{% translate "Contract number" %} <span class="optional">({% translate "optional" %})</span></label>
-          <input id="contract_number" name="contract_number" value="{{ values.contract_number }}" autocomplete="off">
-          <p class="help muted small">{% translate "The reference on the paper you both signed, so you can quote it on a bill." %}</p>
+        <div class="notice">
+          <p><strong>{% blocktranslate with c=found.1 %}Next: {{ c }} opens the contract{% endblocktranslate %}</strong></p>
+          <p class="small">{% blocktranslate with c=found.1 g=gym.name %}Ask your contact at {{ c }} to sign in to the company pages and open a contract with {{ g }}, with the dates you agreed. It then appears in your list of companies, waiting for your prices.{% endblocktranslate %}</p>
         </div>
-
-        <div class="form-row">
-          <div class="field"><label for="start_date">{% translate "Starts on" %}</label><input id="start_date" type="date" name="start_date" value="{{ values.start_date }}" required></div>
-          <div class="field"><label for="end_date">{% translate "Ends on" %}</label><input id="end_date" type="date" name="end_date" value="{{ values.end_date }}" required></div>
-          <div class="field"><label for="payment_days">{% translate "Days to pay each bill" %}</label><input id="payment_days" type="number" name="payment_days" min="1" max="90" value="{{ values.payment_days }}" required></div>
-        </div>
-
-        <fieldset class="stack">
-          <legend>{% translate "Price per service (RWF)" %}</legend>
-          <p class="muted small">{% translate "Company prices are separate from what members pay, usually with a reduction agreed in the contract. Leave a box empty if the contract does not cover that service at that branch. Prices can differ per branch." %}</p>
-          <div class="form-row">
-            <div class="field"><label for="reduction">{% translate "Reduction on member prices (%)" %}</label><input id="reduction" name="reduction" inputmode="numeric" data-number size="4" value="{{ request.POST.reduction }}" placeholder="20"></div>
-            <div class="field"><label>&nbsp;</label><button type="submit" name="action" value="fill" class="btn">{% translate "Fill all prices" %}</button></div>
-          </div>
-          <p class="muted small">{% translate "Fills every box with the member price minus the reduction (rounded to 100 francs). You can still change any box, or empty it." %}</p>
-          {% if rows %}
-            <div class="table-wrap">
-              <table class="data">
-                <thead><tr><th>{% translate "Service" %}</th>{% for branch in branches %}<th>{{ branch.name }}</th>{% endfor %}</tr></thead>
-                <tbody>
-                  {% for service, cells in rows %}
-                    <tr>
-                      <td>{{ service.name }}<br><span class="muted small">{% translate "members pay" %} {{ service.price_rwf }}</span></td>
-                      {% for branch, name, value in cells %}
-                        <td><input name="{{ name }}" value="{{ value }}" inputmode="numeric" data-number size="8" aria-label="{{ service.name }} · {{ branch.name }}"></td>
-                      {% endfor %}
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          {% else %}
-            <p class="notice notice-warn">{% translate "Add your services (Gym, Sauna, Massage...) on the Packages & services page first." %} <a href="{% url 'members:package_list' %}#services">{% translate "Go there" %}</a></p>
-          {% endif %}
-        </fieldset>
-
-        <div class="form-actions">
-          <button type="submit" name="action" value="propose" class="btn btn-primary">{% if contract %}{% translate "Save and send again" %}{% else %}{% translate "Send to the company for approval" %}{% endif %}</button>
-          <a class="btn" href="{% url 'corporate:gym_home' %}">{% translate "Cancel" %}</a>
-        </div>
-        <p class="muted small">{% translate "Once the company approves, the prices are fixed for the contract. To change them later, end it and make a new one." %}</p>
       {% endif %}
     </form>
   </div>

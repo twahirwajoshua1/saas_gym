@@ -1,0 +1,9 @@
+{% load i18n %}{# One contract's state, the same words on both sides. Needs c, today, and side ("gym" or "company"). #}
+{% if c.status == "opened" %}<span class="badge badge-warn">{% if side == "gym" %}{% translate "Fill in your prices" %}{% else %}{% translate "Waiting for the gym's prices" %}{% endif %}</span>
+{% elif c.status == "proposed" %}<span class="badge badge-warn">{% if side == "gym" %}{% translate "Company is checking" %}{% else %}{% translate "Check the prices" %}{% endif %}</span>
+{% elif c.status == "sent_back" %}<span class="badge badge-warn">{% if side == "gym" %}{% translate "Sent back to you" %}{% else %}{% translate "Sent back to the gym" %}{% endif %}</span>
+{% elif c.status == "declined" %}<span class="badge badge-danger">{% translate "Declined" %}</span>
+{% elif c.is_suspended %}<span class="badge badge-danger">{% translate "Suspended" %}</span>
+{% elif c.last_day < today %}<span class="badge badge-off">{% translate "Ended" %}</span>
+{% elif c.days_left is not None and c.days_left <= 30 %}<span class="badge badge-warn">{% blocktranslate count d=c.days_left %}Ends in {{ d }} day{% plural %}Ends in {{ d }} days{% endblocktranslate %}</span>
+{% else %}<span class="badge badge-on">{% translate "Running" %}</span>{% endif %}

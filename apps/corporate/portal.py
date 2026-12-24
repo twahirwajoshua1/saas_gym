@@ -34,6 +34,7 @@ from apps.corporate.views import _price_grid_for_company, error_text
 from apps.members.services import InvalidDetails
 
 EMPLOYEE_ERRORS = {
+    ("note", "required"): _("Write what does not match, so the gym can correct it."),
     ("full_name", "required"): _("Enter the employee's name."),
     ("phone", "invalid"): _("Enter a valid phone number."),
     ("phone", "already_listed"): _("Someone with this phone number is already on the list."),
@@ -316,12 +317,45 @@ def employee_import_review(request):
 
 @company_required
 def contract_list(request):
-    contracts = Contract.objects.filter(company=request.company).select_related("gym")
+    today = timezone.localdate()
+    contracts = list(Contract.objects.filter(company=request.company).select_related("gym"))
+    for contract in contracts:
+        contract.days_left = services.days_left(contract, today)
     return render(
         request,
         "corporate/portal_contracts.html",
-        {"contracts": contracts, "company": request.company},
+        {
+            "contracts": contracts,
+            "company": request.company,
+            "gyms": services.gyms_open_to_companies(),
+            "today": today,
+            "ending": services.ending_soon(contracts, today),
+        },
     )
+
+
+@company_required
+@require_POST
+def contract_open(request):
+    """Step 1: the company opens a contract with a gym."""
+    gym_id = request.POST.get("gym", "")
+    try:
+        contract = services.open_contract(
+            by=request.officer,
+            gym_id=int(gym_id) if gym_id.isdigit() else 0,
+            start_date=parse_date(request.POST.get("start_date", "")),
+            end_date=parse_date(request.POST.get("end_date", "")),
+            contract_number=request.POST.get("contract_number", ""),
+        )
+    except InvalidDetails as problem:
+        messages.error(request, _error(problem))
+        return redirect("corporate:portal_contracts")
+    messages.success(
+        request,
+        _("Contract opened. %(gym)s now fills in its prices; you then check them here.")
+        % {"gym": contract.gym.name},
+    )
+    return redirect("corporate:portal_contract_detail", public_id=contract.public_id)
 
 
 def _contract(request, public_id) -> Contract:
@@ -343,6 +377,8 @@ def contract_detail(request, public_id):
             "branches": branches,
             "rows": rows,
             "today": timezone.localdate(),
+            "days_left": services.days_left(contract),
+            "history": services.history(contract),
         },
     )
 
@@ -350,34 +386,48 @@ def contract_detail(request, public_id):
 @company_required
 @require_POST
 def contract_decide(request, public_id):
+    """Step 3: confirm the prices, send them back with a note, or decline."""
     contract = _contract(request, public_id)
-    approve = request.POST.get("decision") == "approve"
+    decision = request.POST.get("decision")
     try:
-        services.decide_contract(by=request.officer, contract=contract, approve=approve)
+        if decision == "send_back":
+            services.send_back(
+                by=request.officer, contract=contract, note=request.POST.get("note", "")
+            )
+        else:
+            services.decide_contract(
+                by=request.officer, contract=contract, approve=decision == "approve"
+            )
     except InvalidDetails as problem:
         messages.error(request, _error(problem))
     else:
+        texts = {
+            "approve": _("Contract confirmed. Your employees can now use %(gym)s."),
+            "send_back": _("Sent back. %(gym)s corrects its prices and sends them again."),
+        }
         messages.success(
             request,
-            _("Contract approved. Your employees can now use %(gym)s.") % {"gym": contract.gym.name}
-            if approve
-            else _("Contract declined. %(gym)s can change it and send it again.")
-            % {"gym": contract.gym.name},
+            texts.get(decision, _("Contract declined.")) % {"gym": contract.gym.name},
         )
     return redirect("corporate:portal_contract_detail", public_id=contract.public_id)
 
 
 @company_required
 @require_POST
-def contract_end(request, public_id):
+def contract_ask_end(request, public_id):
+    """Ask to end early. The platform team approves or refuses."""
     contract = _contract(request, public_id)
-    on = parse_date(request.POST.get("ended_on", "")) or timezone.localdate()
     try:
-        services.end_contract(by=request.officer, contract=contract, on=on)
+        services.ask_to_end(
+            by=request.officer,
+            contract=contract,
+            on=parse_date(request.POST.get("ended_on", "")),
+            reason=request.POST.get("reason", ""),
+        )
     except InvalidDetails as problem:
         messages.error(request, _error(problem))
     else:
-        messages.success(request, _("The contract ends on %(day)s.") % {"day": f"{on:%d %b %Y}"})
+        messages.success(request, _("Sent to the platform team. You will get their answer here."))
     return redirect("corporate:portal_contract_detail", public_id=contract.public_id)
 
 
@@ -493,6 +543,21 @@ def bill_list(request):
         "corporate/portal_bills.html",
         {"bills": services.bills_for_company(request.company)},
     )
+
+
+@company_required
+@require_POST
+def bill_verify(request, public_id):
+    bill = get_object_or_404(
+        CorporateBill.objects.filter(company=request.company), public_id=public_id
+    )
+    try:
+        services.verify_bill(by=request.officer, bill=bill)
+    except InvalidDetails as problem:
+        messages.error(request, _error(problem))
+    else:
+        messages.success(request, _("Marked as Verified."))
+    return redirect("corporate:portal_bill_detail", public_id=bill.public_id)
 
 
 @company_required

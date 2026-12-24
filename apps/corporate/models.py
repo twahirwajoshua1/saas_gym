@@ -119,7 +119,11 @@ class Employee(models.Model):
 
 
 class ContractStatus(models.TextChoices):
+    # The three steps (decision 0052): the company opens it, the gym fills in its
+    # prices, the company checks them and confirms or sends them back.
+    OPENED = "opened", "Waiting for the gym's prices"
     PROPOSED = "proposed", "Waiting for the company's approval"
+    SENT_BACK = "sent_back", "Sent back to the gym"
     APPROVED = "approved", "Approved"
     DECLINED = "declined", "Declined by the company"
 
@@ -142,6 +146,21 @@ class Contract(GymOwnedModel):
     decided_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
     decided_at = models.DateTimeField(null=True, blank=True)
     ended_on = models.DateField(null=True, blank=True)
+    opened_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    # The company's note when it sent the prices back to the gym.
+    sent_back_note = models.CharField(max_length=500, blank=True)
+    # Suspended by the platform team only (decision 0052). The contract stays
+    # approved, so past visits are still billed; nobody can check in meanwhile.
+    suspended_at = models.DateTimeField(null=True, blank=True)
+    suspended_reason = models.CharField(max_length=300, blank=True)
+    # Ending early: the company asks, the platform team approves or refuses.
+    end_asked_for = models.DateField(null=True, blank=True)
+    end_asked_reason = models.CharField(max_length=300, blank=True)
+    end_asked_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    end_asked_at = models.DateTimeField(null=True, blank=True)
+    end_refused_note = models.CharField(max_length=300, blank=True)
+    # The last "ends in N days" reminder emailed (30, 14 or 7), so each goes once.
+    reminded_days = models.PositiveSmallIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -154,8 +173,52 @@ class Contract(GymOwnedModel):
     def last_day(self):
         return self.ended_on or self.end_date
 
+    @property
+    def is_suspended(self) -> bool:
+        return self.suspended_at is not None
+
+    @property
+    def end_is_asked(self) -> bool:
+        return self.end_asked_at is not None
+
     def is_running(self, on) -> bool:
-        return self.status == ContractStatus.APPROVED and self.start_date <= on <= self.last_day
+        return (
+            self.status == ContractStatus.APPROVED
+            and not self.is_suspended
+            and self.start_date <= on <= self.last_day
+        )
+
+
+class RevisionAction(models.TextChoices):
+    OPENED = "opened", "Opened by the company"
+    PRICES = "prices", "Prices filled in by the gym"
+    SENT_BACK = "sent_back", "Sent back by the company"
+    APPROVED = "approved", "Confirmed by the company"
+    DECLINED = "declined", "Declined by the company"
+    SUSPENDED = "suspended", "Suspended by the platform team"
+    RESUMED = "resumed", "Suspension lifted by the platform team"
+    END_ASKED = "end_asked", "The company asked to end it early"
+    END_APPROVED = "end_approved", "Early end approved by the platform team"
+    END_REFUSED = "end_refused", "Early end refused by the platform team"
+
+
+class ContractRevision(GymOwnedModel):
+    """
+    One step in a contract's life, kept for ever: who did what, with which
+    prices. Every version of the prices is kept here (decision 0052).
+    """
+
+    contract = models.ForeignKey(Contract, on_delete=models.PROTECT, related_name="revisions")
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    action = models.CharField(max_length=14, choices=RevisionAction.choices)
+    note = models.CharField(max_length=500, blank=True)
+    # [{"service": name, "branch": name, "price": rwf}], for "prices" steps.
+    prices = models.JSONField(default=list, blank=True)
+    by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["at", "id"]
 
 
 class ContractPrice(GymOwnedModel):
@@ -494,3 +557,17 @@ class CompanyRequest(GymOwnedModel):
 
     def __str__(self):
         return f"{self.gym}: please add {self.company_name}"
+
+
+class BillVerification(GymOwnedModel):
+    """
+    The company's officer marked a monthly bill Verified: they checked it
+    against their own records. Permanent, like the bill itself.
+    """
+
+    bill = models.OneToOneField(
+        "corporate.CorporateBill", on_delete=models.PROTECT, related_name="verification"
+    )
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    at = models.DateTimeField(auto_now_add=True)

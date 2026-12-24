@@ -14,7 +14,7 @@ from apps.accounts.models import User
 from apps.corporate import services as corp
 from apps.corporate.models import Company, CompanyOfficer, Contract, CorporateVisit, Employee
 from apps.corporate.services import EmployeeDetails
-from apps.gyms.models import Branch, Role
+from apps.gyms.models import Role
 from apps.members import services as member_services
 from apps.members.models import Service
 from apps.modules import services as module_services
@@ -61,26 +61,35 @@ def gym_client(gym, sign_in):
 
 
 def propose_and_approve(gym_client, officer_client, gym, company):
+    """The three steps (decision 0052), through the real screens."""
     services = {s.name: s for s in Service.objects.for_gym(gym.gym)}
-    branch = Branch.objects.for_gym(gym.gym).first()
-    data = {
-        "company_code": company.company.code,
-        "start_date": "2026-01-01",
-        "end_date": "2027-12-31",
-        "payment_days": "30",
-        f"price_{services['Gym'].public_id}_{branch.public_id}": "2,500",
-        f"price_{services['Sauna'].public_id}_{branch.public_id}": "4000",
-        "action": "check",
-    }
-    page = gym_client.post(reverse("corporate:contract_new"), data).content.decode()
-    assert "Kigali Bank" in page  # the gym sees which company the code belongs to
-    data["action"] = "propose"
-    response = gym_client.post(reverse("corporate:contract_new"), data)
-    assert response.status_code == 302
+    # 1. The company opens the contract with the gym.
+    gyms = officer_client.get(reverse("corporate:portal_contracts")).content.decode()
+    assert "Open a contract with a gym" in gyms and "Alpha Fitness" in gyms
+    officer_client.post(
+        reverse("corporate:portal_contract_open"),
+        {"gym": gym.gym.id, "start_date": "2026-01-01", "end_date": "2027-12-31"},
+    )
     contract = Contract.objects.get()
+    assert contract.status == "opened"
 
+    # 2. The gym fills in one price per service and sends them.
+    home = gym_client.get(reverse("corporate:gym_home")).content.decode()
+    assert "Kigali Bank" in home and "Fill in your prices" in home
+    response = gym_client.post(
+        reverse("corporate:contract_prices", args=[contract.public_id]),
+        {
+            "payment_days": "30",
+            f"price_{services['Gym'].public_id}": "2,500",
+            f"price_{services['Sauna'].public_id}": "4000",
+            "action": "send",
+        },
+    )
+    assert response.status_code == 302
+
+    # 3. The company checks them and confirms.
     home = officer_client.get(reverse("corporate:portal_home")).content.decode()
-    assert "waiting for your approval" in home and "Alpha Fitness" in home
+    assert "Alpha Fitness" in home
     detail = officer_client.get(
         reverse("corporate:portal_contract_detail", args=[contract.public_id])
     )
@@ -304,22 +313,25 @@ def test_gym_staff_cannot_open_a_company_page(gym, company, gym_client):
 def test_contract_prices_can_be_filled_with_a_reduction_on_member_prices(
     gym, company, gym_client, officer_client
 ):
+    officer_client.post(
+        reverse("corporate:portal_contract_open"),
+        {"gym": gym.gym.id, "start_date": "2026-01-01", "end_date": "2026-12-31"},
+    )
+    opened = Contract.objects.get()
     page = gym_client.post(
-        reverse("corporate:contract_new"),
-        {
-            "company_code": company.company.code,
-            "start_date": "2026-01-01",
-            "end_date": "2026-12-31",
-            "payment_days": "30",
-            "reduction": "20",
-            "action": "fill",
-        },
+        reverse("corporate:contract_prices", args=[opened.public_id]),
+        {"payment_days": "30", "reduction": "20", "action": "fill"},
     ).content.decode()
     assert 'value="2400"' in page and 'value="4000"' in page  # Gym 3,000 and Sauna 5,000, -20%
+    assert Contract.objects.get().status == "opened"  # filling the boxes sends nothing
 
-    contract, _ = propose_and_approve(gym_client, officer_client, gym, company)
+    services = {s.name: s for s in Service.objects.for_gym(gym.gym)}
+    gym_client.post(
+        reverse("corporate:contract_prices", args=[opened.public_id]),
+        {"payment_days": "30", f"price_{services['Gym'].public_id}": "2500", "action": "send"},
+    )
     detail = officer_client.get(
-        reverse("corporate:portal_contract_detail", args=[contract.public_id])
+        reverse("corporate:portal_contract_detail", args=[opened.public_id])
     ).content.decode()
     assert "Members pay" in detail and "−17%" in detail  # Gym: 2,500 instead of 3,000
 
@@ -389,7 +401,7 @@ def test_a_new_contract_finds_the_company_by_name(gym, company, gym_client):
     page = gym_client.post(
         reverse("corporate:contract_new"), {"company_search": "Kigali", "action": "search"}
     ).content.decode()
-    assert "Kigali Bank" in page and "Contract number" in page
+    assert "Kigali Bank" in page and "Kigali Bank opens the contract" in page
 
 
 def test_a_company_not_on_the_platform_is_asked_for_not_created(gym, gym_client):

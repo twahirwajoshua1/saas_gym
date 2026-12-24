@@ -24,7 +24,7 @@ from apps.billing.services import PaymentInput
 from apps.classes import services as classes
 from apps.corporate import services as corporate
 from apps.corporate.models import CorporateBill
-from apps.corporate.services import ContractTerms, EmployeeDetails
+from apps.corporate.services import EmployeeDetails
 from apps.frontdesk import services as frontdesk
 from apps.frontdesk.models import ProblemKind, ScanProblem
 from apps.gyms import services as gyms
@@ -562,19 +562,30 @@ class Generator:
             sim = sims[gym_name]
             if not modules.is_enabled(sim.gym, CORPORATE_WELLNESS):
                 modules.enable_module(gym=sim.gym, code=CORPORATE_WELLNESS, actor=admin)
-            prices = {}
+            # The three steps (decision 0052): the company opens it, the gym fills in
+            # one price per service (lower outside Kigali), the company confirms.
+            contract = corporate.open_contract(
+                by=officer,
+                gym_id=sim.gym.id,
+                start_date=start,
+                end_date=start + timedelta(days=365),
+            )
+            each, by_branch = {}, {}
             for service in sim.services.values():
+                each[service.id] = int(round(service.price_rwf * spec["discount"], -2))
                 for branch in sim.branches.values():
-                    share = spec["discount"] * (0.85 if branch.name in rwanda.OUTSIDE_KIGALI else 1)
-                    prices[(service.id, branch.id)] = int(round(service.price_rwf * share, -2))
-            contract = corporate.propose_contract(
+                    if branch.name in rwanda.OUTSIDE_KIGALI:
+                        share = spec["discount"] * 0.85
+                        by_branch[(service.id, branch.id)] = int(
+                            round(service.price_rwf * share, -2)
+                        )
+            corporate.fill_prices(
                 by=sim.owner,
-                company_code=created.company.code,
-                terms=ContractTerms(
-                    start_date=start,
-                    end_date=start + timedelta(days=365),
+                contract=contract,
+                prices=corporate.GymPrices(
                     payment_days=self.rng.choice([15, 30, 45]),
-                    prices=prices,
+                    each_service=each,
+                    branch_prices=by_branch,
                 ),
             )
             corporate.decide_contract(by=officer, contract=contract, approve=True)

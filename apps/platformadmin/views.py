@@ -17,7 +17,7 @@ from apps.accounts.models import SignInEvent, User
 from apps.audit.models import AuditEntry
 from apps.community import experts, moderation
 from apps.corporate import services as corporate
-from apps.corporate.models import Company, CompanyOfficer, CompanyRequest
+from apps.corporate.models import Company, CompanyOfficer, CompanyRequest, Contract
 from apps.gyms.models import Branch, Gym
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
@@ -136,6 +136,37 @@ def company_list(request):
             "requests": corporate.open_company_requests(),
         },
     )
+
+
+@platform_staff_required
+def contract_list(request):
+    """Running company contracts: early-end requests first, then suspended, then the rest."""
+    return render(
+        request,
+        "platformadmin/contract_list.html",
+        {**corporate.contracts_for_platform(), "today": timezone.localdate()},
+    )
+
+
+@platform_staff_required
+@require_POST
+def contract_action(request, public_id):
+    contract = get_object_or_404(Contract, public_id=public_id)
+    action, note = request.POST.get("action"), request.POST.get("note", "")
+    try:
+        if action == "suspend":
+            corporate.suspend_contract(user=request.user, contract=contract, reason=note)
+        elif action == "resume":
+            corporate.resume_contract(user=request.user, contract=contract, note=note)
+        elif action in ("end_approve", "end_refuse"):
+            corporate.decide_end_request(
+                user=request.user, contract=contract, approve=action == "end_approve", note=note
+            )
+    except InvalidDetails:
+        messages.error(request, "Write a reason: the company sees it.")
+    else:
+        messages.success(request, f"Done: {contract.company.name} at {contract.gym.name}.")
+    return redirect("platformadmin:contract_list")
 
 
 @platform_staff_required

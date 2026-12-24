@@ -812,3 +812,12 @@ details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color:
 .toast-no { border-color: var(--danger); background: var(--danger-bg); }
 .toast-actions { display: flex; gap: 8px; margin-top: 6px; }
 @media (max-width: 600px) { .desk-toasts { top: 12px; bottom: auto; right: 12px; left: 12px; width: auto; } }
+
+/* The three steps of a company contract (decision 0052) */
+.cstep { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; counter-reset: none; }
+.cstep li { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); padding-top: 8px; border-top: 4px solid var(--line); }
+.cstep li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--line); color: var(--muted); font-size: 12px; }
+.cstep li.done { border-top-color: var(--accent); color: var(--text, inherit); }
+.cstep li.done span { background: var(--accent); color: #fff; }
+.cstep li.now { border-top-color: var(--accent); color: inherit; font-weight: 600; }
+.cstep li.now span { background: var(--accent-soft); color: var(--accent); }

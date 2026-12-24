@@ -1,0 +1,16 @@
+{% load i18n money %}
+{# Every step of the contract, kept for ever, with every version of the prices. #}
+<div class="card stack">
+  <h2>{% translate "History" %}</h2>
+  <ul class="item-list">
+    {% for r in history %}
+      <li><div class="item-main">
+        <strong>{{ r.get_action_display }}</strong>
+        <span class="muted small">{{ r.at|date:"j M Y, H:i" }}{% if r.by %} · {{ r.by.full_name }}{% endif %}</span>
+        {% if r.note %}<span class="small">{{ r.note }}</span>{% endif %}
+        {% if r.prices %}<details><summary class="small">{% blocktranslate count n=r.prices|length %}{{ n }} price{% plural %}{{ n }} prices{% endblocktranslate %}</summary>
+          <ul class="small">{% for p in r.prices %}<li>{{ p.service }} · {{ p.branch }}: {{ p.price|rwf }}</li>{% endfor %}</ul></details>{% endif %}
+      </div></li>
+    {% endfor %}
+  </ul>
+</div>

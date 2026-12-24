@@ -5,28 +5,62 @@
   <a class="back-link" href="{% url 'corporate:portal_contracts' %}">← {% translate "Gyms and contracts" %}</a>
   <div class="page-head"><div>
     <h1>{{ contract.gym.name }}</h1>
-    <p class="muted">{{ contract.start_date|date:"j M Y" }} – {{ contract.last_day|date:"j M Y" }} · {% blocktranslate with d=contract.payment_days %}each monthly bill is paid within {{ d }} days{% endblocktranslate %}</p>
+    <p class="muted">{{ contract.start_date|date:"j M Y" }} – {{ contract.last_day|date:"j M Y" }}{% if contract.status != "opened" %} · {% blocktranslate with d=contract.payment_days %}each monthly bill is paid within {{ d }} days{% endblocktranslate %}{% endif %}{% if contract.contract_number %} · {{ contract.contract_number }}{% endif %}</p>
   </div></div>
-  <div class="card stack">
-    <h2>{% translate "Prices per visit" %}</h2>
-    {% include "corporate/_prices_table.html" %}
-  </div>
-  {% if contract.status == "proposed" %}
-    <form method="post" action="{% url 'corporate:portal_contract_decide' contract.public_id %}" class="card stack">
-      {% csrf_token %}
-      <p>{% translate "Approve if these dates and prices match your agreement with the gym. After approval they cannot be changed, and your employees can check in." %}</p>
-      <div class="form-actions">
-        <button type="submit" name="decision" value="approve" class="btn btn-primary">{% translate "Approve contract" %}</button>
-        <button type="submit" name="decision" value="decline" class="btn">{% translate "Decline" %}</button>
-      </div>
-    </form>
-  {% elif contract.status == "approved" and not contract.ended_on %}
-    <form method="post" action="{% url 'corporate:portal_contract_end' contract.public_id %}" class="card stack">
-      {% csrf_token %}
-      <h2>{% translate "End the contract early" %}</h2>
-      <div class="form-row"><input type="date" name="ended_on" value="{{ today|date:'Y-m-d' }}" aria-label="{% translate 'Last day' %}"><button type="submit" class="btn">{% translate "End contract" %}</button></div>
-    </form>
+
+  {% if contract.status == "opened" or contract.status == "sent_back" %}
+    {% include "corporate/_contract_steps.html" with step=2 %}
+    <p class="notice">{% blocktranslate with g=contract.gym.name %}Waiting for {{ g }} to fill in its prices. You will check them here.{% endblocktranslate %}</p>
+    {% if contract.status == "sent_back" %}<p class="small muted">{% translate "Your note to the gym:" %} {{ contract.sent_back_note }}</p>{% endif %}
+  {% elif contract.status == "proposed" %}
+    {% include "corporate/_contract_steps.html" with step=3 %}
+  {% elif contract.status == "declined" %}
+    <p class="notice notice-error">{% translate "You declined this contract." %}</p>
+  {% elif contract.is_suspended %}
+    <p class="notice notice-error"><strong>{% translate "Suspended by the platform team." %}</strong> {{ contract.suspended_reason }} {% translate "Your employees cannot check in there until it is lifted." %}</p>
   {% elif contract.ended_on %}
     <p class="notice notice-warn">{% blocktranslate with d=contract.ended_on|date:"j M Y" %}Ended early: last day {{ d }}.{% endblocktranslate %}</p>
+  {% elif contract.last_day < today %}
+    <p class="notice">{% translate "This contract has ended." %}</p>
+  {% elif days_left <= 30 %}
+    <p class="notice notice-warn">{% blocktranslate count d=days_left %}Ends in {{ d }} day.{% plural %}Ends in {{ d }} days.{% endblocktranslate %} <a href="{% url 'corporate:portal_contracts' %}">{% translate "Open a new contract" %}</a></p>
   {% endif %}
+
+  {% if contract.status != "opened" %}
+  <div class="card stack">
+    <h2>{% translate "Prices per visit" %}</h2>
+    {% if rows %}{% include "corporate/_prices_table.html" %}{% else %}<p class="muted">{% translate "No prices yet." %}</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if contract.status == "proposed" %}
+    <form method="post" action="{% url 'corporate:portal_contract_decide' contract.public_id %}" class="card stack">{% csrf_token %}
+      <h2>{% translate "Do these prices match what you agreed?" %}</h2>
+      <p class="muted">{% translate "Check each price against your signed agreement. Once you confirm, the prices are fixed and your employees can check in." %}</p>
+      <div class="form-actions"><button type="submit" name="decision" value="approve" class="btn btn-primary">{% translate "Yes, confirm the contract" %}</button></div>
+      <details class="stack"><summary>{% translate "No, something does not match" %}</summary>
+        <div class="field"><label for="note">{% translate "What does not match?" %}</label>
+          <textarea id="note" name="note" rows="3" maxlength="500" placeholder="{% translate 'For example: Sauna should be 3,000, as in clause 4.' %}"></textarea></div>
+        <div class="form-actions"><button type="submit" name="decision" value="send_back" class="btn">{% translate "Send back to the gym" %}</button>
+          <button type="submit" name="decision" value="decline" class="btn btn-danger">{% translate "Decline the contract" %}</button></div>
+      </details>
+    </form>
+  {% elif contract.status == "approved" and not contract.ended_on and contract.last_day >= today %}
+    {% if contract.end_is_asked %}
+      <p class="notice notice-warn">{% blocktranslate with d=contract.end_asked_for|date:"j M Y" %}You asked to end it on {{ d }}. The platform team will approve or refuse.{% endblocktranslate %}</p>
+    {% else %}
+      {% if contract.end_refused_note %}<p class="notice">{% translate "Your last request to end early was refused:" %} {{ contract.end_refused_note }}</p>{% endif %}
+      <details class="card stack">
+        <summary><strong>{% translate "End the contract early" %}</strong></summary>
+        <form method="post" action="{% url 'corporate:portal_contract_end' contract.public_id %}" class="form">{% csrf_token %}
+          <p class="muted small">{% translate "The platform team checks the request with you and the gym, then approves or refuses it. Visits up to the last day are still billed." %}</p>
+          <div class="field"><label for="ended_on">{% translate "Last day" %}</label><input id="ended_on" type="date" name="ended_on" value="{{ today|date:'Y-m-d' }}" required></div>
+          <div class="field"><label for="reason">{% translate "Why?" %}</label><input id="reason" name="reason" maxlength="300" required></div>
+          <div class="form-actions"><button type="submit" class="btn">{% translate "Ask to end it" %}</button></div>
+        </form>
+      </details>
+    {% endif %}
+  {% endif %}
+
+  {% include "corporate/_contract_history.html" %}
 {% endblock %}

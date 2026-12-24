@@ -3,25 +3,46 @@
 {% block title %}{% translate "Partner facility" %}{% endblock %}
 {% block content %}
   <div class="page-head"><div><h1>{% translate "Partner facility" %}</h1><p class="muted">{% translate "The gyms you have an agreement with, and the prices each one charges you." %}</p></div></div>
-  <div class="card stack">
-    <h2>{% translate "Your company code" %}</h2>
-    <p class="stat-value">{{ company.code }}</p>
-    <p class="muted small">{% translate "Give this code to each gym you have an agreement with. The gym enters its prices and sends you the contract to approve here." %}</p>
-  </div>
+
+  {% for c in ending %}
+    <p class="notice notice-warn">{% blocktranslate count d=c.days_left with g=c.gym.name %}Your contract with {{ g }} ends in {{ d }} day.{% plural %}Your contract with {{ g }} ends in {{ d }} days.{% endblocktranslate %} {% translate "To continue, open a new contract below." %}</p>
+  {% endfor %}
+
   <div class="card stack">
     {% for c in contracts %}
       {% if forloop.first %}<ul class="item-list">{% endif %}
       <li>
         <div class="item-main"><a href="{% url 'corporate:portal_contract_detail' c.public_id %}"><strong>{{ c.gym.name }}</strong></a>
-          <span class="muted small">{{ c.start_date|date:"j M Y" }} – {{ c.last_day|date:"j M Y" }} · {% blocktranslate with d=c.payment_days %}pay within {{ d }} days{% endblocktranslate %}</span></div>
+          <span class="muted small">{{ c.start_date|date:"j M Y" }} – {{ c.last_day|date:"j M Y" }}{% if c.contract_number %} · {{ c.contract_number }}{% endif %}</span></div>
         <div class="item-actions">
-          {% if c.status == "proposed" %}<span class="badge badge-warn">{% translate "Needs your approval" %}</span>{% elif c.status == "approved" %}<span class="badge badge-on">{% translate "Approved" %}</span>{% else %}<span class="badge badge-off">{% translate "Declined" %}</span>{% endif %}
-          <a class="btn btn-small" href="{% url 'corporate:portal_contract_detail' c.public_id %}">{% translate "Prices" %}</a>
+          {% include "corporate/_contract_badge.html" with side="company" %}
+          <a class="btn btn-small" href="{% url 'corporate:portal_contract_detail' c.public_id %}">{% translate "Open" %}</a>
         </div>
       </li>
       {% if forloop.last %}</ul>{% endif %}
     {% empty %}
-      <p class="muted">{% translate "No gym has sent a contract yet." %}</p>
+      <p class="muted">{% translate "No contracts yet. Open one below with each gym you have an agreement with." %}</p>
     {% endfor %}
   </div>
+
+  {# Step 1 of 3: the company opens the contract; the gym then fills in its prices. #}
+  <form method="post" action="{% url 'corporate:portal_contract_open' %}" class="card form">{% csrf_token %}
+    <h2>{% translate "Open a contract with a gym" %}</h2>
+    {% include "corporate/_contract_steps.html" with step=1 %}
+    {% if gyms %}
+      <div class="field"><label for="gym">{% translate "Gym" %}</label>
+        <select id="gym" name="gym" required><option value="">–</option>{% for g in gyms %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}</select>
+        <p class="help small muted">{% translate "All of the gym's branches are included, anywhere in the country." %}</p></div>
+      <div class="form-row">
+        <div class="field"><label for="start_date">{% translate "First day" %}</label><input id="start_date" type="date" name="start_date" value="{{ today|date:'Y-m-d' }}" required></div>
+        <div class="field"><label for="end_date">{% translate "Last day" %}</label><input id="end_date" type="date" name="end_date" required></div>
+      </div>
+      <div class="field"><label for="contract_number">{% translate "Contract number" %} <span class="optional">({% translate "optional" %})</span></label>
+        <input id="contract_number" name="contract_number" autocomplete="off">
+        <p class="help small muted">{% translate "The reference on the paper you both signed." %}</p></div>
+      <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Open the contract" %}</button></div>
+    {% else %}
+      <p class="muted">{% translate "No gym on the platform takes company contracts yet." %}</p>
+    {% endif %}
+  </form>
 {% endblock %}

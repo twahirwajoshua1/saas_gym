@@ -30,6 +30,8 @@ urlpatterns = [
     path("sign-ins/", views.sign_in_log, name="sign_in_log"),
     path("sign-ins/unlock/", views.sign_in_unlock, name="sign_in_unlock"),
     path("companies/", views.company_list, name="company_list"),
+    path("contracts/", views.contract_list, name="contract_list"),
+    path("contracts/<uuid:public_id>/", views.contract_action, name="contract_action"),
     path(
         "companies/requests/<uuid:public_id>/done/",
         views.company_request_close,

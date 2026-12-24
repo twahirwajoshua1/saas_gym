@@ -16,9 +16,10 @@ urlpatterns = [
         "gym/companies/contracts/<uuid:public_id>/", views.contract_detail, name="contract_detail"
     ),
     path(
-        "gym/companies/contracts/<uuid:public_id>/edit/", views.contract_edit, name="contract_edit"
+        "gym/companies/contracts/<uuid:public_id>/prices/",
+        views.contract_prices,
+        name="contract_prices",
     ),
-    path("gym/companies/contracts/<uuid:public_id>/end/", views.contract_end, name="contract_end"),
     path("gym/companies/contracts/<uuid:public_id>/bill/", views.bill_issue, name="bill_issue"),
     path("gym/companies/desk/", views.desk, name="desk"),
     path("gym/companies/desk/<uuid:public_id>/", views.desk_check_in, name="desk_check_in"),
@@ -91,9 +92,10 @@ urlpatterns = [
     ),
     path(
         "company/contracts/<uuid:public_id>/end/",
-        portal.contract_end,
+        portal.contract_ask_end,
         name="portal_contract_end",
     ),
+    path("company/contracts/open/", portal.contract_open, name="portal_contract_open"),
     path("company/visits/", portal.visit_list, name="portal_visits"),
     path(
         "company/visits/<uuid:public_id>/question/",
@@ -119,4 +121,5 @@ urlpatterns = [
     ),
     path("company/league/", portal.league, name="portal_league"),
     path("company/bills/<uuid:public_id>/", portal.bill_detail, name="portal_bill_detail"),
+    path("company/bills/<uuid:public_id>/verify/", portal.bill_verify, name="portal_bill_verify"),
 ]
