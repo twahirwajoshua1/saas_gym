@@ -425,3 +425,22 @@ a.j-line { text-decoration: none; }
 .j-welcome a { font-weight: 400; margin-left: 6px; }
 .j-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .j-actions .p-btn { flex: 1 1 120px; text-align: center; }
+
+/* --- Book: tabs, and one row per thing to book with its picture ------------- */
+.b-tabs { display: flex; gap: 6px; }
+.b-tabs a { flex: 1 1 0; min-width: 0; text-align: center; padding: 8px 4px; border-radius: 999px; font-size: .88rem; font-weight: 600; text-decoration: none; color: var(--p-dim); background: var(--p-surface); border: 1px solid var(--p-line); }
+.b-tabs a[aria-current="page"] { color: #fff; background: var(--p-link); border-color: var(--p-link); }
+.b-item { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; color: inherit; text-decoration: none; }
+.b-pic { width: 64px; height: 64px; border-radius: 14px; flex: none; object-fit: cover; }
+.b-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.b-text strong { font-size: .98rem; }
+.b-text span { font-size: .8rem; color: var(--p-dim); }
+.b-text .b-link { color: var(--p-link); font-weight: 600; }
+.b-text .b-warn { color: var(--p-bad, #b42318); font-weight: 600; }
+.b-act { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.b-btn { width: auto; min-height: 36px; padding: 6px 16px; }
+.b-left { font-size: .72rem; color: var(--p-dim); }
+.b-more { flex-direction: row; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.b-more strong { flex: 1; }
+.p-badge.p-warn { background: var(--p-gold-bg); color: var(--p-gold); }
+.p-badge.p-plain { background: var(--p-raised); color: var(--p-dim); }

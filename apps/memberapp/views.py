@@ -369,20 +369,11 @@ def card_classes(request, token):
     branches = list(Branch.objects.for_gym(member.gym).filter(is_active=True))
     chosen = _chosen_branch(request, member, branches)
     sessions = classes.timetable(member.gym, today, days=7, branch=chosen)
-    mine = {b.session_id for b in classes.bookings_for(member)}
+    all_rows = services.class_rows(member, sessions)
     days = []
     for offset in range(7):
         day = today + timedelta(days=offset)
-        rows = [
-            {
-                "session": s,
-                "booked": s.id in mine,
-                "left": max(0, s.places - s.taken),
-                "past": classes.starts(s) <= timezone.now(),
-            }
-            for s in sessions
-            if s.held_on == day and not s.is_cancelled
-        ]
+        rows = [row for row in all_rows if row["session"].held_on == day]
         if rows:
             days.append({"day": day, "rows": rows})
     return _portal(
@@ -423,6 +414,8 @@ def card_book(request, token, public_id):
         messages.error(request, _("Sorry, that class is full."))
     except classes.TooLate:
         messages.error(request, _("It is too late to change this one."))
+    if request.POST.get("back") == "book":
+        return redirect(reverse("memberapp:book", args=[token]) + "?tab=classes")
     return redirect("memberapp:card_classes", token=token)
 
 

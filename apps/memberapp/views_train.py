@@ -24,6 +24,7 @@ from apps.gyms.permissions import CHECK_IN_ROLES, MANAGER_ROLES
 from apps.gyms.tenancy import gym_required
 from apps.massage import services as massage
 from apps.massage.models import MassageType
+from apps.memberapp import services
 from apps.memberapp.views import _member_for_token, _portal, _staff_member
 from apps.members import portal as member_portal
 from apps.members import services as members
@@ -101,17 +102,40 @@ def book(request, token):
                 "in_now": places.people_in(place) if not place.is_booked else 0,
             }
         )
+    massage_types = massage.types_for(member.gym) if classes_on else []
+    # The tabs the gym actually offers, in the order the design shows them.
+    tabs = []
+    if classes_on:
+        tabs += [("classes", _("Classes")), ("trainer", _("Trainer"))]
+    if massage_types:
+        tabs.append(("massage", _("Massage")))
+    if rows:
+        tabs.append(("places", _("Places")))
+    keys = [key for key, _label in tabs]
+    book_tab = (
+        request.GET.get("tab") if request.GET.get("tab") in keys else (keys[0] if keys else "")
+    )
+    trainers = []
+    if book_tab == "trainer":
+        today = timezone.localdate()
+        for trainer in classes.list_trainers(member.gym):
+            free = classes.free_slots(trainer, today)[:1] if trainer.takes_personal_sessions else []
+            trainers.append({"trainer": trainer, "next": free[0] if free else None})
     return _portal(
         request,
         "memberapp/book.html",
         member,
         "book",
         classes_on=classes_on,
-        my_classes=classes.bookings_for(member)[:4] if classes_on else [],
+        tabs=tabs,
+        book_tab=book_tab,
+        upcoming=services.upcoming_classes(member, limit=8) if book_tab == "classes" else [],
+        trainers=trainers,
         my_trainer_sessions=classes.personal_sessions_for(member)[:4] if classes_on else [],
-        massage_types=massage.types_for(member.gym) if classes_on else [],
+        massage_types=massage_types,
         my_massages=massage.requests_of(member) if classes_on else [],
         place_rows=rows,
+        many_branches=Branch.objects.for_gym(member.gym).filter(is_active=True).count() > 1,
         my_places=places.bookings_for(member),
     )
 

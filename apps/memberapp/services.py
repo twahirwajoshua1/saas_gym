@@ -294,3 +294,31 @@ def public_timetable(gym, days: int = 7) -> list[dict]:
             }
         )
     return rows
+
+
+def class_rows(member: Member, sessions) -> list[dict]:
+    """
+    Classes as a member sees them: whether they have a place, how many places
+    are left, and whether it has already started. Cancelled classes are left out.
+    """
+    mine = {b.session_id for b in classes_services.bookings_for(member)}
+    now = timezone.now()
+    return [
+        {
+            "session": s,
+            "booked": s.id in mine,
+            "left": max(0, s.places - s.taken),
+            "past": classes_services.starts(s) <= now,
+        }
+        for s in sessions
+        if not s.is_cancelled
+    ]
+
+
+def upcoming_classes(member: Member, today: date | None = None, limit: int = 6) -> list[dict]:
+    """The next classes that have not started yet, soonest first, for the Book tab."""
+    today = today or timezone.localdate()
+    sessions = classes_services.timetable(member.gym, today, days=7).order_by(
+        "held_on", "starts_at"
+    )
+    return [row for row in class_rows(member, sessions) if not row["past"]][:limit]

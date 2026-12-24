@@ -12,7 +12,8 @@ stop and ask. When one is answered, move it to a decision record and delete it h
    bookings; reviews alone invite pressure on clients.
 3. **Member streak rewards.** What a streak earns, and who pays for it.
 4. **Invite a friend.** What the reward is, and who gives it.
-5. **Packages.** Promotions and discounts are designed but not decided or built.
+5. **Packages.** DECIDED and built: promotions (percent or francs off, chosen packages, new
+   joiners only, end date) under Discounts → Offers. Reward amounts stay with 3, 4 and 31.
 6. **Mobile money.** MTN only, or MTN and Airtel merchant accounts. With MTN
    only, Airtel members can pay but cannot be sent a payment prompt.
 7. **Data law status.** Whether the platform is a data controller or a processor
@@ -152,3 +153,10 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     members, who can train at several gyms, so the ID would belong to the person, not the
     gym. Nothing needs it today (the QR and name/phone search do the job), and it can be
     generated for existing members at any time. Joshua and co-founders decide if and when.
+40. **An exercise library, grouped by muscle group.** The approved Train design has an
+    "Exercise Categories" entry (chest, back, legs, shoulders, arms, glutes), but the app has
+    no exercise library: members type their own exercises into plans. Left out of the Train
+    screen for now (2026-12-23); it will be built. To decide with the co-founders: grouping
+    (muscle group, equipment, or both), what each exercise shows (name, how-to, picture,
+    video link), where pictures come from (our own or licensed, never copied from other
+    apps), and whether plans pick exercises from the library.

@@ -402,7 +402,7 @@ def test_every_new_page_opens_and_has_its_words(client, alpha, eric, token, bran
     pool(alpha, branch)
     for name, words in (
         ("card", ("Check-in", "This week", "Eric")),
-        ("book", ("Book", "Pool", "Classes")),
+        ("book", ("Book a session", "Classes", "Places")),
         ("train", ("Train", "Your plans", "When it's quiet")),
         ("progress", ("Your progress", "Save weight", "Read it from a photo")),
         ("offers", ("Offers for you",)),
@@ -430,7 +430,7 @@ def test_a_member_books_a_lane_from_the_page(client, alpha, eric, token, branch)
         {"day": str(day), "at": "10:00"},
     )
     assert places.bookings_for(eric).count() == 1
-    html = client.get(reverse("memberapp:book", args=[token])).content.decode()
+    html = client.get(reverse("memberapp:book", args=[token]) + "?tab=places").content.decode()
     assert "Pool" in html and "lane" in html
 
 
@@ -445,7 +445,7 @@ def test_a_package_without_the_service_sees_the_place_greyed_out(
         use="open",
         service=sauna_service,
     )
-    html = client.get(reverse("memberapp:book", args=[token])).content.decode()
+    html = client.get(reverse("memberapp:book", args=[token]) + "?tab=places").content.decode()
     assert "Not in your package" in html
 
 
