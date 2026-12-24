@@ -71,6 +71,11 @@
         <a class="quick-pill quick-pill-blue" href="{% url 'members:member_register' %}">{% icon "plus" 15 %}{% translate "Register member" %}</a>
         {% if payments_on %}
           <a class="quick-pill quick-pill-green" href="{% url 'frontdesk:door' %}">{% icon "tag" 15 %}{% translate "Sell a day pass" %}</a>
+          {# The mockup's "Take payment": the unpaid invoices, where a payment is recorded. #}
+          <a class="quick-pill quick-pill-blue" href="{% url 'billing:payments_home' %}">{% icon "wallet" 15 %}{% translate "Take payment" %}</a>
+        {% endif %}
+        {% if 'training_classes' in modules_on %}
+          <a class="quick-pill quick-pill-blue" href="{% url 'classes:timetable' %}">{% icon "cal" 15 %}{% translate "Book a class" %}</a>
         {% endif %}
       {% endif %}
       <a class="small friend-link" href="{% url 'attendance:guest_new' %}">{% translate "Someone brought a friend: write them in" %}</a>

@@ -38,6 +38,10 @@ No data, rule, permission or money logic changed.
 - **(default)** The coach's day opens with two figures (classes today, one-to-ones today);
   times sit in a blue chip; people get initials, not photos.
 - **(default)** Dark mode for members stays; its main buttons are a lighter blue.
+- **(default)** Member Home has a fourth quick action, "Refer", when the gym has invites on.
+- **(default)** The desk adds "Take payment" (the unpaid invoices) and "Book a class" (the
+  timetable) beside "Register member" and "Sell a day pass". The search box is the check-in.
+- **(default)** Public pages stay one phone-width column on a computer, as in the mockups.
 
 ## Reusable pieces
 

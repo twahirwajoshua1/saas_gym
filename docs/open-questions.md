@@ -174,4 +174,5 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 43. **Design refresh defaults (0054).** Taken while Joshua was away, to be checked: same five
     member tabs inside Community; labelled example cover photo; the three-step bar on joining;
     the owner's membership ring; the platform's four figures; the coach's two figures; the
-    member dark mode kept, with lighter blue buttons.
+    member dark mode kept, with lighter blue buttons; "Refer" on Home; "Take payment" and
+    "Book a class" on the desk; public pages one column on a computer.

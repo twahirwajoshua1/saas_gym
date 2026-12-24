@@ -52,6 +52,10 @@
       <a href="{% url 'memberapp:payments' token %}">
         <span class="h-action-icon">{% icon "refresh" 20 %}</span>{% translate "Renew" %}</a>
     {% endif %}
+    {% if invite_on %}
+      <a href="{% url 'memberapp:invite' token %}">
+        <span class="h-action-icon">{% icon "users" 20 %}</span>{% translate "Refer" %}</a>
+    {% endif %}
   </nav>
   {% if today_visit %}<p class="p-note center">{% blocktranslate with t=today_visit.checked_in_at|time:"H:i" %}You checked in today at {{ t }}.{% endblocktranslate %}</p>{% endif %}
 
