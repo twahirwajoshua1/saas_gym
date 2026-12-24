@@ -1088,6 +1088,22 @@ def deal_add(request):
 
 @gym_required(*OWNER_ONLY)
 @require_POST
+def platform_deal_answer(request, public_id):
+    join = request.POST.get("join") == "yes"
+    try:
+        member_portal.answer_platform_deal(by=request.assignment, public_id=public_id, join=join)
+    except members.InvalidDetails as problem:
+        messages.error(request, _(DEAL_ERRORS.get((problem.field, problem.reason), "Check it.")))
+    else:
+        messages.success(
+            request,
+            _("Joined. Your members see it in their app.") if join else _("Declined."),
+        )
+    return redirect("memberapp:settings")
+
+
+@gym_required(*OWNER_ONLY)
+@require_POST
 def deal_stop(request, public_id):
     try:
         member_portal.stop_deal(by=request.assignment, public_id=public_id)
@@ -1227,6 +1243,7 @@ def settings(request):
             "gym": request.gym,
             "brand": member_portal.brand_for(request.gym),
             "deals": member_portal.deals_for_owner(request.gym),
+            "platform_deals": member_portal.platform_deals_for_owner(request.gym),
             "max_photos": member_portal.MAX_GYM_PHOTOS,
             "branches": branches,
             "districts": DISTRICTS,

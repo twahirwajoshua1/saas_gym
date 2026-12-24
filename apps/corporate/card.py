@@ -67,6 +67,7 @@ def card(request, token):
             "qr": qr_svg(link),
             "code": code,
             "recent": services.recent_visits(employee, limit=5),
+            "talks": list(services.upcoming_talks(employee.company)[:3]),
             "streak": streaks.compute(
                 services.visit_days(employee, timezone.localdate() - STREAK_LOOKBACK),
                 timezone.localdate(),

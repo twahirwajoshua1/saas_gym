@@ -1,0 +1,32 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <h1>{% translate "Rwandan foods" %}</h1>
+  <p class="muted small">{% translate "Energy for a usual portion, added and signed by verified nutritionists. Nobody else can add figures." %}</p>
+  <form method="get" class="c-search"><input class="p-input" type="search" name="q" value="{{ query }}" placeholder="{% translate 'Search: isombe, ibijumba, ubugali…' %}" aria-label="{% translate 'Search' %}"><button class="p-btn">{% translate "Search" %}</button></form>
+
+  {% for f in foods %}
+    <div class="p-card f-row">
+      <div class="f-main"><strong>{{ f.name }}</strong><span class="small muted">{{ f.portion }}</span>
+        {% if f.note %}<span class="small">{{ f.note }}</span>{% endif %}
+        <span class="small muted">✓ {% blocktranslate with n=f.signed_by.full_name %}Checked by {{ n }}, verified nutritionist{% endblocktranslate %}</span></div>
+      <div class="f-kcal"><strong>{{ f.kcal }}</strong><span>kcal</span></div>
+      {% if expert %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="food" value="{{ f.public_id }}"><button class="p-link">{% translate "Withdraw" %}</button></form>{% endif %}
+    </div>
+  {% empty %}
+    <div class="p-card"><p class="muted">{% if query %}{% translate "No food by that name yet." %}{% else %}{% translate "No foods yet. Verified nutritionists are adding them; nothing is shown until one has checked it." %}{% endif %}</p></div>
+  {% endfor %}
+
+  {% if expert %}
+    <form method="post" class="p-card stack-sm">{% csrf_token %}<input type="hidden" name="action" value="add">
+      <h2>{% translate "Add a food" %}</h2>
+      <div class="p-field"><label for="fn">{% translate "Food" %}</label><input id="fn" class="p-input" name="name" maxlength="80" required></div>
+      <div class="p-field"><label for="fp">{% translate "Portion" %}</label><input id="fp" class="p-input" name="portion" maxlength="60" placeholder="{% translate '1 cup cooked (200 g)' %}" required></div>
+      <div class="p-field"><label for="fk">kcal</label><input id="fk" class="p-input" name="kcal" inputmode="numeric" required></div>
+      <div class="p-field"><label for="fo">{% translate "Note (optional)" %}</label><input id="fo" class="p-input" name="note" maxlength="200"></div>
+      <button class="p-btn p-btn-main">{% translate "Add with my name" %}</button>
+      <p class="small muted">{% translate "Your name shows on it as the nutritionist who checked it." %}</p>
+    </form>
+  {% endif %}
+{% endblock %}

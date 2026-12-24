@@ -14,13 +14,14 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.dateparse import parse_date
+from django.utils.dateparse import parse_date, parse_datetime
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.corporate import services
 from apps.corporate.models import (
     BillPayment,
+    CompanyTalk,
     Contract,
     ContractStatus,
     CorporateBill,
@@ -35,6 +36,11 @@ from apps.members.services import InvalidDetails
 
 EMPLOYEE_ERRORS = {
     ("note", "required"): _("Write what does not match, so the gym can correct it."),
+    ("starts_at", "required"): _("Choose the day and time of the talk."),
+    ("starts_at", "in_the_past"): _("The talk must be in the future."),
+    ("title", "required"): _("Give the talk a title."),
+    ("place", "required"): _("Say where it takes place."),
+    ("speaker", "required"): _("Say who is speaking."),
     ("full_name", "required"): _("Enter the employee's name."),
     ("phone", "invalid"): _("Enter a valid phone number."),
     ("phone", "already_listed"): _("Someone with this phone number is already on the list."),
@@ -738,3 +744,42 @@ def user_action(request, pk):
     except PermissionDenied:
         messages.error(request, _("Only the company's administrator changes logins."))
     return redirect("corporate:portal_users")
+
+
+# --- Nutrition talks for employees (decision 0052) ------------------------------
+
+
+@company_required
+@require_http_methods(["GET", "POST"])
+def talks(request):
+    """Plan a nutrition talk the company pays for; employees see it on their card."""
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "cancel":
+                talk = get_object_or_404(
+                    CompanyTalk.objects.filter(company=request.company),
+                    public_id=request.POST.get("talk"),
+                )
+                services.cancel_talk(by=request.officer, talk=talk)
+                messages.success(request, _("Talk cancelled. It is gone from employees' cards."))
+            else:
+                when = parse_datetime(request.POST.get("starts_at", "") or "")
+                if when is not None and timezone.is_naive(when):
+                    when = timezone.make_aware(when)
+                services.add_talk(
+                    by=request.officer,
+                    title=request.POST.get("title", ""),
+                    starts_at=when,
+                    place=request.POST.get("place", ""),
+                    speaker=request.POST.get("speaker", ""),
+                    details=request.POST.get("details", ""),
+                )
+                messages.success(request, _("Talk added. Your employees see it on their card."))
+        except InvalidDetails as problem:
+            messages.error(request, _error(problem))
+        return redirect("corporate:portal_talks")
+    return render(
+        request,
+        "corporate/portal_talks.html",
+        {"talks": services.upcoming_talks(request.company), "company": request.company},
+    )

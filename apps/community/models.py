@@ -58,6 +58,8 @@ class Profile(models.Model):
     posting_blocked = models.BooleanField(default=False)
     # "Hide my activity", like WhatsApp's last seen: hide yours and you cannot see others'.
     hide_activity = models.BooleanField(default=False)
+    # Opt-in: suggest people at the same gym who train at the same times (0052).
+    buddy_suggestions = models.BooleanField(default=False)
     removed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     last_feed_seen_at = models.DateTimeField(null=True, blank=True)
@@ -603,3 +605,50 @@ class ExpertCredential(models.Model):
 
     def __str__(self):
         return f"{self.person_id}: {self.profession} ({self.status})"
+
+
+class FoodItem(models.Model):
+    """
+    One Rwandan food with its energy, written and signed by a verified
+    nutritionist (decision 0052). Nobody else adds figures, so none are invented.
+    Withdrawn, never deleted, so what was shown stays explainable.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=80)
+    portion = models.CharField(max_length=60)  # "1 cup cooked (200 g)"
+    kcal = models.PositiveIntegerField()
+    note = models.CharField(max_length=200, blank=True)
+    signed_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    signed_at = models.DateTimeField(auto_now_add=True)
+    withdrawn_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+    def __str__(self):
+        return f"{self.name}: {self.kcal} kcal per {self.portion}"
+
+
+class NutritionQuestion(models.Model):
+    """
+    "Ask a nutritionist": a public question from someone in the community, and
+    the answer of a verified nutritionist. Shown by week once answered.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    asked_by = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="+")
+    question = models.CharField(max_length=300)
+    asked_at = models.DateTimeField(auto_now_add=True)
+    answer = models.TextField(blank=True, max_length=1500)
+    answered_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    answered_at = models.DateTimeField(null=True, blank=True)
+    hidden_at = models.DateTimeField(null=True, blank=True)  # removed by a nutritionist or staff
+
+    class Meta:
+        ordering = ["-asked_at"]
+
+    def __str__(self):
+        return self.question[:60]

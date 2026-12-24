@@ -26,6 +26,7 @@ from apps.community import (
     experts,
     images,
     moderation,
+    nutrition,
     posts,
     push,
     social,
@@ -33,7 +34,9 @@ from apps.community import (
 from apps.community import services as community
 from apps.community.models import (
     Crew,
+    FoodItem,
     Message,
+    NutritionQuestion,
     Post,
     PostKind,
     Profession,
@@ -869,6 +872,10 @@ def crew_detail(request, actor, public_id):
             error = _problem(problem)
         else:
             return redirect(_url(actor, "crew_detail", group.public_id))
+    people = social.people_in(group)
+    together = nutrition.trained_together(actor.profile, people, actor.gym)
+    for person in people:
+        person.together_days = together.get(person.person_id, 0)
     return show(
         request,
         actor,
@@ -876,7 +883,7 @@ def crew_detail(request, actor, public_id):
         tab="me",
         group=group,
         lines=social.chat(actor.profile, group),
-        people=social.people_in(group),
+        people=people,
         place=social.my_place(actor.profile, group),
         is_admin=group.admin_id == actor.profile.pk,
         crew_max=social.CREW_MAX,
@@ -1217,3 +1224,103 @@ def hide_activity(request, actor):
     competitions.set_hide_activity(actor.profile, request.POST.get("hide") == "1")
     messages.success(request, _("Saved."))
     return _back(request, actor, "me")
+
+
+# --- Food and people (decision 0052, ideas 1–4) ----------------------------------
+
+NUTRITION_ERRORS = {
+    ("question", "too_many"): _("You can ask two questions a week."),
+    ("question", "required"): _("Write your question."),
+    ("answer", "required"): _("Write the answer."),
+    ("answer", "already"): _("Someone already answered this one."),
+    ("kcal", "invalid"): _("Give the energy as a whole number of kcal."),
+}
+
+
+def _nutrition_problem(error: InvalidDetails) -> str:
+    return NUTRITION_ERRORS.get((error.field, error.reason)) or _problem(error)
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def foods(request, actor):
+    """Rwandan foods, each signed by the verified nutritionist who added it."""
+    expert = nutrition.is_nutritionist(actor.profile)
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "withdraw":
+                food = get_object_or_404(FoodItem, public_id=request.POST.get("food"))
+                nutrition.withdraw_food(actor.profile, food)
+            else:
+                nutrition.add_food(
+                    actor.profile,
+                    name=request.POST.get("name", ""),
+                    portion=request.POST.get("portion", ""),
+                    kcal=request.POST.get("kcal", ""),
+                    note=request.POST.get("note", ""),
+                )
+                messages.success(request, _("Added, with your name on it."))
+        except InvalidDetails as problem:
+            messages.error(request, _nutrition_problem(problem))
+        return redirect(_url(actor, "foods"))
+    query = request.GET.get("q", "")
+    return show(
+        request,
+        actor,
+        "community/foods.html",
+        tab="home",
+        foods=nutrition.foods(query),
+        query=query,
+        expert=expert,
+    )
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def ask_nutritionist(request, actor):
+    """Questions asked in public, answered by verified nutritionists."""
+    expert = nutrition.is_nutritionist(actor.profile)
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            if action == "ask":
+                nutrition.ask(actor.profile, request.POST.get("question", ""))
+                messages.success(request, _("Sent. A verified nutritionist answers here."))
+            elif action in ("answer", "hide"):
+                question = get_object_or_404(
+                    NutritionQuestion, public_id=request.POST.get("question_id")
+                )
+                if action == "answer":
+                    nutrition.answer(actor.profile, question, request.POST.get("answer", ""))
+                    messages.success(request, _("Answer published."))
+                else:
+                    nutrition.hide_question(actor.profile, question)
+        except InvalidDetails as problem:
+            messages.error(request, _nutrition_problem(problem))
+        return redirect(_url(actor, "ask_nutritionist"))
+    return show(
+        request,
+        actor,
+        "community/ask_nutritionist.html",
+        tab="home",
+        answered=nutrition.answered(),
+        waiting=nutrition.waiting() if expert else [],
+        mine=nutrition.mine_waiting(actor.profile),
+        expert=expert,
+    )
+
+
+@community_page
+@require_http_methods(["GET", "POST"])
+def buddies(request, actor):
+    """Gym-buddy suggestions: opt-in, same gym, from real check-in times."""
+    if request.method == "POST":
+        nutrition.set_buddy_suggestions(actor.profile, request.POST.get("on") == "yes")
+        return redirect(_url(actor, "buddies"))
+    return show(
+        request,
+        actor,
+        "community/buddies.html",
+        tab="me",
+        suggestions=nutrition.buddy_suggestions(actor.profile, actor.gym),
+    )

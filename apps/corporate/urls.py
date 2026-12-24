@@ -103,6 +103,7 @@ urlpatterns = [
         name="portal_visit_question",
     ),
     path("company/warnings/", portal.warning_list, name="portal_warnings"),
+    path("company/talks/", portal.talks, name="portal_talks"),
     path(
         "company/warnings/<uuid:public_id>/accept/",
         portal.warning_accept,

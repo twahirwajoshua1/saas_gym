@@ -100,7 +100,9 @@ member, the last one before the renewal gets the coins.
 
 Three kinds, all shown to members the same way: platform-wide (the coin rewards,
 the same everywhere); deals the platform negotiates that each gym owner joins or
-declines; and a gym's own deals (built). Offers, rewards and promotions can add
+declines (built 2026-12-24: Platform → Deals; owners answer in Members app
+settings; the latest answer counts and every answer is kept); and a gym's own
+deals (built). Offers, rewards and promotions can add
 up for a member (question 20).
 
 ## Members' email and sign-in

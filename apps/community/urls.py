@@ -63,6 +63,9 @@ PAGES = [
     ("leaderboards", "leaderboards/", views.leaderboards),
     ("hide_activity", "me/hide-activity/", views.hide_activity),
     ("request_answer", "messages/<str:username>/answer/", views.request_answer),
+    ("foods", "foods/", views.foods),
+    ("ask_nutritionist", "ask-a-nutritionist/", views.ask_nutritionist),
+    ("buddies", "gym-buddies/", views.buddies),
 ]
 
 PREFIXES = {

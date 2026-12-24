@@ -571,3 +571,28 @@ class BillVerification(GymOwnedModel):
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
     by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
     at = models.DateTimeField(auto_now_add=True)
+
+
+class CompanyTalk(models.Model):
+    """
+    A nutrition talk the company organises and pays for, for its employees
+    (decision 0052). The company arranges the speaker itself; the app only
+    tells employees when and where, on their card.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="+")
+    title = models.CharField(max_length=100)
+    starts_at = models.DateTimeField()
+    place = models.CharField(max_length=120)
+    speaker = models.CharField(max_length=120)
+    details = models.CharField(max_length=300, blank=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["starts_at"]
+
+    def __str__(self):
+        return self.title

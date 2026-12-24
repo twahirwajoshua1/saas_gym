@@ -1,0 +1,22 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'me' %}">← {% translate "Me" %}</a>
+  <h1>{% translate "Gym buddies" %}</h1>
+  <p class="muted small">{% translate "People at your gym who come at about the same time as you. Only people who switched this on are suggested, and only they see you. Nobody sees when you came." %}</p>
+  <form method="post" class="p-card row">{% csrf_token %}
+    {% if profile.buddy_suggestions %}
+      <span>{% translate "Suggestions are on." %}</span><button class="p-btn" name="on" value="no">{% translate "Switch off" %}</button>
+    {% else %}
+      <span>{% translate "Suggestions are off." %}</span><button class="p-btn p-btn-main" name="on" value="yes">{% translate "Switch on" %}</button>
+    {% endif %}
+  </form>
+  {% if profile.buddy_suggestions %}
+    {% for s in suggestions %}
+      <a class="p-card f-row" href="{% curl 'person' s.profile.username %}"><div class="f-main"><strong>@{{ s.profile.username }}</strong>
+        <span class="small muted">{% blocktranslate count n=s.days %}Came within an hour of you on {{ n }} day this month{% plural %}Came within an hour of you on {{ n }} days this month{% endblocktranslate %}</span></div><span class="p-invite-chev" aria-hidden="true">›</span></a>
+    {% empty %}
+      <div class="p-card"><p class="muted">{% translate "Nobody yet. Suggestions come from check-ins over the last 30 days, between people who both switched this on." %}</p></div>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

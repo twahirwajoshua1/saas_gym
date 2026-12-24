@@ -1,0 +1,30 @@
+{% extends "layouts/company.html" %}
+{% load i18n %}
+{% block title %}{% translate "Nutrition talks" %}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "Nutrition talks" %}</h1>
+    <p class="muted">{% translate "A talk your company organises and pays for, for example with a nutritionist. Your employees see it on their card. You arrange the speaker and the room yourselves." %}</p></div></div>
+
+  <section class="card stack"><h2>{% translate "Coming up" %}</h2>
+    {% for t in talks %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ t.title }}</strong>
+        <span class="small muted">{{ t.starts_at|date:"D j M Y, H:i" }} · {{ t.place }} · {{ t.speaker }}</span>
+        {% if t.details %}<span class="small">{{ t.details }}</span>{% endif %}</div>
+        <form method="post" class="item-actions">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="talk" value="{{ t.public_id }}"><button class="btn btn-small">{% translate "Cancel" %}</button></form></li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">{% translate "Nothing planned." %}</p>{% endfor %}
+  </section>
+
+  <form method="post" class="card form">{% csrf_token %}<input type="hidden" name="action" value="add">
+    <h2>{% translate "Plan a talk" %}</h2>
+    <div class="field"><label for="title">{% translate "Title" %}</label><input id="title" name="title" maxlength="100" required placeholder="{% translate 'Eating well at work' %}"></div>
+    <div class="form-row">
+      <div class="field"><label for="starts_at">{% translate "Day and time" %}</label><input id="starts_at" name="starts_at" type="datetime-local" required></div>
+      <div class="field"><label for="place">{% translate "Where" %}</label><input id="place" name="place" maxlength="120" required placeholder="{% translate 'Main meeting room, 3rd floor' %}"></div>
+    </div>
+    <div class="field"><label for="speaker">{% translate "Speaker" %}</label><input id="speaker" name="speaker" maxlength="120" required></div>
+    <div class="field"><label for="details">{% translate "Details" %} <span class="optional">({% translate "optional" %})</span></label><input id="details" name="details" maxlength="300"></div>
+    <div class="form-actions"><button class="btn btn-primary">{% translate "Add the talk" %}</button></div>
+  </form>
+{% endblock %}

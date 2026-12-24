@@ -115,6 +115,11 @@ urlpatterns = [
     ),
     path("gym/members-app/deals/add/", views.deal_add, name="deal_add"),
     path("gym/members-app/deals/<uuid:public_id>/stop/", views.deal_stop, name="deal_stop"),
+    path(
+        "gym/members-app/platform-deals/<uuid:public_id>/",
+        views.platform_deal_answer,
+        name="platform_deal_answer",
+    ),
     path("gym/members-app/new-code/", views.new_print_code, name="new_print_code"),
     path("gym/members-app/wall-card/<uuid:branch_id>/", views.wall_card, name="wall_card"),
     path("gym/members/<uuid:public_id>/photo/upload/", views.photo_upload, name="photo_upload"),

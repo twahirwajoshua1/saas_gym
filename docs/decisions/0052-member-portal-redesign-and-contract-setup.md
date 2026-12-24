@@ -64,3 +64,11 @@ the code; where it disagreed with earlier decisions, Joshua chose below.
 4. A "trained together" mark when crew members check in within 30 minutes.
 5. Company-sponsored nutrition talks for employees.
 6. Gyms invite the nutritionists they work with (part of question 37).
+
+Built 2026-12-24: ideas 1–5. Foods and answers come only from people with an
+approved nutritionist badge, each signed with their name. Buddy suggestions need
+both people to switch them on, use only the same gym's check-ins, and never show
+times. "Trained together" marks crew mates who checked in within 30 minutes at
+the same branch (last 30 days). Talks are planned by the company officer and
+shown on employees' cards. Idea 6 waits for question 37 (how an expert without
+a gym gets an account).

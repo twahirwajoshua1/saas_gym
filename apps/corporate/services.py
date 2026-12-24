@@ -40,6 +40,7 @@ from apps.corporate.models import (
     CompanyLogEntry,
     CompanyOfficer,
     CompanyRequest,
+    CompanyTalk,
     Contract,
     ContractPrice,
     ContractRevision,
@@ -1333,6 +1334,53 @@ def verify_bill(*, by: CompanyOfficer, bill: CorporateBill) -> BillVerification:
         f"Bill {bill.number} from {bill.gym.name} marked Verified",
     )
     return done
+
+
+# --- Nutrition talks for employees (decision 0052) ------------------------------
+
+
+def upcoming_talks(company: Company, now=None):
+    now = now or timezone.now()
+    return CompanyTalk.objects.filter(
+        company=company, cancelled_at__isnull=True, starts_at__gte=now - timedelta(hours=2)
+    )
+
+
+@transaction.atomic
+def add_talk(
+    *, by: CompanyOfficer, title: str, starts_at, place: str, speaker: str, details: str = ""
+) -> CompanyTalk:
+    _require_officer(by)
+    if starts_at is None:
+        raise InvalidDetails("starts_at", "required")
+    if starts_at < timezone.now():
+        raise InvalidDetails("starts_at", "in_the_past")
+    values = {}
+    for name, value, longest, needed in (
+        ("title", title, 100, True),
+        ("place", place, 120, True),
+        ("speaker", speaker, 120, True),
+        ("details", details, 300, False),
+    ):
+        value = _clean(value)
+        if needed and not value:
+            raise InvalidDetails(name, "required")
+        values[name] = value[:longest]
+    talk = CompanyTalk.objects.create(
+        company=by.company, starts_at=starts_at, created_by=by.person, **values
+    )
+    log(by.company, by.person, "talk.added", f"Talk planned: {talk.title}")
+    return talk
+
+
+@transaction.atomic
+def cancel_talk(*, by: CompanyOfficer, talk: CompanyTalk) -> None:
+    _require_officer(by)
+    if talk.company_id != by.company_id:
+        raise PermissionDenied
+    talk.cancelled_at = timezone.now()
+    talk.save(update_fields=["cancelled_at"])
+    log(by.company, by.person, "talk.cancelled", f"Talk cancelled: {talk.title}")
 
 
 # --- The employee's card ------------------------------------------------------

@@ -66,6 +66,19 @@
         <div class="form-actions"><button class="btn btn-small btn-primary" type="submit">{% translate "Add the deal" %}</button></div>
       </form>
       <p class="small muted">{% translate "The system does not talk to the partner or check the code. Members show it, the partner decides." %}</p>
+      {% if platform_deals %}
+        <h3>{% translate "Deals the platform agreed for every gym" %}</h3>
+        <p class="small muted">{% translate "Join one and your members with an active membership see it beside your own deals. You can change your mind at any time." %}</p>
+        {% for deal in platform_deals %}
+          <form method="post" action="{% url 'memberapp:platform_deal_answer' deal.public_id %}" class="row-line">{% csrf_token %}
+            <div><strong>{{ deal.partner }}: {{ deal.title }}</strong>
+              <div class="small muted">{% if deal.details %}{{ deal.details }} · {% endif %}{% if deal.valid_until %}{% blocktranslate with day=deal.valid_until|date:"j M Y" %}until {{ day }}{% endblocktranslate %}{% else %}{% translate "no end date" %}{% endif %}
+                · {% if deal.answer is True %}<span class="badge badge-on">{% translate "Joined" %}</span>{% elif deal.answer is False %}<span class="badge badge-off">{% translate "Declined" %}</span>{% else %}<span class="badge badge-warn">{% translate "Not answered" %}</span>{% endif %}</div></div>
+            {% if deal.answer is not True %}<button class="btn btn-small btn-primary" name="join" value="yes">{% translate "Join" %}</button>{% endif %}
+            {% if deal.answer is not False %}<button class="btn btn-small" name="join" value="no">{% translate "Decline" %}</button>{% endif %}
+          </form>
+        {% endfor %}
+      {% endif %}
     </div>
   </details>
   <details class="card fold">

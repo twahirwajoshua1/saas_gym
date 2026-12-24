@@ -62,7 +62,7 @@
   <section class="o-section"><h2 class="o-head">{% translate "Special deals" %}</h2>
     {% for d in deals %}
       <div class="p-card o-row"><span class="p-icon-chip-blue">{% icon "card" 18 %}</span>
-        <div class="o-text"><span class="o-from">{{ d.partner }}</span><strong>{{ d.title }}</strong>
+        <div class="o-text"><span class="o-from">{{ d.partner }}{% if d.from_platform %} · {% translate "for members of every gym that joined" %}{% endif %}</span><strong>{{ d.title }}</strong>
           {% if d.details %}<span>{{ d.details }}</span>{% endif %}
           {% if d.code %}<span>{% translate "Show this code:" %} <b class="o-code">{{ d.code }}</b></span>{% endif %}
           {% if d.valid_until %}<span>{% blocktranslate with day=d.valid_until|date:"j M Y" %}Until {{ day }}{% endblocktranslate %}</span>{% endif %}</div></div>

@@ -1003,3 +1003,43 @@ class MemberDeal(GymOwnedModel):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+
+
+class PlatformDeal(models.Model):
+    """
+    A deal the platform team negotiates with a partner for every gym (decision
+    0053), for example a fair price on chicken from a farm. Each gym owner joins
+    or declines it; members of a gym that joined see it with the gym's own deals.
+    The system shows it; it does not talk to the partner or check codes.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    partner = models.CharField(max_length=80)
+    title = models.CharField(max_length=100)
+    details = models.CharField(max_length=300, blank=True)
+    code = models.CharField(max_length=30, blank=True)
+    valid_until = models.DateField(null=True, blank=True)
+    stopped_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.partner}: {self.title}"
+
+
+class PlatformDealChoice(GymOwnedModel):
+    """One gym's answer to a platform deal. The latest answer counts; all are kept."""
+
+    deal = models.ForeignKey(PlatformDeal, on_delete=models.PROTECT, related_name="choices")
+    joined = models.BooleanField()
+    decided_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-decided_at", "-id"]
+
+    def __str__(self):
+        return f"{self.deal_id}: {'joined' if self.joined else 'declined'}"

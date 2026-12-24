@@ -1,0 +1,31 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Deals · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Partner deals for every gym</h1>
+    <p class="muted">A deal you agreed with a partner (a fair price on chicken, a shop discount). Each gym owner joins or declines it in their settings; members of gyms that joined see it with an active membership. The system shows the deal; it does not talk to the partner or check codes.</p></div></div>
+
+  <form method="post" class="card form">{% csrf_token %}
+    <h2>Add a deal</h2>
+    <div class="form-row">
+      <div class="field"><label for="partner">Who it is from</label><input id="partner" name="partner" maxlength="80" required></div>
+      <div class="field"><label for="title">What members get</label><input id="title" name="title" maxlength="100" required></div>
+    </div>
+    <div class="field"><label for="details">Details <span class="optional">(optional)</span></label><input id="details" name="details" maxlength="300"></div>
+    <div class="form-row">
+      <div class="field"><label for="code">Code to show <span class="optional">(optional)</span></label><input id="code" name="code" maxlength="30"></div>
+      <div class="field"><label for="valid_until">Last day <span class="optional">(optional)</span></label><input id="valid_until" name="valid_until" type="date"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary">Add</button></div>
+  </form>
+
+  <section class="card stack"><h2>Deals</h2>
+    {% for d in deals %}
+      {% if forloop.first %}<ul class="item-list">{% endif %}
+      <li><div class="item-main"><strong>{{ d.partner }}: {{ d.title }}</strong>
+        <span class="small muted">{{ d.joined }} gym{{ d.joined|pluralize }} joined · {{ d.declined }} declined{% if d.valid_until %} · until {{ d.valid_until|date:"j M Y" }}{% endif %}</span></div>
+        {% if d.stopped_at %}<span class="badge badge-off">Stopped</span>
+        {% else %}<form method="post" class="item-actions">{% csrf_token %}<input type="hidden" name="action" value="stop"><input type="hidden" name="deal" value="{{ d.public_id }}"><button class="btn btn-small">Stop</button></form>{% endif %}</li>
+      {% if forloop.last %}</ul>{% endif %}
+    {% empty %}<p class="muted">None yet.</p>{% endfor %}
+  </section>
+{% endblock %}

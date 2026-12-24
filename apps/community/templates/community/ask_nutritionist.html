@@ -1,0 +1,41 @@
+{% extends "community/base.html" %}
+{% load i18n community %}
+{% block content %}
+  <a class="back-link" href="{% curl 'home' %}">← {% translate "Community" %}</a>
+  <h1>{% translate "Ask a nutritionist" %}</h1>
+  <p class="muted small">{% translate "Questions about food, asked in public and answered by verified nutritionists. General advice, not a diagnosis: for a health problem, see a doctor." %}</p>
+
+  {% if can_take_part and not expert %}
+    <form method="post" class="p-card stack-sm">{% csrf_token %}<input type="hidden" name="action" value="ask">
+      <label class="p-label" for="q">{% translate "Your question" %}</label>
+      <textarea id="q" class="p-input" name="question" maxlength="300" rows="3" required placeholder="{% translate 'Is ubugali a good meal before training?' %}"></textarea>
+      <button class="p-btn p-btn-main">{% translate "Ask" %}</button>
+      <p class="small muted">{% translate "Everyone sees the question and the answer, with your username. Two questions a week." %}</p>
+    </form>
+  {% endif %}
+  {% for q in mine %}<div class="p-card"><p class="small muted">{% translate "Waiting for an answer" %}</p><p>{{ q.question }}</p></div>{% endfor %}
+
+  {% if expert %}
+    <h2>{% translate "Waiting for you" %}</h2>
+    {% for q in waiting %}
+      <form method="post" class="p-card stack-sm">{% csrf_token %}<input type="hidden" name="question_id" value="{{ q.public_id }}">
+        <p><strong>@{{ q.asked_by.username }}</strong> · <span class="small muted">{{ q.asked_at|date:"j M" }}</span></p><p>{{ q.question }}</p>
+        <textarea class="p-input" name="answer" maxlength="1500" rows="4" aria-label="{% translate 'Your answer' %}"></textarea>
+        <div class="row"><button class="p-btn p-btn-main" name="action" value="answer">{% translate "Publish the answer" %}</button>
+          <button class="p-link" name="action" value="hide">{% translate "Remove: not about food" %}</button></div>
+      </form>
+    {% empty %}<p class="muted">{% translate "No questions waiting." %}</p>{% endfor %}
+  {% endif %}
+
+  <h2>{% translate "Answered" %}</h2>
+  {% regroup answered by answered_at|date:"W Y" as weeks %}
+  {% for week in weeks %}
+    <p class="small muted">{% blocktranslate with d=week.list.0.answered_at|date:"j M Y" %}Week of {{ d }}{% endblocktranslate %}</p>
+    {% for q in week.list %}
+      <div class="p-card stack-sm"><p><strong>{{ q.question }}</strong></p>
+        <p class="small muted">@{{ q.asked_by.username }}</p>
+        <p>{{ q.answer|linebreaksbr }}</p>
+        <p class="small muted">✓ {% blocktranslate with n=q.answered_by.full_name %}{{ n }}, verified nutritionist{% endblocktranslate %}</p></div>
+    {% endfor %}
+  {% empty %}<div class="p-card"><p class="muted">{% translate "No answers yet." %}</p></div>{% endfor %}
+{% endblock %}

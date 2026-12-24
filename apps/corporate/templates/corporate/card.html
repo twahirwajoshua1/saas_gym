@@ -35,6 +35,11 @@
           <section class="card"><div class="row"><span class="logo" style="background:var(--ink)">{{ league.0.rank }}</span><div class="grow"><strong>{% blocktranslate with c=employee.company.name n=league.0.rank %}{{ c }} is number {{ n }} this month{% endblocktranslate %}</strong><div class="small muted">{% blocktranslate with p=league.0.percent %}{{ p }}% of colleagues came 4+ times{% endblocktranslate %}{% if league.1 and league.1.0.company_id != league.0.company_id %} · {% blocktranslate with name=league.1.0.name %}{{ name }} leads{% endblocktranslate %}{% endif %}</div></div></div></section>
         {% endif %}
 
+        {% if talks %}
+          <section class="card stack"><h2>{% translate "Nutrition talks from your company" %}</h2>
+            {% for t in talks %}<p><strong>{{ t.title }}</strong><br><span class="small muted">{{ t.starts_at|date:"D j M, H:i" }} · {{ t.place }} · {{ t.speaker }}</span>{% if t.details %}<br><span class="small">{{ t.details }}</span>{% endif %}</p>{% endfor %}
+          </section>
+        {% endif %}
         {% if recent %}
           <section class="card stack"><div class="spread"><h2>{% translate "Your recent visits" %}</h2><span class="small muted">{% blocktranslate count n=month_visits %}{{ n }} this month{% plural %}{{ n }} this month{% endblocktranslate %}</span></div>
             <ul class="item-list">{% for v in recent %}<li><div class="item-main"><strong>{{ v.gym.name }}</strong><span class="small muted">{{ v.checked_in_on|date:"j M" }} {{ v.checked_in_at|time:"H:i" }} · {% for a in v.activities.all %}{% if not a.cancelled_at %}{{ a.service_name }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</span></div></li>{% endfor %}</ul>

@@ -21,6 +21,8 @@ from apps.community import experts, moderation
 from apps.corporate import services as corporate
 from apps.corporate.models import Company, CompanyOfficer, CompanyRequest, Contract
 from apps.gyms.models import Branch, Gym
+from apps.members import portal as member_portal
+from apps.members.models import PlatformDeal
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
 from apps.platformadmin import jobs, services
@@ -171,6 +173,36 @@ def rewards(request):
             "claims": coin_services.claims_for_platform(),
         },
     )
+
+
+@platform_staff_required
+def deals(request):
+    """Deals agreed with partners for every gym; each gym owner joins or declines."""
+    if request.method == "POST":
+        try:
+            if request.POST.get("action") == "stop":
+                deal = get_object_or_404(PlatformDeal, public_id=request.POST.get("deal"))
+                member_portal.stop_platform_deal(user=request.user, deal=deal)
+                messages.success(request, f"Stopped: {deal.partner}.")
+            else:
+                until = request.POST.get("valid_until") or None
+                member_portal.create_platform_deal(
+                    user=request.user,
+                    partner=request.POST.get("partner", ""),
+                    title=request.POST.get("title", ""),
+                    details=request.POST.get("details", ""),
+                    code=request.POST.get("code", ""),
+                    valid_until=date.fromisoformat(until) if until else None,
+                )
+                messages.success(request, "Added. Gym owners see it in their settings.")
+        except (InvalidDetails, ValueError):
+            messages.error(request, "Fill in who it is from and what members get; dates ahead.")
+        return redirect("platformadmin:deals")
+    counts = member_portal.platform_deal_counts()
+    rows = list(PlatformDeal.objects.all())
+    for deal in rows:
+        deal.joined, deal.declined = counts.get(deal.id, (0, 0))
+    return render(request, "platformadmin/deals.html", {"deals": rows})
 
 
 @platform_staff_required

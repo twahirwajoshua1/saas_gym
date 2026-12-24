@@ -29,6 +29,8 @@ from apps.members.models import (
     MemberPhoto,
     PaymentNotice,
     PhoneChangeRequest,
+    PlatformDeal,
+    PlatformDealChoice,
     PortalSettings,
     Reward,
     RewardKind,
@@ -557,6 +559,92 @@ def deals_for_owner(gym: Gym):
     return list(_live_deals(gym))
 
 
+# --- Deals the platform negotiates, which each gym joins or declines (0053) ----
+
+
+def _live_platform_deals():
+    today = timezone.localdate()
+    return PlatformDeal.objects.filter(stopped_at__isnull=True).filter(
+        models.Q(valid_until__isnull=True) | models.Q(valid_until__gte=today)
+    )
+
+
+def platform_deal_answers(gym: Gym) -> dict[int, bool]:
+    """{deal id: joined?} from the gym's latest answer to each deal."""
+    answers = {}
+    for choice in PlatformDealChoice.objects.for_gym(gym).order_by("decided_at", "id"):
+        answers[choice.deal_id] = choice.joined
+    return answers
+
+
+def platform_deals_for_owner(gym: Gym) -> list:
+    """Every live platform deal, each with `.answer`: True, False or None (not answered)."""
+    answers = platform_deal_answers(gym)
+    deals = list(_live_platform_deals())
+    for deal in deals:
+        deal.answer = answers.get(deal.id)
+    return deals
+
+
+def answer_platform_deal(*, by: StaffAssignment, public_id, join: bool) -> PlatformDealChoice:
+    """The owner joins or declines a platform deal for the gym's members."""
+    require_role(by, OWNER_ONLY)
+    deal = _live_platform_deals().filter(public_id=public_id).first()
+    if deal is None:
+        raise InvalidDetails("deal", "unknown")
+    choice = PlatformDealChoice.objects.create(
+        gym=by.gym, deal=deal, joined=join, decided_by=by.person
+    )
+    audit.record(
+        action="deal.platform_joined" if join else "deal.platform_declined",
+        summary=f"Platform deal from {deal.partner} {'joined' if join else 'declined'}",
+        gym=by.gym,
+        actor=by.person,
+        target=deal,
+    )
+    return choice
+
+
+def _require_platform(user) -> None:
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        raise PermissionDenied("Only the platform team can do this.")
+
+
+def create_platform_deal(
+    *, user, partner: str, title: str, details: str = "", code: str = "", valid_until=None
+) -> PlatformDeal:
+    _require_platform(user)
+    if valid_until is not None and valid_until < timezone.localdate():
+        raise InvalidDetails("valid_until", "in_the_past")
+    return PlatformDeal.objects.create(
+        partner=_clean_line(partner, "partner", 80),
+        title=_clean_line(title, "title", 100),
+        details=_clean_line(details, "details", 300, required=False),
+        code=_clean_line(code, "code", 30, required=False),
+        valid_until=valid_until,
+        created_by=user.person,
+    )
+
+
+def stop_platform_deal(*, user, deal: PlatformDeal) -> None:
+    _require_platform(user)
+    if deal.stopped_at is None:
+        deal.stopped_at = timezone.now()
+        deal.save(update_fields=["stopped_at"])
+
+
+def platform_deal_counts() -> dict[int, tuple[int, int]]:
+    """For the platform page: {deal id: (gyms joined, gyms declined)}, latest answers."""
+    latest = {}
+    for choice in PlatformDealChoice.objects.order_by("decided_at", "id"):
+        latest[(choice.deal_id, choice.gym_id)] = choice.joined
+    counts = {}
+    for (deal_id, _gym), joined in latest.items():
+        yes, no = counts.get(deal_id, (0, 0))
+        counts[deal_id] = (yes + 1, no) if joined else (yes, no + 1)
+    return counts
+
+
 def deals_for_member(member: Member) -> list:
     """
     The partner deals this member may see: none unless they have a membership
@@ -568,7 +656,11 @@ def deals_for_member(member: Member) -> list:
 
     if services.current_membership(member) is None:
         return []
-    return list(_live_deals(member.gym))
+    answers = platform_deal_answers(member.gym)
+    joined = [d for d in _live_platform_deals() if answers.get(d.id)]
+    for deal in joined:
+        deal.from_platform = True
+    return list(_live_deals(member.gym)) + joined
 
 
 def photo_of(member: Member) -> bytes | None:

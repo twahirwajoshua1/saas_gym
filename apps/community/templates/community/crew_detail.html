@@ -20,7 +20,8 @@
   <div class="p-card">
     <h2>{% translate "People" %}</h2>
     <ul class="p-list">{% for p in people %}
-      <li><span><a href="{% curl 'person' p.username %}"><strong>@{{ p.username }}</strong></a>{% if p.pk == group.admin_id %} <span class="p-chip">{% translate "Admin" %}</span>{% endif %}</span>
+      <li><span><a href="{% curl 'person' p.username %}"><strong>@{{ p.username }}</strong></a>{% if p.pk == group.admin_id %} <span class="p-chip">{% translate "Admin" %}</span>{% endif %}
+        {% if p.together_days %}<span class="p-chip p-chip-ok" title="{% translate 'Checked in within 30 minutes of you, at the same branch' %}">{% blocktranslate count n=p.together_days %}Trained together {{ n }} day{% plural %}Trained together {{ n }} days{% endblocktranslate %}</span>{% endif %}</span>
         {% if is_admin and p.pk != profile.pk %}
           <form method="post" action="{% curl 'crew_remove' group.public_id p.username %}" class="c-inline">{% csrf_token %}<button class="p-link" type="submit">{% translate "Remove" %}</button></form>
         {% endif %}</li>

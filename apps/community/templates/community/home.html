@@ -22,6 +22,9 @@
     <a class="p-btn" href="{% curl 'meetup_new' %}">{% translate "Plan a meet-up" %}</a>
   {% endif %}
   <a class="p-btn" href="{% curl 'leaderboards' %}">{% translate "Leaderboards" %}</a>
+  <a class="p-btn" href="{% curl 'foods' %}">{% translate "Rwandan foods" %}</a>
+  <a class="p-btn" href="{% curl 'ask_nutritionist' %}">{% translate "Ask a nutritionist" %}</a>
+  {% if ck != "s" %}<a class="p-btn" href="{% curl 'buddies' %}">{% translate "Gym buddies" %}</a>{% endif %}
   {% if profile.is_trainer %}<a class="p-btn" href="{% curl 'witness_list' %}">{% translate "Asked to witness" %}</a>{% endif %}
   {% for card in cards %}{% include "community/_post.html" %}
   {% empty %}
