@@ -21,6 +21,11 @@ urlpatterns = [
         name="contract_prices",
     ),
     path("gym/companies/contracts/<uuid:public_id>/bill/", views.bill_issue, name="bill_issue"),
+    path(
+        "gym/companies/contracts/<uuid:public_id>/bill-check/",
+        views.bill_check,
+        name="bill_check",
+    ),
     path("gym/companies/desk/", views.desk, name="desk"),
     path("gym/companies/desk/<uuid:public_id>/", views.desk_check_in, name="desk_check_in"),
     path("gym/companies/visits/", views.visit_list, name="visit_list"),

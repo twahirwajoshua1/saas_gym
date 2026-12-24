@@ -2133,8 +2133,61 @@ def months_to_bill(contract: Contract, today: date) -> list[date]:
     return months
 
 
+@dataclass
+class BillPreview:
+    contract: Contract
+    month: date
+    activities: list
+    credits: list
+
+    @property
+    def total_rwf(self) -> int:
+        return sum(a.price_rwf for a in self.activities) - sum(
+            c.original_line.amount_rwf for c in self.credits
+        )
+
+
+def bill_preview(contract: Contract, month: date) -> BillPreview:
+    """
+    What the bill for a month would hold, without writing anything (question 35:
+    a person checks every company bill before it is issued, then taps Issue).
+    """
+    _start, end = month_bounds(month)
+    credits = list(
+        Credit.objects.filter(contract=contract, bill_line__isnull=True).select_related(
+            "original_line"
+        )
+    )
+    activities = list(billable_activities(contract, end).order_by("visit__checked_in_at"))
+    return BillPreview(contract=contract, month=month, activities=activities, credits=credits)
+
+
+def bills_ready(gym: Gym, today: date | None = None) -> list[tuple[Contract, date]]:
+    """Months that have ended and have something to bill, waiting for a person to check."""
+    today = today or timezone.localdate()
+    ready = []
+    for contract in (
+        Contract.objects.for_gym(gym)
+        .filter(status=ContractStatus.APPROVED)
+        .select_related("company")
+    ):
+        billed = set(
+            CorporateBill.objects.filter(contract=contract).values_list("period_start", flat=True)
+        )
+        for month in months_to_bill(contract, today):
+            if (
+                month not in billed
+                and billable_activities(contract, month_bounds(month)[1]).exists()
+            ):
+                ready.append((contract, month))
+    return ready
+
+
 def issue_due_bills(today: date | None = None) -> list[CorporateBill]:
-    """Issue every bill that is due. Run each evening (the bill comes on the last day)."""
+    """
+    Issue every bill that is due, with no person checking. Only the sample data
+    uses this now: real bills are checked and issued by the gym (question 35).
+    """
     today = today or timezone.localdate()
     issued = []
     contracts = Contract.objects.filter(status=ContractStatus.APPROVED).select_related(

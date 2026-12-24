@@ -549,23 +549,7 @@ def warning_settle(request, public_id):
 
 @corporate_gym(*MANAGER_ROLES)
 def bill_list(request):
-    today = timezone.localdate()
-    # Months that have ended (or end today) and could still be billed by hand.
-    ready = []
-    for contract in (
-        Contract.objects.for_gym(request.gym)
-        .filter(status=ContractStatus.APPROVED)
-        .select_related("company")
-    ):
-        billed = set(
-            CorporateBill.objects.filter(contract=contract).values_list("period_start", flat=True)
-        )
-        for month in services.months_to_bill(contract, today):
-            if (
-                month not in billed
-                and services.billable_activities(contract, services.month_bounds(month)[1]).exists()
-            ):
-                ready.append((contract, month))
+    ready = services.bills_ready(request.gym)
     return render(
         request,
         "corporate/gym_bills.html",
@@ -574,6 +558,21 @@ def bill_list(request):
             "ready": ready,
             "reports": services.open_reports_for_gym(request.gym),
         },
+    )
+
+
+@corporate_gym(*MANAGER_ROLES)
+def bill_check(request, public_id):
+    """Every line a month's bill would hold, for an owner or manager to check before issuing."""
+    contract = _contract(request, public_id)
+    month = parse_date(request.GET.get("month", ""))
+    if month is None:
+        raise PermissionDenied("No month given.")
+    month = month.replace(day=1)
+    return render(
+        request,
+        "corporate/bill_check.html",
+        {"preview": services.bill_preview(contract, month), "contract": contract, "month": month},
     )
 
 

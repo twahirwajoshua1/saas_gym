@@ -126,7 +126,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     who follow each other. The community has no member-to-member follow, only following
     coaches and gyms, so it was built as: somebody you already share a crew with. Is
     that right, or should members be able to follow each other?
-35. **Should the nightly job also issue the corporate bills?** **DECIDED 2026-12-24 (0053): never automatic; a person checks the bill before issuing it.** The command
+35. **Should the nightly job also issue the corporate bills?** **DECIDED 2026-12-24 (0053): never automatic; a person checks the bill before issuing it. BUILT: the evening command only lists ready bills; Companies > Bills > Check and issue shows every line first.** The command
     `issue_corporate_bills` already exists and is safe to run twice (a bill is issued once),
     but it creates money documents, so it is not in the nightly job. Joshua decides whether
     it joins the same nightly run, or is scheduled on its own.

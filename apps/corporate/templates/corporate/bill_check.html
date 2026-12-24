@@ -1,0 +1,34 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Check the bill" %} · {{ contract.company.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'corporate:bill_list' %}">← {% translate "Bills" %}</a>
+  <div class="page-head"><div>
+    <h1>{% blocktranslate with c=contract.company.name m=month|date:"F Y" %}{{ c }}: {{ m }}{% endblocktranslate %}</h1>
+    <p class="muted">{% translate "Check every line. When it is right, issue it: the bill is then fixed and the company sees it. Nothing has been written yet." %}</p>
+  </div></div>
+
+  <div class="card stack">
+    {% if preview.activities or preview.credits %}
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>{% translate "Day" %}</th><th>{% translate "Employee" %}</th><th>{% translate "Branch" %}</th><th>{% translate "Service" %}</th><th class="num">{% translate "Amount" %}</th></tr></thead>
+        <tbody>
+          {% for a in preview.activities %}
+            <tr><td>{{ a.visit.checked_in_on|date:"j M" }}</td><td>{{ a.visit.employee.full_name }}</td><td>{{ a.visit.branch.name }}</td><td>{{ a.service_name }}</td><td class="num">{{ a.price_rwf|rwf }}</td></tr>
+          {% endfor %}
+          {% for c in preview.credits %}
+            <tr><td>{{ c.original_line.visit_date|date:"j M" }}</td><td>{{ c.original_line.employee_name }}</td><td>{{ c.original_line.branch_name }}</td><td>{% translate "Credit:" %} {{ c.original_line.service_name }}</td><td class="num">−{{ c.original_line.amount_rwf|rwf }}</td></tr>
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><th colspan="4">{% translate "Total" %}</th><th class="num">{{ preview.total_rwf|rwf }}</th></tr></tfoot>
+      </table></div>
+      <p class="small muted">{% translate "Visits with an open warning are left out until it is settled." %}</p>
+      <form method="post" action="{% url 'corporate:bill_issue' contract.public_id %}">{% csrf_token %}
+        <input type="hidden" name="month" value="{{ month|date:'Y-m-d' }}">
+        <button class="btn btn-primary">{% blocktranslate with t=preview.total_rwf|rwf %}It is right: issue the bill ({{ t }}){% endblocktranslate %}</button>
+      </form>
+    {% else %}
+      <p class="muted">{% translate "Nothing to bill for this month." %}</p>
+    {% endif %}
+  </div>
+{% endblock %}

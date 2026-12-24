@@ -1,11 +1,11 @@
 <#
-Issues the monthly corporate bills that are due. Run every evening at 23:30.
+Lists the monthly company bills ready for the gym to check (since 2026-12-24 a
+person checks and issues every bill; question 35). Run every evening at 23:30.
 
     powershell -NoProfile -ExecutionPolicy Bypass -File C:\gymos\app\scripts\windows\issue-corporate-bills.ps1
 
-On the last day of a month it issues that month's bills; any day after, it
-catches up on bills not issued yet. Running it twice does no harm: a bill is
-issued once. Uses the project's own Python (.venv), never the system one.
+It issues nothing; the log shows which bills are waiting. Uses the project's
+own Python (.venv), never the system one.
 #>
 param(
     [string]$LogDir = "C:\gymos\logs",

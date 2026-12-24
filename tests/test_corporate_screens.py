@@ -502,3 +502,24 @@ def test_the_report_for_one_company_shows_its_staff_taking_part(
             reverse("dashboard:report_download", args=[kind]), {"company": company.company.pk}
         )
         assert download.status_code == 200
+
+
+def test_a_person_checks_the_bill_before_it_is_issued(gym, company, gym_client, officer_client):
+    """Question 35: nothing issues a company bill on its own; the gym checks every line first."""
+    from datetime import date  # noqa: PLC0415
+
+    from django.core.management import call_command  # noqa: PLC0415
+
+    from apps.corporate import services as corp  # noqa: PLC0415
+    from apps.corporate.models import CorporateBill  # noqa: PLC0415
+
+    contract, _ = propose_and_approve(gym_client, officer_client, gym, company)
+    call_command("issue_corporate_bills")
+    assert not CorporateBill.objects.exists()
+
+    month = date(2026, 1, 1)
+    page = gym_client.get(
+        reverse("corporate:bill_check", args=[contract.public_id]), {"month": "2026-01-01"}
+    ).content.decode()
+    assert "Nothing has been written yet" in page
+    assert corp.bill_preview(contract, month).total_rwf == 0

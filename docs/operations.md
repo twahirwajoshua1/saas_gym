@@ -90,6 +90,6 @@ Run this every evening, for example at 23:30 Kigali time:
 python manage.py issue_corporate_bills
 ```
 
-On the last day of a month it issues that month's bill for every company
-contract; on later days it catches up on anything missed. Running it twice
-does no harm.
+Since 2026-12-24 it issues nothing (question 35): it lists the bills ready
+for a person to check. An owner or manager opens Companies > Bills, taps
+"Check and issue", reads every line and issues the bill.

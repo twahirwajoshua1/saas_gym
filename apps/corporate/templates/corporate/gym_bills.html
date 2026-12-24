@@ -38,15 +38,13 @@
 
   {% if ready %}
     <div class="card stack">
-      <h2>{% translate "Ready to issue" %}</h2>
+      <h2>{% translate "Ready to check" %}</h2>
+      <p class="small muted">{% translate "A month has ended. Check every line, then issue the bill. Nothing is sent to the company until you do." %}</p>
       <ul class="item-list">
         {% for contract, month in ready %}
           <li>
             <div class="item-main"><strong>{{ contract.company.name }}</strong><span class="muted small">{{ month|date:"F Y" }}</span></div>
-            <form method="post" action="{% url 'corporate:bill_issue' contract.public_id %}" class="inline-form">
-              {% csrf_token %}<input type="hidden" name="month" value="{{ month|date:'Y-m-d' }}">
-              <button type="submit" class="btn btn-small btn-primary">{% translate "Issue bill" %}</button>
-            </form>
+            <a class="btn btn-small btn-primary" href="{% url 'corporate:bill_check' contract.public_id %}?month={{ month|date:'Y-m-d' }}">{% translate "Check and issue" %}</a>
           </li>
         {% endfor %}
       </ul>

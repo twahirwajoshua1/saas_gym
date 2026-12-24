@@ -1,9 +1,10 @@
 """
-Issue the monthly corporate bills that are due.
+List the monthly company bills that are ready for a person to check.
 
-Run it every evening (for example at 23:30). On the last day of a month it
-issues that month's bills; any day after, it catches up on bills not issued
-yet. Running it twice does no harm: a bill is issued once.
+Bills are no longer issued automatically (question 35, decided 2026-12-24): an
+owner or manager opens Companies > Bills, checks every line and taps Issue.
+This command, still run every evening, only says which bills are waiting, for
+the log. It never issues anything.
 
     python manage.py issue_corporate_bills
 """
@@ -11,16 +12,18 @@ yet. Running it twice does no harm: a bill is issued once.
 from django.core.management.base import BaseCommand
 
 from apps.corporate import services
+from apps.gyms.models import Gym
 
 
 class Command(BaseCommand):
-    help = "Issue the monthly corporate bills that are due."
+    help = "List the company bills ready for a person to check (issues nothing)."
 
     def handle(self, *args, **options):
-        bills = services.issue_due_bills()
-        for bill in bills:
-            self.stdout.write(
-                f"{bill.display_number}  {bill.gym.name} -> {bill.company.name}  "
-                f"{bill.total_rwf:,} RWF"
-            )
-        self.stdout.write(self.style.SUCCESS(f"{len(bills)} bill(s) issued."))
+        waiting = 0
+        for gym in Gym.objects.filter(is_active=True):
+            for contract, month in services.bills_ready(gym):
+                waiting += 1
+                self.stdout.write(f"{gym.name} -> {contract.company.name}  {month:%B %Y}")
+        self.stdout.write(
+            self.style.SUCCESS(f"{waiting} bill(s) ready for the gym to check and issue.")
+        )

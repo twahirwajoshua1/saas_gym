@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pytest
 import time_machine
 from django.core.exceptions import PermissionDenied
+from django.core.management import call_command
 from django.db import DatabaseError, ProgrammingError, connection, transaction
 from django.utils import timezone
 
@@ -384,7 +385,12 @@ def test_the_monthly_bill_lists_each_service_and_holds_back_questioned_visits(
             corp.issue_bill(contract=contract, month=date(2026, 10, 1), by=alpha.assignment)
 
     with in_month(31):
-        [bill] = corp.issue_due_bills()
+        # Question 35: the evening command only lists the bill; a person checks it first.
+        call_command("issue_corporate_bills")
+        assert not CorporateBill.objects.exists()
+        preview = corp.bill_preview(contract, date(2026, 10, 1))
+        assert preview.total_rwf == 6500 and len(preview.activities) == 2
+        bill = corp.issue_bill(contract=contract, month=date(2026, 10, 1), by=alpha.assignment)
     assert bill.total_rwf == 6500 and bill.due_on == date(2026, 11, 30)
     groups = {g["name"]: g["total"] for g in corp.lines_by_service(bill)}
     assert groups == {"Gym": 2500, "Sauna": 4000}
