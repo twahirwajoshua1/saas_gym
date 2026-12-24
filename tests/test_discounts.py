@@ -183,9 +183,8 @@ def test_a_stopped_offer_stops_and_the_invoice_still_points_at_it(alpha, monthly
     assert AuditEntry.objects.for_gym(alpha.gym).filter(action="promotion.stopped").exists()
 
 
-def test_a_reward_bigger_than_the_offer_is_used_instead_and_not_wasted(alpha, monthly):
-    """One discount per sale. A reward that loses to an offer stays for next time."""
-    from apps.members import portal
+def test_an_offer_and_a_reward_add_up(alpha, monthly):
+    """Question 20 (2026-12-24): the offer comes off first, then the reward off what is left."""
     from apps.members.models import Reward, RewardKind
 
     offer(alpha, monthly, name="Small", value=5)
@@ -195,10 +194,12 @@ def test_a_reward_bigger_than_the_offer_is_used_instead_and_not_wasted(alpha, mo
     sale = sell(alpha, grace, monthly)
 
     reward.refresh_from_db()
-    assert reward.used_invoice_id == sale.invoice.pk
-    assert sale.invoice.total_rwf == 35000 - portal.discount_for(reward, price_rwf=35000, months=1)
+    # 35,000 - 5% = 33,250; then 40% of 33,250 = 13,300 off; 19,950 to pay.
+    assert sale.invoice.total_rwf == 19950
+    assert reward.used_invoice_id == sale.invoice.pk and reward.discount_rwf == 13300
     line = InvoiceLine.objects.for_gym(alpha.gym).get(invoice=sale.invoice)
-    assert line.promotion is None
+    assert line.promotion is not None and line.promotion_discount_rwf == 1750
+    assert "Small" in line.description and "40% reward" in line.description
 
 
 def test_only_the_owner_runs_offers_and_only_on_their_own_packages(alpha, bravo, monthly):

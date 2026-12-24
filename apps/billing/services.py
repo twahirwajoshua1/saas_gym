@@ -252,26 +252,26 @@ def _months_of(membership) -> int:
     return 0
 
 
-def _best_discount(member, membership, *, was_new_joiner, day=None):
+def _discounts(member, membership, *, was_new_joiner, day=None):
     """
-    What takes money off this sale: a promotion or a reward, never both. The
-    one that takes more off wins; a reward that is not used stays for later.
-    Returns (reward, promo_price, discount).
+    What takes money off this sale. A running promotion and the member's
+    reward add up (question 20, decided 2026-12-24): the promotion comes off
+    the list price first, then the reward's percentage comes off what is left.
+    Returns (promo or None, promo_off, reward or None, reward_off).
     """
-    reward, reward_off = _reward_on_sale(member, membership)
     promo = member_services.promotion_for(
         member.gym, membership.package, day=day, new_joiner=was_new_joiner
     )
-    if promo.promotion is not None and promo.discount_rwf > reward_off:
-        return None, promo, promo.discount_rwf
-    return reward, None, reward_off
+    promo_off = promo.discount_rwf if promo.promotion is not None else 0
+    reward, reward_off = _reward_on_sale(member, membership, membership.price_rwf - promo_off)
+    return (promo if promo_off else None), promo_off, reward, reward_off
 
 
-def _reward_on_sale(member: Member, membership):
-    """The reward this sale will use, and what it takes off. (None, 0) when there is none."""
+def _reward_on_sale(member: Member, membership, price_rwf: int):
+    """The reward this sale will use, and what it takes off `price_rwf`. (None, 0) if none."""
     months = _months_of(membership)
     reward = member_portal.best_unused_reward(member) if months else None
-    discount = member_portal.discount_for(reward, price_rwf=membership.price_rwf, months=months)
+    discount = member_portal.discount_for(reward, price_rwf=price_rwf, months=months)
     if discount <= 0:
         return None, 0
     return reward, discount
@@ -346,10 +346,10 @@ def sell_membership(
     membership = member_services.create_membership(
         by=by, member=member, package=package, start_date=start_date
     )
-    reward, promo, discount = _best_discount(
+    promo, promo_off, reward, reward_off = _discounts(
         member, membership, was_new_joiner=was_new_joiner, day=promotion_day
     )
-    charged = membership.price_rwf - discount
+    charged = membership.price_rwf - promo_off - reward_off
     invoice = Invoice.objects.create(
         gym=by.gym,
         number=_lock_and_next_number(by.gym, "invoice"),
@@ -364,20 +364,20 @@ def sell_membership(
         description=(
             f"{membership.package_name}, {membership.start_date:%d %b %Y} "
             f"to {membership.end_date:%d %b %Y}"
-            + (f" ({reward.percent}% reward, {discount:,} RWF off)" if reward else "")
             + (
-                f" ({promo.promotion.value_label}: {promo.promotion.name}, {discount:,} RWF off)"
+                f" ({promo.promotion.value_label}: {promo.promotion.name}, {promo_off:,} RWF off)"
                 if promo
                 else ""
             )
+            + (f" ({reward.percent}% reward, {reward_off:,} RWF off)" if reward else "")
         ),
         amount_rwf=charged,
         membership=membership,
         promotion=promo.promotion if promo else None,
-        promotion_discount_rwf=discount if promo else 0,
+        promotion_discount_rwf=promo_off,
     )
     if reward is not None:
-        _spend_reward(by=by, reward=reward, invoice=invoice, discount=discount)
+        _spend_reward(by=by, reward=reward, invoice=invoice, discount=reward_off)
     LedgerEntry.objects.create(
         gym=by.gym,
         member=member,

@@ -52,7 +52,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 19. **Build order** for the joining plan: join page first, then discounts,
     brand settings, partner perks. Confirm before starting.
     DECIDED 2026-12-19: all four parts are built; question closed.
-20. **Can an offer and a reward add up?** **DECIDED 2026-12-24 (0053): they add up; the rule changes when coins and rewards are built.** Today the bigger one wins and the
+20. **Can an offer and a reward add up?** **DECIDED 2026-12-24 (0053): they add up. BUILT: the offer comes off the list price first, then the reward's percentage off what is left; the receipt names both. Two offers on one package still do not add up: the bigger one is used.** Today the bigger one wins and the
     other is not spent (decision 0042). Should a member ever get both?
 21. **Partner deals for the whole platform.** **DECIDED 2026-12-24 (0053): platform-negotiated deals that each gym owner joins or declines, beside each gym's own deals.** Today each gym writes its own.
     Should we ever agree deals with a partner once for every gym?
