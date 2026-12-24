@@ -407,7 +407,13 @@ def profile_steps(member: Member) -> list[ProfileStep]:
     """The five things that make a profile complete. Email is optional, so it is one step."""
     has_photo = MemberPhoto.objects.for_gym(member.gym).filter(member=member).exists()
     return [
-        ProfileStep("Photo", has_photo, "Send one below; reception checks it is you."),
+        ProfileStep(
+            "Photo",
+            has_photo,
+            "Send one below; reception checks it is you."
+            if member_portal.settings_for(member.gym).photos_on
+            else "Reception takes it at the desk.",
+        ),
         ProfileStep("Gender", bool(member.gender), "Choose it below."),
         ProfileStep("Birthday", member.date_of_birth is not None, "So the gym can greet you."),
         ProfileStep(

@@ -7,7 +7,7 @@
     <p class="muted">{% translate "How to do each exercise. When you write a plan, pick from these or type your own." %}</p></div>
 
   {% if groups %}
-    <div class="c-tabs" role="tablist">
+    <div class="x-tabs">
       <a href="?" {% if not group %}aria-current="page"{% endif %}>{% translate "All" %}</a>
       {% for code, label, n in groups %}<a href="?group={{ code }}" {% if group == code %}aria-current="page"{% endif %}>{% translate label %}</a>{% endfor %}
     </div>

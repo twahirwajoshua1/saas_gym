@@ -537,3 +537,6 @@ a.j-line { text-decoration: none; }
 .portal .x-row summary::-webkit-details-marker { display: none; }
 .portal .x-pic { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; background: #E8EEFC; flex: none; }
 .portal .x-main { display: flex; flex-direction: column; gap: 2px; color: var(--p-text); }
+.portal .x-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.portal .x-tabs a { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--p-line); background: var(--p-surface); color: var(--p-text); font-weight: 600; font-size: 14px; text-decoration: none; }
+.portal .x-tabs a[aria-current="page"] { background: var(--p-text); color: var(--p-surface); border-color: var(--p-text); }
