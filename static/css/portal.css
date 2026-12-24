@@ -493,3 +493,6 @@ a.j-line { text-decoration: none; }
 .o-mine { border-color: color-mix(in srgb, var(--p-link) 35%, var(--p-line)); }
 .o-date { flex: none; font-size: .72rem; font-weight: 700; color: var(--p-link); min-width: 44px; }
 .o-empty span { font-size: .85rem; color: var(--p-dim); }
+.h-crew { flex-direction: row; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+.h-meet { color: var(--p-link); font-weight: 600; }
+.h-dot { flex: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: #fff; background: var(--p-bad); }

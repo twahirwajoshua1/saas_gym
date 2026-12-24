@@ -32,6 +32,7 @@ from apps.community.models import (
     Post,
     PostKind,
     Profile,
+    ProfileKind,
 )
 from apps.members.services import InvalidDetails
 
@@ -497,3 +498,34 @@ def inbox(me: Profile) -> dict:
 
 def unread_messages(me: Profile) -> int:
     return Message.objects.filter(recipient=me, read_at__isnull=True).count()
+
+
+def glance_for_member(member) -> dict:
+    """
+    What the member's Home shows about the community: their first crew with its
+    unread lines, unread private messages, and the next meet-up they said they
+    would join. Reads only; a profile is never created by looking at Home.
+    """
+    profile = (
+        Profile.objects.filter(
+            person=member.person, kind=ProfileKind.MEMBER, removed_at__isnull=True
+        )
+        .filter(username__isnull=False)
+        .exclude(username="")
+        .first()
+    )
+    if profile is None:
+        return {"profile": None}
+    next_meetup = (
+        MeetupJoin.objects.filter(profile=profile, post__starts_at__gte=timezone.now())
+        .select_related("post")
+        .order_by("post__starts_at")
+        .first()
+    )
+    rows = crew_rows(profile)
+    return {
+        "profile": profile,
+        "crew": rows[0] if rows else None,
+        "messages": unread_messages(profile),
+        "meetup": next_meetup.post if next_meetup else None,
+    }

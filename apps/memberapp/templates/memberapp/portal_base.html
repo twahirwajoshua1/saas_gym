@@ -36,8 +36,13 @@ The member's web app. Every member page extends this: light or dark (the member'
       <svg viewBox="0 0 24 24"><path d="M3 9.5v5M6 7v10M18 7v10M21 9.5v5M6 12h12"/></svg>{% translate "Train" %}</a>
     <a href="{% url 'memberapp:progress' token %}" {% if tab == "progress" %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6"/></svg>{% translate "Progress" %}</a>
+    {% if community_on %}
+    <a href="{% url 'community:m_home' token %}">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.6.2 4.5 1.9 5 4.8"/></svg>{% translate "Community" %}</a>
+    {% else %}
     <a href="{% url 'memberapp:offers' token %}" {% if tab == "offers" %}aria-current="page"{% endif %}>
       <svg viewBox="0 0 24 24"><rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M3 9h18v-3H3zM12 6v14M12 6c-1.5-3-5-3-5-1s3 1 5 1c2 0 5 1 5-1s-3.500-2-5 1z"/></svg>{% translate "Offers" %}</a>
+    {% endif %}
   </div></nav>
   <script src="{% asset 'js/pwa.js' %}" defer></script>
 {% endblock %}

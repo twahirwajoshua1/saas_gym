@@ -24,6 +24,8 @@ from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.classes import services as classes
 from apps.classes.models import ClassSession, PersonalSession, TrainerProfile
+from apps.community import services as community
+from apps.community import social
 from apps.core import streaks, tenant_db
 from apps.core.templatetags.phones import phone_masked
 from apps.frontdesk import services as frontdesk
@@ -115,6 +117,9 @@ def _portal(request, template, member, tab, **extra):
         "token": member.card_token,
         "tab": tab,
         "unseen": sum(1 for n in services.notices_for(member) if seen is None or n["when"] > seen),
+        # Community takes the Offers place in the bar when the member may enter it
+        # (decision 0052, option A+D); Offers then becomes a card on Home.
+        "community_on": community.member_may_enter(member),
         **extra,
     }
     response = _private(render(request, template, context))
@@ -159,6 +164,7 @@ def card(request, token):
     hour = timezone.localtime().hour
     weeks_in = (today - member.joined_on).days // 7 + 1
     can_renew = bool(services.renewal_choices(member))
+    community_on = community.member_may_enter(member)
     return _portal(
         request,
         "memberapp/card.html",
@@ -175,6 +181,9 @@ def card(request, token):
         # so the quick action shows whenever the gym sells memberships.
         can_renew=can_renew,
         week=services.week_summary(member, today),
+        # With Community in the bar, Offers lives on Home as a card (option A+D).
+        glance=social.glance_for_member(member) if community_on else None,
+        offers_count=services.offers_count(member, today) if community_on else 0,
         greeting=_("Good morning")
         if hour < 12
         else _("Good afternoon")

@@ -341,3 +341,12 @@ def promotions_for_member(member: Member, today: date | None = None) -> list[dic
             continue  # its packages are no longer sold
         out.append({"promotion": promo, "packages": covered})
     return out
+
+
+def offers_count(member: Member, today: date | None = None) -> int:
+    """How many offers the member can use now: promotions, partner deals, rewards."""
+    return (
+        len(promotions_for_member(member, today))
+        + len(member_portal.deals_for_member(member))
+        + len(list(member_portal.unused_rewards(member)))
+    )

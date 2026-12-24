@@ -80,6 +80,13 @@ def _profile_for(person, kind: str) -> Profile:
     return profile
 
 
+def member_may_enter(member: Member) -> bool:
+    """Whether the member's app shows the Community tab: the entry rule, with no side effects."""
+    return module_services.is_enabled(member.gym, COMMUNITY) and (
+        members.is_active_member(member) or billing.payments_for(member).exists()
+    )
+
+
 @transaction.atomic
 def enter_as_member(member: Member) -> Profile:
     """
