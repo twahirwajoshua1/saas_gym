@@ -15,16 +15,16 @@
   </div>
 
   <div class="stat-grid">
-    <div class="card stat">
-      <span class="stat-label">{% translate "Given this month" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "star" 18 %}</span><span class="stat-label">{% translate "Given this month" %}</span>
       <span class="stat-value">{{ figures.given }}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Bought a membership" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "check" 18 %}</span><span class="stat-label">{% translate "Bought a membership" %}</span>
       <span class="stat-value">{{ figures.converted }}</span>
     </div>
-    <div class="card stat {% if figures.given and figures.rate < 30 %}stat-warn{% endif %}">
-      <span class="stat-label">{% translate "Of every hundred" %}</span>
+    <div class="tile {% if figures.given and figures.rate < 30 %}stat-warn{% endif %}">
+      <span class="stat-icon">{% icon "chart" 18 %}</span><span class="stat-label">{% translate "Of every hundred" %}</span>
       <span class="stat-value">{{ figures.rate }}</span>
       <span class="small muted">{% translate "went on to pay" %}</span>
     </div>

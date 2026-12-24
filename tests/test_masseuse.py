@@ -577,7 +577,8 @@ def test_her_note_is_hers_alone_even_on_her_own_people_page(
 def test_the_menu_shows_her_one_my_day_not_two(gym, claudine, claudine_staff, sign_in):
     page = sign_in(claudine_staff).get(reverse("massage:my_day")).content.decode()
 
-    assert page.count("My day</a>") == 1  # the menu link, not the heading
+    menu = page.split('<header class="sidebar">', 1)[1].split("</header>", 1)[0]
+    assert menu.count("My day</a>") == 1  # one My day in the menu, not two
     assert reverse("classes:my_day") not in page
     assert reverse("massage:my_people") in page
 

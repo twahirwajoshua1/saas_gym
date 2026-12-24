@@ -5,7 +5,7 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{% translate "Home" %}</h1>
+      <h1>{% include "components/greeting.html" with name=user.person.full_name.split.0 %}</h1>
       <p class="sub">{% if branch %}<strong>{{ branch.name }}</strong> · {% endif %}{{ today|date:"l j F" }}</p>
     </div>
     <div class="actions">
@@ -66,20 +66,20 @@
     <p class="small muted scan-note" id="scan-note" hidden></p>
     <div class="scan-area stack" id="scan-area" hidden><video id="scan-video" playsinline muted></video><div><button type="button" class="btn btn-small" id="scan-stop">{% translate "Stop camera" %}</button></div></div>
     <div id="desk-results" class="stack"></div>
-    <div class="checkin-compact-foot">
+    {# The desk's jobs as tiles, as in the mockup (decision 0056). The search above is the check-in. #}
+    <nav class="s-actions" aria-label="{% translate 'Desk jobs' %}">
       {% if role_is_front_desk %}
-        <a class="quick-pill quick-pill-blue" href="{% url 'members:member_register' %}">{% icon "plus" 15 %}{% translate "Register member" %}</a>
+        <a href="{% url 'members:member_register' %}"><span>{% icon "plus" 22 %}</span>{% translate "Register member" %}</a>
         {% if payments_on %}
-          <a class="quick-pill quick-pill-green" href="{% url 'frontdesk:door' %}">{% icon "tag" 15 %}{% translate "Sell a day pass" %}</a>
-          {# The mockup's "Take payment": the unpaid invoices, where a payment is recorded. #}
-          <a class="quick-pill quick-pill-blue" href="{% url 'billing:payments_home' %}">{% icon "wallet" 15 %}{% translate "Take payment" %}</a>
-        {% endif %}
-        {% if 'training_classes' in modules_on %}
-          <a class="quick-pill quick-pill-blue" href="{% url 'classes:timetable' %}">{% icon "cal" 15 %}{% translate "Book a class" %}</a>
+          <a href="{% url 'frontdesk:door' %}"><span>{% icon "tag" 22 %}</span>{% translate "Sell a day pass" %}</a>
+          <a href="{% url 'billing:payments_home' %}"><span>{% icon "wallet" 22 %}</span>{% translate "Take payment" %}</a>
         {% endif %}
       {% endif %}
-      <a class="small friend-link" href="{% url 'attendance:guest_new' %}">{% translate "Someone brought a friend: write them in" %}</a>
-    </div>
+      {% if 'training_classes' in modules_on %}
+        <a href="{% url 'classes:timetable' %}"><span>{% icon "cal" 22 %}</span>{% translate "Book a class" %}</a>
+      {% endif %}
+      <a href="{% url 'attendance:guest_new' %}"><span>{% icon "users" 22 %}</span>{% translate "Write in a friend" %}</a>
+    </nav>
   </section>
 
   <div class="{% if shift %}side-by-side{% endif %}">

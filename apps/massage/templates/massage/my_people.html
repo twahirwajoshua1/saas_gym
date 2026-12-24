@@ -1,5 +1,5 @@
 {% extends "layouts/gym.html" %}
-{% load i18n %}
+{% load i18n money %}
 {% comment %}
   Her clients, in the order she should think about them. Her private note
   travels with each person: remembering the shoulder is half of why they
@@ -26,6 +26,7 @@
       <ul class="item-list">
         {% for client, whatsapp in due %}
           <li>
+            <span class="avatar">{{ client.full_name|initials }}</span>
             <div class="item-main">
               <strong>{{ client.full_name }}</strong>
               <span class="small muted">
@@ -95,6 +96,7 @@
       <ul class="item-list">
         {% for client, whatsapp in once %}
           <li>
+            <span class="avatar">{{ client.full_name|initials }}</span>
             <div class="item-main">
               <strong>{{ client.full_name }}</strong>
               <span class="small muted">

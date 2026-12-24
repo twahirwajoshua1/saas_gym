@@ -1,5 +1,5 @@
 {% extends "layouts/gym.html" %}
-{% load i18n money %}
+{% load i18n money icons %}
 {% block title %}{% translate "Payments" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head">
@@ -10,12 +10,12 @@
   </div>
 
   <div class="stat-grid">
-    <div class="card stat tone-money">
-      <span class="stat-label">{% translate "Collected today" %}</span>
+    <div class="tile tone-money">
+      <span class="stat-icon">{% icon "wallet" 18 %}</span><span class="stat-label">{% translate "Collected today" %}</span>
       <span class="stat-value amount">{{ collected_today|rwf }}</span>
     </div>
-    <div class="card stat stat-warn">
-      <span class="stat-label">{% translate "Owed by members" %}</span>
+    <div class="tile stat-warn">
+      <span class="stat-icon">{% icon "alert" 18 %}</span><span class="stat-label">{% translate "Owed by members" %}</span>
       <span class="stat-value amount">{{ total_outstanding|rwf }}</span>
     </div>
   </div>

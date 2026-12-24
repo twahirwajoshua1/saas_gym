@@ -1,5 +1,5 @@
 {% extends "layouts/gym.html" %}
-{% load i18n money %}
+{% load i18n money icons %}
 {% comment %}
   Her month. "Came back" first, because a massage client who returns is worth
   more to the gym than any advertisement, and she is the reason they return.
@@ -19,24 +19,24 @@
     </div>
   </div>
 
-  <div class="kpis">
-    <div class="card stat">
-      <span class="stat-label">{% translate "Massages given" %}</span>
+  <div class="tiles">
+    <div class="tile">
+      <span class="stat-icon">{% icon "check" 18 %}</span><span class="stat-label">{% translate "Massages given" %}</span>
       <span class="stat-value">{{ figures.massages }}</span>
       <span class="stat-foot">{% blocktranslate with n=previous.massages %}{{ n }} last month{% endblocktranslate %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "People" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">{% translate "People" %}</span>
       <span class="stat-value">{{ figures.people }}</span>
       <span class="stat-foot">{% blocktranslate with n=figures.new_people %}{{ n }} new to you{% endblocktranslate %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Came back" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "refresh" 18 %}</span><span class="stat-label">{% translate "Came back" %}</span>
       <span class="stat-value">{{ figures.came_back }}</span>
       <span class="stat-foot">{% translate "had been with you before" %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "You have earned" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "wallet" 18 %}</span><span class="stat-label">{% translate "You have earned" %}</span>
       <span class="stat-value">{{ figures.earned_rwf|rwf }}</span>
       <span class="stat-foot">{% blocktranslate with n=previous.earned_rwf|rwf %}{{ n }} last month{% endblocktranslate %}</span>
     </div>

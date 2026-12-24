@@ -178,3 +178,6 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     "Book a class" on the desk; public pages one column on a computer.
 44. **Member app mockup defaults (0055).** The Offers banner uses the example class photo;
     the member's name stays small on the card under the plan name.
+45. **Staff phone tabs (0056).** Which four places each role gets along the bottom of a
+    phone (owner: Today, Members, Sessions, Money; desk: Home, Members, Sessions, My shift;
+    coach: My day, My people, Sessions, My numbers; therapist: My day, My people, My numbers).

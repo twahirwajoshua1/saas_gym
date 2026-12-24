@@ -1,0 +1,1 @@
+{% load i18n %}{% now "G" as hour %}{# "Good morning, Joseph 👋", by the gym's clock (decision 0056). Takes: name. #}{% if hour|add:0 < 12 %}{% translate "Good morning" %}{% elif hour|add:0 < 17 %}{% translate "Good afternoon" %}{% else %}{% translate "Good evening" %}{% endif %}, {{ name }} 👋

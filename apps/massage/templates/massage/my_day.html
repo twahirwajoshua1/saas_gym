@@ -1,5 +1,5 @@
 {% extends "layouts/gym.html" %}
-{% load i18n money %}
+{% load i18n money icons %}
 {% comment %}
   A masseuse's whole day: what she is doing, what is waiting for her answer,
   what time she has free, and who is due. Her notes are on this page and
@@ -9,8 +9,8 @@
 {% block content %}
   <div class="page-head">
     <div>
-      <h1>{% translate "My day" %}</h1>
-      <p class="muted">{{ profile.staff.person.full_name }} · {{ day|date:"l j F" }}</p>
+      <h1>{% include "components/greeting.html" with name=profile.staff.person.full_name.split.0 %}</h1>
+      <p class="muted">{% translate "My day" %} · {{ day|date:"l j F" }}</p>
     </div>
     <div class="page-actions">
       <a class="btn btn-small" href="{% url 'massage:my_people' %}">{% translate "My people" %}</a>
@@ -57,18 +57,21 @@
     </section>
   {% endif %}
 
-  <div class="kpis">
-    <div class="card stat">
+  <div class="tiles">
+    <div class="tile">
+      <span class="stat-icon">{% icon "check" 18 %}</span>
       <span class="stat-label">{% translate "Done in 30 days" %}</span>
       <span class="stat-value">{{ figures.massages }}</span>
       <span class="stat-foot">{% translate "massages" %}</span>
     </div>
-    <div class="card stat">
+    <div class="tile">
+      <span class="stat-icon">{% icon "wallet" 18 %}</span>
       <span class="stat-label">{% translate "You have earned" %}</span>
       <span class="stat-value">{{ figures.earned_rwf|rwf }}</span>
       <span class="stat-foot">{% translate "in 30 days, at your gym's rate" %}</span>
     </div>
-    <div class="card stat">
+    <div class="tile">
+      <span class="stat-icon">{% icon "clock" 18 %}</span>
       <span class="stat-label">{% translate "Due a massage" %}</span>
       <span class="stat-value">{{ figures.due }}</span>
       <span class="stat-foot">{% translate "of your clients" %}</span>
@@ -87,7 +90,7 @@
         {% for entry in entries %}
           <li>
             <div class="item-main">
-              <strong>{{ entry.at|time:"H:i" }} · {{ entry.who }}</strong>
+              <strong><span class="time-chip">{{ entry.at|time:"H:i" }}</span> {{ entry.who }}</strong>
               <span class="small muted">
                 {{ entry.title }}
                 {% if entry.kind == "class" %} · {% translate "class" %}{% endif %}
@@ -128,13 +131,13 @@
       {% if gaps_today %}
         <p class="small" style="margin:0">
           <span class="strong">{% translate "Today" %}:</span>
-          {% for slot in gaps_today %}{{ slot.at|time:"H:i" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+          <span class="chip-row">{% for slot in gaps_today %}<span class="time-chip">{{ slot.at|time:"H:i" }}</span>{% endfor %}</span>
         </p>
       {% endif %}
       {% if gaps_tomorrow %}
         <p class="small" style="margin:0">
           <span class="strong">{{ tomorrow|date:"l" }}:</span>
-          {% for slot in gaps_tomorrow %}{{ slot.at|time:"H:i" }}{% if not forloop.last %} · {% endif %}{% endfor %}
+          <span class="chip-row">{% for slot in gaps_tomorrow %}<span class="time-chip">{{ slot.at|time:"H:i" }}</span>{% endfor %}</span>
         </p>
       {% endif %}
       {% if not due %}
@@ -154,6 +157,7 @@
       <ul class="item-list">
         {% for client, whatsapp in due %}
           <li>
+            <span class="avatar">{{ client.full_name|initials }}</span>
             <div class="item-main">
               <strong>{{ client.full_name }}</strong>
               <span class="small muted">

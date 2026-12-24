@@ -22,18 +22,18 @@
   </div>
 
   <div class="stat-grid">
-    <div class="card stat">
-      <span class="stat-label">{% translate "Joined" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "plus" 18 %}</span><span class="stat-label">{% translate "Joined" %}</span>
       <span class="stat-value">{{ figures.joined_count }}</span>
       <span class="small muted">{% blocktranslate with n=previous.joined_count %}{{ n }} the month before{% endblocktranslate %}</span>
     </div>
-    <div class="card stat {% if figures.left_count %}stat-warn{% endif %}">
-      <span class="stat-label">{% translate "Left" %}</span>
+    <div class="tile {% if figures.left_count %}stat-warn{% endif %}">
+      <span class="stat-icon">{% icon "logout" 18 %}</span><span class="stat-label">{% translate "Left" %}</span>
       <span class="stat-value">{{ figures.left_count }}</span>
       <span class="small muted">{% blocktranslate with a=figures.lost_rwf|rwf %}{{ a }} a month gone{% endblocktranslate %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Net" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "trend" 18 %}</span><span class="stat-label">{% translate "Net" %}</span>
       <span class="stat-value">{% if figures.net > 0 %}+{% endif %}{{ figures.net }}</span>
       <span class="small muted">
         {% if figures.net > 0 %}{% translate "The gym grew" %}

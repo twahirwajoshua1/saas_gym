@@ -900,3 +900,33 @@ table.data thead th { background: var(--sunken); }
 .platform-shell .sidebar .brand-sub { color: var(--accent); font-weight: 600; }
 .time-chip { display: inline-block; min-width: 48px; margin-right: 6px; padding: 1px 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-dark); font-variant-numeric: tabular-nums; text-align: center; }
 .item-list > li > .avatar { align-self: flex-start; margin-top: 2px; }
+
+/* --- 19. Staff pages, second pass (decision 0056) ---
+   The member app's look for every staff place: a greeting, the desk's jobs as
+   icon tiles, every figure as a tile, people with initials, and tabs along the
+   bottom of a phone. */
+.page-head h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 12px; }
+.item-list > li { padding: 11px 0; }
+.avatar { width: 36px; height: 36px; font-size: 0.76rem; background: var(--accent-soft); border-color: transparent; }
+.card-head h2, .card > h2, .card .stack > h2 { font-size: 1.02rem; }
+
+/* The desk's jobs */
+.s-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
+.s-actions a { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; font-size: 0.82rem; text-align: center; text-decoration: none; box-shadow: var(--shadow-xs); transition: border-color .12s, box-shadow .12s; }
+.s-actions a:hover { border-color: var(--accent-line); box-shadow: var(--shadow-sm); color: var(--ink); text-decoration: none; }
+.s-actions a span { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
+
+/* Tabs along the bottom of a phone */
+.s-tabs { display: none; }
+@media (max-width: 900px) {
+  .s-tabs { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 24; background: rgba(255, 255, 255, .94); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px); border-top: 1px solid var(--line); box-shadow: 0 -4px 16px rgba(20, 40, 90, .06); padding-bottom: env(safe-area-inset-bottom); }
+  .s-tabs a, .s-tabs label { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 8px; font-size: 0.68rem; font-weight: 500; color: var(--faint); text-decoration: none; cursor: pointer; white-space: nowrap; }
+  .s-tabs .icon { width: 22px; height: 22px; padding: 2px 12px; box-sizing: content-box; border-radius: 999px; }
+  .s-tabs a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+  .s-tabs a[aria-current="page"] .icon { background: var(--accent-soft); }
+  .main .content { padding-bottom: 96px; }
+}
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip-row .time-chip { margin: 0; }
+@media (max-width: 600px) { .s-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .s-actions a { font-size: 0.74rem; padding: 10px 4px 8px; } .s-actions a span { width: 38px; height: 38px; } }

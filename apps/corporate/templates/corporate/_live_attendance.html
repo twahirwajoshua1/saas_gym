@@ -1,19 +1,19 @@
-{% load i18n money %}
+{% load i18n money icons %}
 {% comment %}
   The part that refreshes itself: the day's figures and who has come in.
   Asked for again every thirty seconds by the page around it.
 {% endcomment %}
 <div class="stat-grid">
-  <div class="card stat">
-    <span class="stat-label">{% translate "Spent today" %}</span>
+  <div class="tile">
+    <span class="stat-icon">{% icon "wallet" 18 %}</span><span class="stat-label">{% translate "Spent today" %}</span>
     <span class="stat-value amount">{{ spent|rwf }}</span>
   </div>
-  <div class="card stat">
-    <span class="stat-label">{% translate "Staff who came" %}</span>
+  <div class="tile">
+    <span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">{% translate "Staff who came" %}</span>
     <span class="stat-value">{{ people }}</span>
   </div>
-  <div class="card stat">
-    <span class="stat-label">{% translate "Visits" %}</span>
+  <div class="tile">
+    <span class="stat-icon">{% icon "scan" 18 %}</span><span class="stat-label">{% translate "Visits" %}</span>
     <span class="stat-value">{{ visits|length }}</span>
   </div>
 </div>

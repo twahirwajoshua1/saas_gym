@@ -9,10 +9,10 @@
     </div>
   </div>
 
-  <div class="kpis">
-    <div class="card stat"><span class="stat-label">{% translate "Cash to hand over" %}</span><span class="stat-value">{{ shift.cash_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">{% translate "In the drawer" %}</span></div>
-    <div class="card stat"><span class="stat-label">{% translate "Mobile money" %}</span><span class="stat-value">{{ shift.mobile_money_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">MoMo {{ shift.mtn_rwf|thousands }} · Airtel {{ shift.airtel_rwf|thousands }}</span></div>
-    <div class="card stat"><span class="stat-label">{% translate "Payments" %}</span><span class="stat-value">{{ shift.payments }}</span><span class="stat-foot">{% blocktranslate count n=shift.sales %}{{ n }} sale{% plural %}{{ n }} sales{% endblocktranslate %}</span></div>
+  <div class="tiles">
+    <div class="tile"><span class="stat-icon">{% icon "wallet" 18 %}</span><span class="stat-label">{% translate "Cash to hand over" %}</span><span class="stat-value">{{ shift.cash_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">{% translate "In the drawer" %}</span></div>
+    <div class="tile"><span class="stat-icon">{% icon "phone" 18 %}</span><span class="stat-label">{% translate "Mobile money" %}</span><span class="stat-value">{{ shift.mobile_money_rwf|thousands }} <span class="cur">RWF</span></span><span class="stat-foot">MoMo {{ shift.mtn_rwf|thousands }} · Airtel {{ shift.airtel_rwf|thousands }}</span></div>
+    <div class="tile"><span class="stat-icon">{% icon "receipt" 18 %}</span><span class="stat-label">{% translate "Payments" %}</span><span class="stat-value">{{ shift.payments }}</span><span class="stat-foot">{% blocktranslate count n=shift.sales %}{{ n }} sale{% plural %}{{ n }} sales{% endblocktranslate %}</span></div>
   </div>
 
   {% if handover.anything_open %}

@@ -14,25 +14,25 @@
   </div>
 
   <div class="stat-grid">
-    <div class="card stat">
-      <span class="stat-label">{% translate "People you trained" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">{% translate "People you trained" %}</span>
       <span class="stat-value">{{ figures.people }}</span>
       <span class="small muted">{% blocktranslate with n=previous.people %}{{ n }} last month{% endblocktranslate %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Sessions you took" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "cal" 18 %}</span><span class="stat-label">{% translate "Sessions you took" %}</span>
       <span class="stat-value">{{ figures.sessions_held }}</span>
       <span class="small muted">
         {% blocktranslate with c=figures.classes_held p=figures.personal_held %}{{ c }} classes, {{ p }} one-to-one{% endblocktranslate %}
       </span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Your regulars" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "star" 18 %}</span><span class="stat-label">{% translate "Your regulars" %}</span>
       <span class="stat-value">{{ figures.regulars }}</span>
       <span class="small muted">{% translate "came three times or more" %}</span>
     </div>
-    <div class="card stat">
-      <span class="stat-label">{% translate "Stars" %}</span>
+    <div class="tile">
+      <span class="stat-icon">{% icon "trophy" 18 %}</span><span class="stat-label">{% translate "Stars" %}</span>
       <span class="stat-value">{% if figures.stars %}{{ figures.stars }}{% else %}—{% endif %}</span>
       <span class="small muted">{% translate "from members who reviewed you" %}</span>
     </div>
