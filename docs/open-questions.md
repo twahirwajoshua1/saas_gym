@@ -32,7 +32,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     to recommend to gyms is for the co-founders and gym owners to decide.
 13. **Reward after a reversed payment.** **DECIDED 2026-12-24 (0053): the inviter keeps the reward.** Today the invite reward stays. Take it
     back, or not?
-14. **Members changing their own profile picture.** **DECIDED 2026-12-24 (0053): members may upload their own photo.** Today only staff take the
+14. **Members changing their own profile picture.** **DECIDED 2026-12-24 (0053): members may upload their own photo. BUILT: it waits in the desk's Needs you list until the desk sees them and taps It is them.** Today only staff take the
     photo. Allow members to upload one, with the data-protection questions that
     brings?
 

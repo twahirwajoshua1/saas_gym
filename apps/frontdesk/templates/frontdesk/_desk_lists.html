@@ -2,7 +2,7 @@
 <div class="stack" id="desk-lists" data-problems="{{ problems|length }}">
 
   <div class="stack">
-      {% if problems or signups or massage_requests or member_requests.messages or member_requests.payments or member_requests.phones %}
+      {% if problems or signups or massage_requests or member_requests.messages or member_requests.payments or member_requests.phones or member_requests.photos %}
         <section class="card card-attention stack">
           <div class="card-head"><div><h2>{% translate "Needs you" %}</h2><p class="sub">{% translate "People waiting to pay, and anyone turned away at the door." %}</p></div></div>
           {% for s in signups %}
@@ -61,6 +61,18 @@
               <div class="row">
                 <form method="post" action="{% url 'memberapp:request_done' 'phone' m.public_id %}" class="inline-form">{% csrf_token %}<input type="hidden" name="answer" value="accept"><button type="submit" class="btn btn-small btn-primary">{% translate "Change it" %}</button></form>
                 <form method="post" action="{% url 'memberapp:request_done' 'phone' m.public_id %}" class="inline-form">{% csrf_token %}<input type="hidden" name="answer" value="refuse"><button type="submit" class="btn btn-small">{% translate "Not them" %}</button></form>
+              </div>
+            </div>
+          {% endfor %}
+          {% for m in member_requests.photos %}
+            <div class="problem">
+              <span class="icon-chip icon-chip-blue">{% icon "camera" 14 %}</span>
+              <img class="photo-check" src="{% url 'frontdesk:photo_request' m.public_id %}" alt="{% translate 'New photo' %}" width="48" height="48">
+              <div class="grow"><div class="row"><span class="strong">{{ m.member.full_name }}</span><span class="badge badge-warn">{% translate "New photo" %}</span></div>
+                <div class="small muted">{% translate "Use it only when you see them and it is really them." %}</div></div>
+              <div class="row">
+                <form method="post" action="{% url 'memberapp:request_done' 'photo' m.public_id %}" class="inline-form">{% csrf_token %}<input type="hidden" name="answer" value="accept"><button type="submit" class="btn btn-small btn-primary">{% translate "It is them" %}</button></form>
+                <form method="post" action="{% url 'memberapp:request_done' 'photo' m.public_id %}" class="inline-form">{% csrf_token %}<input type="hidden" name="answer" value="refuse"><button type="submit" class="btn btn-small">{% translate "Not them" %}</button></form>
               </div>
             </div>
           {% endfor %}

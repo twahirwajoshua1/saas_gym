@@ -873,6 +873,28 @@ class PhoneChangeRequest(GymOwnedModel):
         ordering = ["-created_at"]
 
 
+class PhotoChangeRequest(GymOwnedModel):
+    """
+    A photo the member uploaded of themselves (question 14, decided 2026-12-24).
+    It is used only after the desk has checked, face to face, that it is really
+    them: the photo is how the desk knows the card is theirs.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="photo_requests")
+    content = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    handled_at = models.DateTimeField(null=True, blank=True)
+    handled_by = models.ForeignKey(Person, null=True, on_delete=models.PROTECT, related_name="+")
+    done = models.BooleanField(default=False)  # False and handled: refused
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"New photo from {self.member_id}"
+
+
 class PromotionKind(models.TextChoices):
     PERCENT = "percent", "Percent off"
     AMOUNT = "amount", "Francs off"

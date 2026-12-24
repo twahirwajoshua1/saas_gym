@@ -29,6 +29,7 @@ from apps.members.models import (
     MemberPhoto,
     PaymentNotice,
     PhoneChangeRequest,
+    PhotoChangeRequest,
     PlatformDeal,
     PlatformDealChoice,
     PortalSettings,
@@ -984,6 +985,39 @@ def request_phone_change(*, member: Member, new_phone: str) -> PhoneChangeReques
     return PhoneChangeRequest.objects.create(gym=member.gym, member=member, new_phone=phone)
 
 
+def request_photo_change(*, member: Member, data: bytes) -> PhotoChangeRequest:
+    """The member sends a photo of themselves; the desk checks it is them before it is used."""
+    if not data:
+        raise InvalidDetails("photo", "empty")
+    try:
+        jpeg = _shrink(data)
+    except Exception as error:  # Pillow raises several kinds for a file that is not a picture
+        raise InvalidDetails("photo", "not_a_picture") from error
+    PhotoChangeRequest.objects.filter(
+        gym=member.gym, member=member, handled_at__isnull=True
+    ).update(handled_at=timezone.now())  # a newer photo replaces the one still waiting
+    return PhotoChangeRequest.objects.create(gym=member.gym, member=member, content=jpeg)
+
+
+def waiting_photo(member: Member) -> PhotoChangeRequest | None:
+    return PhotoChangeRequest.objects.filter(
+        gym=member.gym, member=member, handled_at__isnull=True
+    ).first()
+
+
+def answer_photo_change(*, by: StaffAssignment, request: PhotoChangeRequest, accept: bool) -> None:
+    """The desk saw the member: use the new photo, or turn it down."""
+    require_role(by, FRONT_DESK_ROLES)
+    if accept:
+        save_photo(by=by, member=request.member, data=bytes(request.content))
+    _handle(by, request, done=accept)
+
+
+def photo_request_bytes(gym: Gym, public_id) -> bytes | None:
+    row = PhotoChangeRequest.objects.filter(gym=gym, public_id=public_id).first()
+    return bytes(row.content) if row else None
+
+
 # --- What the desk does with them ------------------------------------------------------
 
 
@@ -997,6 +1031,11 @@ def open_requests(gym: Gym) -> dict:
         "payments": list(PaymentNotice.objects.filter(gym=gym, **waiting).select_related("member")),
         "phones": list(
             PhoneChangeRequest.objects.filter(gym=gym, **waiting).select_related("member__person")
+        ),
+        "photos": list(
+            PhotoChangeRequest.objects.filter(gym=gym, **waiting)
+            .select_related("member")
+            .defer("content")
         ),
     }
 

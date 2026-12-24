@@ -23,6 +23,7 @@ urlpatterns = [
     path("tablet/", views.kiosk, name="kiosk"),
     path("tablet/code/", views.kiosk_code, name="kiosk_code"),
     path("gym/members/<uuid:public_id>/photo/", views.member_photo, name="member_photo"),
+    path("gym/photo-requests/<uuid:public_id>/", views.photo_request, name="photo_request"),
     path("tablet/connect/", views.kiosk_connect, name="kiosk_connect"),
     path("tablet/scan/", views.kiosk_scan, name="kiosk_scan"),
     path("tablet/pin/", views.kiosk_pin, name="kiosk_pin"),

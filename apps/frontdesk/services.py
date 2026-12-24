@@ -601,6 +601,7 @@ def needs_you_count(*, problems, signups, massage_requests, member_requests) -> 
         + len(member_requests.get("payments", ()))
         + len(member_requests.get("phones", ()))
         + len(member_requests.get("messages", ()))
+        + len(member_requests.get("photos", ()))
     )
 
 

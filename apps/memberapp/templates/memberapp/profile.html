@@ -91,6 +91,19 @@
     </form>
   </section>
 
+  {% if photo_on %}
+  <section class="p-card">
+    <h2>{% translate "My photo" %}</h2>
+    <p class="small muted">{% translate "Reception uses your photo to know the card is yours. Send a clear photo of your face; they check it is you at your next visit before it is used." %}</p>
+    {% if pending_photo %}<p class="p-note">{% translate "Your new photo is waiting for reception to check." %}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="photo">
+      <label class="sr-only" for="ph">{% translate "Photo" %}</label>
+      <input id="ph" class="p-input" type="file" name="photo" accept="image/*" capture="user" required>
+      <button class="p-btn">{% translate "Send my photo" %}</button>
+    </form>
+  </section>
+  {% endif %}
+
   <section class="p-card">
     <h2>{% translate "Change my phone number" %}</h2>
     {% if pending_phone %}<p class="p-note">{% blocktranslate with n=pending_phone.new_phone %}Waiting for reception to confirm {{ n }}.{% endblocktranslate %}</p>{% endif %}

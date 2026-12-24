@@ -45,6 +45,7 @@ from apps.members.models import (
     Package,
     PaymentNotice,
     PhoneChangeRequest,
+    PhotoChangeRequest,
     SelfCheckIn,
     SupportKind,
     SupportMessage,
@@ -665,6 +666,9 @@ def journey(request, token):
 
 
 PROFILE_ERRORS = {
+    ("photo", "empty"): "Choose a photo first.",
+    ("photo", "not_a_picture"): "That file is not a picture.",
+    ("photo", "too_big"): "That photo is too large. Try a smaller one.",
     ("phone", "invalid"): "That phone number is not right.",
     ("phone", "same"): "That is the number we already have.",
     ("emergency_contact_phone", "invalid"): "The emergency phone number is not right.",
@@ -697,6 +701,16 @@ def profile(request, token):
             elif action == "phone":
                 member_portal.request_phone_change(member=member, new_phone=data.get("phone", ""))
                 messages.success(request, _("Sent. Reception will confirm your new number."))
+            elif action == "photo":
+                upload = request.FILES.get("photo")
+                if upload is not None and upload.size > 8 * 1024 * 1024:
+                    raise members.InvalidDetails("photo", "too_big")
+                member_portal.request_photo_change(
+                    member=member, data=upload.read() if upload else b""
+                )
+                messages.success(
+                    request, _("Sent. Reception checks it is you at your next visit, then uses it.")
+                )
             elif action == "email":
                 _save_email(request, member, data.get("email", ""))
             elif action == "message":
@@ -733,6 +747,8 @@ def profile(request, token):
         email=member.person.email,
         email_confirmed=member.person.email_confirmed,
         email_on=people_email.is_set_up(),
+        pending_photo=member_portal.waiting_photo(member),
+        photo_on=member_portal.settings_for(member.gym).photos_on,
     )
 
 
@@ -1312,7 +1328,12 @@ def photo_upload(request, public_id):
 @require_POST
 def request_done(request, kind, public_id):
     """The desk dealt with something a member sent."""
-    models = {"message": SupportMessage, "payment": PaymentNotice, "phone": PhoneChangeRequest}
+    models = {
+        "message": SupportMessage,
+        "payment": PaymentNotice,
+        "phone": PhoneChangeRequest,
+        "photo": PhotoChangeRequest,
+    }
     if kind not in models:
         raise Http404("Unknown.")
     row = get_object_or_404(models[kind].objects.for_gym(request.gym), public_id=public_id)
@@ -1321,6 +1342,10 @@ def request_done(request, kind, public_id):
             member_portal.finish_message(by=request.assignment, message=row)
         elif kind == "payment":
             member_portal.finish_payment_notice(by=request.assignment, notice=row)
+        elif kind == "photo":
+            member_portal.answer_photo_change(
+                by=request.assignment, request=row, accept=request.POST.get("answer") == "accept"
+            )
         else:
             member_portal.answer_phone_change(
                 by=request.assignment, request=row, accept=request.POST.get("answer") == "accept"

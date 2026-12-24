@@ -712,6 +712,17 @@ def member_photo(request, public_id):
     return response
 
 
+@gym_required(*CHECK_IN_ROLES)
+def photo_request(request, public_id):
+    """A photo a member sent, for the desk to compare with the person in front of them."""
+    data = member_portal.photo_request_bytes(request.gym, public_id)
+    if data is None:
+        raise Http404("No photo.")
+    response = HttpResponse(data, content_type="image/jpeg")
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 def segno_svg(text: str) -> str:
     return segno.make(text, error="m").svg_inline(
         scale=8, dark="#000000", light="#ffffff", omitsize=True
