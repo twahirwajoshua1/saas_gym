@@ -1,0 +1,30 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Exercises · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Exercise library</h1>
+    <p class="muted">The same for every gym. Members pick from it when they write a plan, or type their own. Upload only pictures we made or own, never copied from other apps.</p></div></div>
+
+  <form method="post" enctype="multipart/form-data" class="card form">{% csrf_token %}
+    <h2>{% if editing %}Change {{ editing.name }}{% else %}Add an exercise{% endif %}</h2>
+    {% if editing %}<input type="hidden" name="exercise" value="{{ editing.public_id }}">{% endif %}
+    <div class="form-row">
+      <div class="field"><label for="name">Name</label><input id="name" name="name" maxlength="60" value="{{ editing.name }}" required placeholder="e.g. Goblet squat"></div>
+      <div class="field"><label for="muscle_group">Muscle group</label>
+        <select id="muscle_group" name="muscle_group" required><option value="">–</option>{% for code, label in groups %}<option value="{{ code }}" {% if editing.muscle_group == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="equipment">Equipment</label><input id="equipment" name="equipment" maxlength="60" value="{{ editing.equipment }}" placeholder="e.g. Dumbbell, or None"></div>
+    </div>
+    <div class="field"><label for="how_to">How to do it</label><textarea id="how_to" name="how_to" rows="4" maxlength="800">{{ editing.how_to }}</textarea></div>
+    <div class="field"><label for="picture">Picture <span class="optional">(optional, JPEG or PNG)</span></label><input id="picture" type="file" name="picture" accept="image/jpeg,image/png"></div>
+    <div class="form-actions"><button class="btn btn-primary">Save</button>{% if editing %} <a class="btn" href="{% url 'platformadmin:exercises' %}">Cancel</a>{% endif %}</div>
+  </form>
+
+  <section class="card stack"><h2>In the library</h2>
+    {% for e in items %}
+      {% ifchanged e.muscle_group %}<h3>{{ e.get_muscle_group_display }}</h3>{% endifchanged %}
+      <div class="row-line"><div><strong>{{ e.name }}</strong> <span class="small muted">{% if e.equipment %}{{ e.equipment }}{% endif %}{% if not e.is_active %} · switched off{% endif %}</span></div>
+        <form method="post" class="row">{% csrf_token %}<input type="hidden" name="exercise" value="{{ e.public_id }}">
+          <a class="btn btn-small" href="?edit={{ e.public_id }}">Change</a>
+          {% if e.is_active %}<button class="btn btn-small" name="action" value="off">Switch off</button>{% else %}<button class="btn btn-small" name="action" value="on">Switch on</button>{% endif %}</form></div>
+    {% empty %}<p class="muted">Empty. Members type their own exercises until you add some.</p>{% endfor %}
+  </section>
+{% endblock %}

@@ -26,6 +26,8 @@ from apps.members.models import PlatformDeal
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
 from apps.platformadmin import jobs, services
+from apps.training import services as training
+from apps.training.models import Exercise, MuscleGroup
 
 MESSAGES = {
     "phone_invalid": "Enter a valid phone number for the owner.",
@@ -203,6 +205,50 @@ def deals(request):
     for deal in rows:
         deal.joined, deal.declined = counts.get(deal.id, (0, 0))
     return render(request, "platformadmin/deals.html", {"deals": rows})
+
+
+@platform_staff_required
+def exercises(request):
+    """The exercise library (question 40): the same for every gym, written by us."""
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            found = None
+            if request.POST.get("exercise"):
+                found = get_object_or_404(Exercise, public_id=request.POST.get("exercise"))
+            if action in ("on", "off") and found is not None:
+                training.switch_exercise(user=request.user, exercise=found, on=action == "on")
+            else:
+                upload = request.FILES.get("picture")
+                saved = training.save_exercise(
+                    user=request.user,
+                    name=request.POST.get("name", ""),
+                    muscle_group=request.POST.get("muscle_group", ""),
+                    equipment=request.POST.get("equipment", ""),
+                    how_to=request.POST.get("how_to", ""),
+                    picture=upload.read() if upload else None,
+                    exercise=found,
+                )
+                messages.success(request, f"Saved: {saved.name}.")
+        except InvalidDetails as problem:
+            texts = {
+                ("name", "taken"): "Another exercise already has that name.",
+                ("picture", "not_a_picture"): "That picture cannot be used (JPEG or PNG).",
+                ("muscle_group", "invalid"): "Choose a muscle group.",
+            }
+            messages.error(request, texts.get((problem.field, problem.reason), "Give it a name."))
+        return redirect("platformadmin:exercises")
+    return render(
+        request,
+        "platformadmin/exercises.html",
+        {
+            "items": Exercise.objects.defer("picture").order_by("muscle_group", "name"),
+            "groups": MuscleGroup.choices,
+            "editing": Exercise.objects.filter(public_id=request.GET.get("edit")).first()
+            if request.GET.get("edit")
+            else None,
+        },
+    )
 
 
 @platform_staff_required

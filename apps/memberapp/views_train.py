@@ -34,7 +34,7 @@ from apps.modules.catalog import TRAINING_CLASSES
 from apps.places import services as places
 from apps.places.models import Place, PlaceBooking, PlaceKind, PlaceUse
 from apps.training import services as training
-from apps.training.models import ActivityKind, WorkoutPlan, WorkoutSession
+from apps.training.models import ActivityKind, Exercise, WorkoutPlan, WorkoutSession
 
 ACCESS_PROBLEMS = {
     "frozen": _("Your membership is frozen on that day. Ask reception to end the freeze early."),
@@ -763,3 +763,33 @@ def member_plans(request, public_id):
             "rows": _form_rows(plan),
         },
     )
+
+
+# --- The exercise library (question 40) -------------------------------------------
+
+
+@require_GET
+def exercises(request, token):
+    """The exercise library, by muscle group, with how to do each one."""
+    member = _member_for_token(token)
+    group = request.GET.get("group", "")
+    return _portal(
+        request,
+        "memberapp/exercises.html",
+        member,
+        "train",
+        groups=training.library_groups(),
+        group=group,
+        items=training.library(group),
+    )
+
+
+@require_GET
+def exercise_picture(request, public_id):
+    """An exercise's picture. Not personal data: the same for everybody."""
+    found = Exercise.objects.filter(public_id=public_id, is_active=True).only("picture").first()
+    if found is None or not found.picture:
+        raise Http404("No picture.")
+    response = HttpResponse(bytes(found.picture), content_type="image/jpeg")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response

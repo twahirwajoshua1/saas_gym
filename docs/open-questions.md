@@ -153,7 +153,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     members, who can train at several gyms, so the ID would belong to the person, not the
     gym. Nothing needs it today (the QR and name/phone search do the job), and it can be
     generated for existing members at any time. Joshua and co-founders decide if and when.
-40. **An exercise library, grouped by muscle group.** **PARTLY DECIDED 2026-12-24 (0053): plans choose from the library, "type your own" still allowed; pictures uploaded by Joshua.** The approved Train design has an
+40. **An exercise library, grouped by muscle group.** **DECIDED 2026-12-24 (0053): plans choose from the library, "type your own" still allowed; pictures uploaded by Joshua. BUILT: Platform > Exercises (name, muscle group, equipment, how-to, picture); members browse it from Train; plan names suggest it.** The approved Train design has an
     "Exercise Categories" entry (chest, back, legs, shoulders, arms, glutes), but the app has
     no exercise library: members type their own exercises into plans. Left out of the Train
     screen for now (2026-12-23); it will be built. To decide with the co-founders: grouping

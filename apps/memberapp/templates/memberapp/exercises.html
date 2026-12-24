@@ -1,0 +1,27 @@
+{% extends "memberapp/portal_base.html" %}
+{% load i18n %}
+{% block page_title %}{% translate "Exercise library" %}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'memberapp:train' token %}">← {% translate "Train" %}</a>
+  <div class="h-hello"><h1>{% translate "Exercise library" %}</h1>
+    <p class="muted">{% translate "How to do each exercise. When you write a plan, pick from these or type your own." %}</p></div>
+
+  {% if groups %}
+    <div class="c-tabs" role="tablist">
+      <a href="?" {% if not group %}aria-current="page"{% endif %}>{% translate "All" %}</a>
+      {% for code, label, n in groups %}<a href="?group={{ code }}" {% if group == code %}aria-current="page"{% endif %}>{% translate label %}</a>{% endfor %}
+    </div>
+  {% endif %}
+
+  {% for e in items %}
+    <details class="p-card x-row">
+      <summary>
+        {% if e.picture is not None %}<img class="x-pic" src="{% url 'memberapp:exercise_picture' e.public_id %}" alt="" width="56" height="56" loading="lazy">{% endif %}
+        <span class="x-main"><strong>{{ e.name }}</strong><span class="small muted">{{ e.get_muscle_group_display }}{% if e.equipment %} · {{ e.equipment }}{% endif %}</span></span>
+      </summary>
+      {% if e.how_to %}<p class="small">{{ e.how_to|linebreaksbr }}</p>{% else %}<p class="small muted">{% translate "No instructions yet." %}</p>{% endif %}
+    </details>
+  {% empty %}
+    <div class="p-card"><p class="muted">{% translate "The library is being written. Until then, type your own exercises in a plan." %}</p></div>
+  {% endfor %}
+{% endblock %}

@@ -33,6 +33,7 @@ urlpatterns = [
     path("contracts/", views.contract_list, name="contract_list"),
     path("rewards/", views.rewards, name="rewards"),
     path("deals/", views.deals, name="deals"),
+    path("exercises/", views.exercises, name="exercises"),
     path("contracts/<uuid:public_id>/", views.contract_action, name="contract_action"),
     path(
         "companies/requests/<uuid:public_id>/done/",

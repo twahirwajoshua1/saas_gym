@@ -17,6 +17,41 @@ from apps.members.models import Member
 from apps.people.models import Person
 
 
+class MuscleGroup(models.TextChoices):
+    CHEST = "chest", "Chest"
+    BACK = "back", "Back"
+    LEGS = "legs", "Legs"
+    SHOULDERS = "shoulders", "Shoulders"
+    ARMS = "arms", "Arms"
+    GLUTES = "glutes", "Glutes"
+    CORE = "core", "Core"
+    WHOLE_BODY = "whole", "Whole body"
+
+
+class Exercise(models.Model):
+    """
+    One exercise in the library (question 40, decided 2026-12-24), the same for
+    every gym and written by the platform team. Plans pick from it, or the
+    member types their own. A picture is uploaded by the team, never copied.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    name = models.CharField(max_length=60, unique=True)
+    muscle_group = models.CharField(max_length=9, choices=MuscleGroup.choices)
+    equipment = models.CharField(max_length=60, blank=True)  # "Barbell", "None", ...
+    how_to = models.TextField(max_length=800, blank=True)
+    picture = models.BinaryField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["muscle_group", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 class WorkoutPlan(GymOwnedModel):
     """A list of exercises a member (or their trainer) wrote for a session."""
 
@@ -37,6 +72,10 @@ class WorkoutPlan(GymOwnedModel):
 class PlanExercise(GymOwnedModel):
     plan = models.ForeignKey(WorkoutPlan, on_delete=models.CASCADE, related_name="exercises")
     name = models.CharField(max_length=60)
+    # Set when the name was picked from the library; empty when typed by the member.
+    exercise = models.ForeignKey(
+        Exercise, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
     sets = models.PositiveSmallIntegerField(default=3)
     reps = models.PositiveSmallIntegerField(default=10)
     kg = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)

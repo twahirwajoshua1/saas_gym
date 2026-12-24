@@ -25,7 +25,7 @@
   </section>
 
   <section class="p-card">
-    <div class="p-row"><h2>{% translate "My plans" %}</h2><a class="small strong p-link" href="{% url 'memberapp:plan_new' token %}">{% translate "Write a plan" %}</a></div>
+    <div class="p-row"><h2>{% translate "My plans" %}</h2><span><a class="small strong p-link" href="{% url 'memberapp:exercises' token %}">{% translate "Exercise library" %}</a> · <a class="small strong p-link" href="{% url 'memberapp:plan_new' token %}">{% translate "Write a plan" %}</a></span></div>
     {% for plan in plans %}
       <div class="t-plan">
         <span class="p-icon-chip-blue">{% include "memberapp/_icon_calendar.html" %}</span>

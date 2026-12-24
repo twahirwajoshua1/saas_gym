@@ -54,6 +54,12 @@ urlpatterns = [
     ),
     path("card/<str:token>/train/activity/", members_only(views_train.activity), name="activity"),
     path("card/<str:token>/train/plan/", members_only(views_train.plan_edit), name="plan_new"),
+    path("card/<str:token>/train/exercises/", views_train.exercises, name="exercises"),
+    path(
+        "exercises/<uuid:public_id>/picture/",
+        views_train.exercise_picture,
+        name="exercise_picture",
+    ),
     path(
         "card/<str:token>/train/plan/<uuid:public_id>/",
         members_only(views_train.plan_edit),

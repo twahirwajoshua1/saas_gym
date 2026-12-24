@@ -5,13 +5,16 @@ Members write their own plans, sets, swims and weights. A trainer (or manager)
 may also write a plan for a member. Screens only collect what was typed.
 """
 
+import io
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
+from PIL import Image
 
 from apps.attendance.models import CheckIn
 from apps.gyms.models import Role, StaffAssignment
@@ -22,6 +25,8 @@ from apps.training.models import (
     ActivityKind,
     ActivityLog,
     BodyGoal,
+    Exercise,
+    MuscleGroup,
     PlanExercise,
     SetLog,
     WeightLog,
@@ -124,12 +129,15 @@ def save_plan(
         plan.made_by = by.person
     plan.save()
     plan.exercises.all().delete()
+    library = {key_of(e.name): e for e in Exercise.objects.filter(is_active=True)}
     for position, row in enumerate(rows):
         kg = (str(row.get("kg") or "")).strip()
+        name = _clean(row["name"], "exercises", 60)
         PlanExercise.objects.create(
             gym=member.gym,
             plan=plan,
-            name=_clean(row["name"], "exercises", 60),
+            name=name,
+            exercise=library.get(key_of(name)),
             sets=_whole(row.get("sets") or 3, "sets", 1, 20),
             reps=_whole(row.get("reps") or 10, "reps", 1, 200),
             kg=_decimal(kg, "kg", "0", "600") if kg else None,
@@ -270,8 +278,10 @@ def finish_session(*, member: Member, workout: WorkoutSession) -> WorkoutSession
 
 
 def exercise_names(member: Member) -> list[str]:
-    """Exercises the member has done, for a suggestion list."""
+    """The library first, then exercises the member has done, for a suggestion list."""
     seen: dict[str, str] = {}
+    for name in Exercise.objects.filter(is_active=True).values_list("name", flat=True):
+        seen.setdefault(key_of(name), name)
     for name in (
         SetLog.objects.for_gym(member.gym).filter(member=member).values_list("exercise", flat=True)
     ):
@@ -642,3 +652,80 @@ def friends_in_today(member: Member) -> list[Member]:
         .values_list("member_id", flat=True)
     )
     return [m for m in linked.distinct() if m.pk in came and m.pk != member.pk]
+
+
+# --- The exercise library (question 40) -------------------------------------------
+
+
+def library(group: str = ""):
+    found = Exercise.objects.filter(is_active=True).defer("picture")
+    if group in MuscleGroup.values:
+        found = found.filter(muscle_group=group)
+    return found
+
+
+def library_groups() -> list[tuple[str, str, int]]:
+    """(code, label, how many) for each muscle group that has exercises."""
+    counts = {}
+    for code in Exercise.objects.filter(is_active=True).values_list("muscle_group", flat=True):
+        counts[code] = counts.get(code, 0) + 1
+    return [(code, label, counts[code]) for code, label in MuscleGroup.choices if code in counts]
+
+
+def _require_platform(user) -> None:
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        raise PermissionDenied("Only the platform team edits the exercise library.")
+
+
+@transaction.atomic
+def save_exercise(
+    *,
+    user,
+    name: str,
+    muscle_group: str,
+    equipment: str = "",
+    how_to: str = "",
+    picture: bytes | None = None,
+    exercise: Exercise | None = None,
+) -> Exercise:
+    _require_platform(user)
+    name = _clean(name, "name", 60)
+    if muscle_group not in MuscleGroup.values:
+        raise InvalidDetails("muscle_group", "invalid")
+    clash = Exercise.objects.filter(name__iexact=name)
+    if exercise is not None:
+        clash = clash.exclude(pk=exercise.pk)
+    if clash.exists():
+        raise InvalidDetails("name", "taken")
+    exercise = exercise or Exercise(created_by=user.person)
+    exercise.name = name
+    exercise.muscle_group = muscle_group
+    exercise.equipment = " ".join((equipment or "").split())[:60]
+    exercise.how_to = (how_to or "").strip()[:800]
+    if picture:
+        exercise.picture = _shrink_picture(picture)
+    exercise.save()
+    return exercise
+
+
+def _shrink_picture(data: bytes) -> bytes:
+    """Any picture the team uploads, as a small square-ish JPEG (or PNG/SVG kept as is)."""
+    if data.lstrip()[:5] in (b"<svg ", b"<?xml"):
+        raise InvalidDetails("picture", "not_a_picture")  # SVG can carry scripts; not accepted
+    try:
+        image = Image.open(io.BytesIO(data))
+        image = image.convert("RGB")
+        image.thumbnail((600, 600))
+        out = io.BytesIO()
+        image.save(out, "JPEG", quality=82)
+        return out.getvalue()
+    except Exception as error:
+        raise InvalidDetails("picture", "not_a_picture") from error
+
+
+@transaction.atomic
+def switch_exercise(*, user, exercise: Exercise, on: bool) -> None:
+    """Switched off, never deleted: plans may point at it."""
+    _require_platform(user)
+    exercise.is_active = on
+    exercise.save(update_fields=["is_active"])
