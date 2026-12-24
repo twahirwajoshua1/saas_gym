@@ -266,6 +266,10 @@ def train(request, token):
     hours = training.quiet_times(member.gym, day=quiet_day, branch=member.branch)
     top = max((n for _h, n in hours), default=0)
     slowest = sorted((n, h) for h, n in hours if 6 <= h <= 21)[:1]
+    plans = list(training.plans_for(member))
+    last_done = training.last_done_by_plan(member)
+    for plan in plans:
+        plan.last_done = last_done.get(plan.id)
     activities = training.activities_for(member, limit=8)
     for row in activities:
         row.pace = training.pace_text(row)
@@ -278,14 +282,14 @@ def train(request, token):
         "train",
         kind=kind,
         kinds=ActivityKind.choices,
-        plans=training.plans_for(member),
+        plans=plans,
         open_workout=WorkoutSession.objects.for_gym(member.gym)
         .filter(member=member, finished_at__isnull=True, started_at__date=today)
         .first(),
         recent_workouts=list(
             WorkoutSession.objects.for_gym(member.gym)
             .filter(member=member, finished_at__isnull=False)
-            .prefetch_related("sets")[:4]
+            .select_related("plan")[:3]
         ),
         activities=activities,
         pool_length=_pool_length(member),
@@ -294,7 +298,6 @@ def train(request, token):
         quiet_label=f"{slowest[0][1]:02d}:00" if slowest and top else "",
         busy_now=training.busy_now(member.gym, branch=member.branch),
         week=[today + timedelta(days=n) for n in range(7)],
-        lifts=training.lifts_summary(member)[:6],
     )
 
 

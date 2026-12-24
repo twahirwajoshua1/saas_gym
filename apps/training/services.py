@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.attendance.models import CheckIn
@@ -74,6 +75,17 @@ def plans_for(member: Member):
         .filter(member=member, is_active=True)
         .prefetch_related("exercises")
     )
+
+
+def last_done_by_plan(member: Member) -> dict[int, date]:
+    """The last day the member started a workout from each of their plans."""
+    rows = (
+        WorkoutSession.objects.for_gym(member.gym)
+        .filter(member=member, plan__isnull=False)
+        .values("plan_id")
+        .annotate(last=Max("started_at"))
+    )
+    return {row["plan_id"]: timezone.localtime(row["last"]).date() for row in rows}
 
 
 @transaction.atomic

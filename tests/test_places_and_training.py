@@ -403,7 +403,7 @@ def test_every_new_page_opens_and_has_its_words(client, alpha, eric, token, bran
     for name, words in (
         ("card", ("Check-in", "This week", "Eric")),
         ("book", ("Book a session", "Classes", "Places")),
-        ("train", ("Train", "Your plans", "When it's quiet")),
+        ("train", ("Start workout", "My plans", "Log activity", "When it's quiet")),
         ("progress", ("Your progress", "Save weight", "Read it from a photo")),
         ("offers", ("Offers for you",)),
         ("invite", ("Train together, stay together",)),

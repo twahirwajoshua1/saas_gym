@@ -117,3 +117,17 @@ def test_another_gyms_classes_never_show(client, make_gym, alpha, token):
 )
 def test_each_thing_gets_a_picture_from_its_name(name, kind, picture):
     assert picture_for(name, kind).endswith(f"img/pictures/{picture}.svg")
+
+
+def test_cancelling_from_the_book_tab_frees_the_place_and_comes_back(client, alpha, member, token):
+    modules.enable_module(gym=alpha.gym, code=TRAINING_CLASSES)
+    session = a_class(alpha.gym)
+    url = reverse("memberapp:card_book", args=[token, session.public_id])
+    client.post(url, {"back": "book"})
+    assert "Cancel booking" in book_page(client, token, "classes")
+
+    reply = client.post(url, {"back": "book", "give_up": "yes"})
+
+    assert reply["Location"].endswith(reverse("memberapp:book", args=[token]) + "?tab=classes")
+    assert session.bookings.filter(member=member, cancelled_at__isnull=True).count() == 0
+    assert "Cancel booking" not in book_page(client, token, "classes")

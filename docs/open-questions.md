@@ -4,35 +4,35 @@ Things nobody has decided yet. Joshua takes these to his co-founders and brings
 back an answer. **Do not decide any of these in code.** If a task depends on one,
 stop and ask. When one is answered, move it to a decision record and delete it here.
 
-1. **Who resets a forgotten password or username?** For now only the platform
+1. **Who resets a forgotten password or username?** **DECIDED 2026-12-24 (0053): everyone resets their own password by email; without an email, the desk helps.** For now only the platform
    administrator (Accounts screen). Gym owner or branch manager doing it too is
    undecided; an owner with that power starts to act as IT.
 2. **Streaks for coaches and massage therapists.** Agreed in principle, but not
    how "good performance" is measured. Sessions alone reward cramming short
    bookings; reviews alone invite pressure on clients.
-3. **Member streak rewards.** What a streak earns, and who pays for it.
-4. **Invite a friend.** What the reward is, and who gives it.
+3. **Member streak rewards.** **See decision 0053 for the coin design; what coins buy is the platform owner's call.** What a streak earns, and who pays for it.
+4. **Invite a friend.** **See decision 0053: 100 coins to the inviter, 50 to the friend.** What the reward is, and who gives it.
 5. **Packages.** DECIDED and built: promotions (percent or francs off, chosen packages, new
    joiners only, end date) under Discounts → Offers. Reward amounts stay with 3, 4 and 31.
-6. **Mobile money.** MTN only, or MTN and Airtel merchant accounts. With MTN
+6. **Mobile money.** **DECIDED 2026-12-24 (0053): both MTN and Airtel.** MTN only, or MTN and Airtel merchant accounts. With MTN
    only, Airtel members can pay but cannot be sent a payment prompt.
-7. **Data law status.** Whether the platform is a data controller or a processor
+7. **Data law status.** **PARTLY DECIDED 2026-12-24 (0053): follow the law fully, no shortcuts. Still needs a lawyer for controller or processor.** Whether the platform is a data controller or a processor
    under law 058/2021. Needs the NCSA or a Rwandan data-protection lawyer; it
    decides where the server may live.
-8. **A second sign-in step for the platform administrator** (an authenticator
+8. **A second sign-in step for the platform administrator** **DECIDED 2026-12-24 (0053): yes, an authenticator code for the platform administrator.** (an authenticator
    code) before real gyms go live.
-9. **A second place for backups**, so one failed disk cannot take the data and
+9. **A second place for backups** **DECIDED 2026-12-24 (0053): yes; where (inside Rwanda) is still to choose.**, so one failed disk cannot take the data and
    its backups together.
-10. **Members signing in.** Members have no login today; they open their card
+10. **Members signing in.** **DECIDED 2026-12-24 (0053): the card link stays the way in; an optional confirmed email gets a new link by email.** Members have no login today; they open their card
     from a link. Whether they ever get a username or email is undecided.
-11. **A "forgot password" that sends an email or SMS.** Needs real sending,
+11. **A "forgot password" that sends an email or SMS.** **DECIDED 2026-12-24 (0053): by email, sent through the mailbox already set up.** Needs real sending,
     which does not exist yet. Until then every reset goes through a person.
 12. **Values for the members' app.** Starting values are 1 visit a week for a
     streak, no streak reward, invite discount 10%. Each gym changes them; what
     to recommend to gyms is for the co-founders and gym owners to decide.
-13. **Reward after a reversed payment.** Today the invite reward stays. Take it
+13. **Reward after a reversed payment.** **DECIDED 2026-12-24 (0053): the inviter keeps the reward.** Today the invite reward stays. Take it
     back, or not?
-14. **Members changing their own profile picture.** Today only staff take the
+14. **Members changing their own profile picture.** **DECIDED 2026-12-24 (0053): members may upload their own photo.** Today only staff take the
     photo. Allow members to upload one, with the data-protection questions that
     brings?
 
@@ -45,16 +45,16 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 16. **The default terms and privacy notice** (`apps/members/terms.py`) that
     people agree to when joining on their phone. A plain starting point
     written by us; a lawyer should check it before real gyms rely on it.
-17. **Language of the joining page.** Kinyarwanda and English (and French?),
+17. **Language of the joining page.** **DECIDED 2026-12-24 (0053): English only for now.** Kinyarwanda and English (and French?),
     with a switch? See `docs/plans/joining-and-members.md`.
 18. **What makes a streak week count** on the joining and welcome screens:
     2 visits suggested (today's default is 1). Set by each gym?
 19. **Build order** for the joining plan: join page first, then discounts,
     brand settings, partner perks. Confirm before starting.
     DECIDED 2026-12-19: all four parts are built; question closed.
-20. **Can an offer and a reward add up?** Today the bigger one wins and the
+20. **Can an offer and a reward add up?** **DECIDED 2026-12-24 (0053): they add up; the rule changes when coins and rewards are built.** Today the bigger one wins and the
     other is not spent (decision 0042). Should a member ever get both?
-21. **Partner deals for the whole platform.** Today each gym writes its own.
+21. **Partner deals for the whole platform.** **DECIDED 2026-12-24 (0053): platform-negotiated deals that each gym owner joins or declines, beside each gym's own deals.** Today each gym writes its own.
     Should we ever agree deals with a partner once for every gym?
 22. **Automatic WhatsApp receipts.** Sending a receipt with nobody tapping
     needs WhatsApp's paid business service, set up for each gym. Decide with
@@ -70,7 +70,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     domain (for example `uptownngym.rw`) at it, and is that a paid extra? It needs
     DNS and a certificate per gym.
     DECIDED 2026-12-19: keep the address on our domain. Offer a free one-page gym website from the public page. Own domain stays a possible paid extra later.
-25. **An AI assistant inside the product.** Ideas: a receptionist helper that
+25. **An AI assistant inside the product.** **ON HOLD 2026-12-24 (0053).** Ideas: a receptionist helper that
     drafts follow-up messages (she sends them herself from the gym's own
     WhatsApp), an owner advisor, and a trainer/nutritionist for members.
     Undecided: (a) whether to do it at all, since running our own model needs a
@@ -108,7 +108,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     nightly command. Joshua wants this discussed in detail first: what runs, when,
     under which account, and what happens if a run fails.
     DECIDED 2026-12-19: Windows Task Scheduler runs one nightly command, safe to run twice, each run recorded, admin warned if no success in 26 hours.
-31. **Streak targets, bonuses and promotions.** The community streak mechanism is
+31. **Streak targets, bonuses and promotions.** **See decision 0053 (weekly promise 1–4 visits, freezes still to design).** The community streak mechanism is
     built with placeholders (2 visits a week, badges at 4, 12, 52 weeks, no
     rewards). What the real targets are, and whether streaks earn bonuses,
     discounts or promotions, and who pays for them, is to be discussed.
@@ -122,11 +122,11 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     before they first opened Community are not counted. Should past check-ins
     count too?
     DECIDED 2026-12-19: no back-dating. Visits from before someone joined Community are not counted.
-34. **Who counts as a friend you can add to a crew without asking.** Joshua said friends
+34. **Who counts as a friend you can add to a crew without asking.** **DECIDED 2026-12-24 (0053): members may follow each other; privacy, private accounts and blocking settled when built.** Joshua said friends
     who follow each other. The community has no member-to-member follow, only following
     coaches and gyms, so it was built as: somebody you already share a crew with. Is
     that right, or should members be able to follow each other?
-35. **Should the nightly job also issue the corporate bills?** The command
+35. **Should the nightly job also issue the corporate bills?** **DECIDED 2026-12-24 (0053): never automatic; a person checks the bill before issuing it.** The command
     `issue_corporate_bills` already exists and is safe to run twice (a bill is issued once),
     but it creates money documents, so it is not in the nightly job. Joshua decides whether
     it joins the same nightly run, or is scheduled on its own.
@@ -142,18 +142,18 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     person. Options: (a) platform staff create the expert's account after speaking to them;
     (b) open sign-up, accepting the risk; (c) wait for a real SMS or email check. Joshua decides.
 
-38. **What "Need you now" on the desk counts.** Today it counts only problems at the door
+38. **What "Need you now" on the desk counts.** **DECIDED 2026-12-24 (0053): count everything in the list.** Today it counts only problems at the door
     (cards refused, unknown cards). The "Needs you" list right under it also shows sign-ups
     waiting to pay, massage requests and member requests, so the card can say 0 while three
     people are listed. Option: count everything in the list (already on the page, no new
     logic). Joshua decides.
 
-39. **A short member ID, and who it belongs to.** The approved Home design showed a code
+39. **A short member ID, and who it belongs to.** **DECIDED 2026-12-24 (0053): no short member ID; the company staff number stays.** The approved Home design showed a code
     like "UPT10234"; it was left out (2026-12-23). A gym prefix does not fit contract
     members, who can train at several gyms, so the ID would belong to the person, not the
     gym. Nothing needs it today (the QR and name/phone search do the job), and it can be
     generated for existing members at any time. Joshua and co-founders decide if and when.
-40. **An exercise library, grouped by muscle group.** The approved Train design has an
+40. **An exercise library, grouped by muscle group.** **PARTLY DECIDED 2026-12-24 (0053): plans choose from the library, "type your own" still allowed; pictures uploaded by Joshua.** The approved Train design has an
     "Exercise Categories" entry (chest, back, legs, shoulders, arms, glutes), but the app has
     no exercise library: members type their own exercises into plans. Left out of the Train
     screen for now (2026-12-23); it will be built. To decide with the co-founders: grouping

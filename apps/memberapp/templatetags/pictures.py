@@ -20,6 +20,9 @@ WORDS = (
     ("strength", ("strength", "pump", "weight", "crossfit", "hiit", "circuit", "lift", "gym")),
     ("massage", ("massage",)),
     ("pool", ("pool", "swim", "lane")),
+    ("run", ("run", "jog")),
+    ("walk", ("walk", "hike")),
+    ("row", ("row",)),
     ("sauna", ("sauna", "steam")),
     ("court", ("court", "tennis", "basket", "volley", "football", "squash")),
 )

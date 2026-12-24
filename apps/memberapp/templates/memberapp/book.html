@@ -24,6 +24,9 @@
         </div>
         <div class="b-act">
           {% if row.booked %}<span class="p-badge p-ok">{% translate "Booked" %}</span>
+            <form method="post" action="{% url 'memberapp:card_book' token row.session.public_id %}">{% csrf_token %}
+              <input type="hidden" name="back" value="book"><input type="hidden" name="give_up" value="yes">
+              <button class="b-cancel">{% translate "Cancel booking" %}</button></form>
           {% elif row.left < 1 %}<span class="p-badge p-warn">{% translate "Full" %}</span>
           {% else %}
             <form method="post" action="{% url 'memberapp:card_book' token row.session.public_id %}">{% csrf_token %}
