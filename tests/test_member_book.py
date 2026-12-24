@@ -3,12 +3,20 @@
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
+from django.template.loader import get_template
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.classes.models import ClassSession, ClassType
 from apps.gyms.models import Branch
-from apps.memberapp.templatetags.pictures import picture_for
+from apps.memberapp.templatetags.pictures import (
+    FALLBACK,
+    MUSCLES,
+    WORDS,
+    muscle_picture,
+    picture_for,
+)
 from apps.members import services as members
 from apps.modules import services as modules
 from apps.modules.catalog import TRAINING_CLASSES
@@ -112,11 +120,26 @@ def test_another_gyms_classes_never_show(client, make_gym, alpha, token):
         ("Zumba", "class", "dance"),
         ("Swimming pool", "place", "pool"),
         ("Something new", "class", "class"),
-        ("Yoga Uwase", "trainer", "coach"),  # a trainer's name never picks a sport
+        ("Gym + Sauna + Swimming", "service", "strength"),
+        ("All facilities", "service", "strength"),
     ],
 )
 def test_each_thing_gets_a_picture_from_its_name(name, kind, picture):
-    assert picture_for(name, kind).endswith(f"img/pictures/{picture}.svg")
+    assert picture_for(name, kind).endswith(f"img/pictures/small/{picture}.webp")
+
+
+def test_every_picture_named_in_the_code_is_a_real_file():
+    folder = settings.BASE_DIR / "static/img/pictures"
+    names = {word[0] for word in WORDS} | set(FALLBACK.values()) | set(MUSCLES.values())
+    for name in names:
+        assert (folder / f"{name}.webp").exists() and (folder / f"small/{name}.webp").exists()
+    assert muscle_picture("core") == ""  # no photo yet: none is shown
+
+
+def test_a_named_coach_shows_initials_never_a_strangers_photo():
+    page = get_template("memberapp/book.html").template.source
+    assert "row.trainer.full_name|initials" in page
+    assert "picture_for row.trainer" not in page
 
 
 def test_cancelling_from_the_book_tab_frees_the_place_and_comes_back(client, alpha, member, token):

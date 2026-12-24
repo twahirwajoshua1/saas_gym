@@ -17,9 +17,11 @@ the code; where it disagreed with earlier decisions, Joshua chose below.
   Places); classes booked straight from the list; branch shown when a gym has
   several. Class prices are not shown, so a member covered by a package is not
   led to think they owe money.
-- **Pictures:** everything bookable has a picture. Until gyms upload photos,
-  cartoon-style drawings chosen by name (`static/img/pictures/`, one function,
-  `picture_for`). Upload slots come later.
+- **Pictures:** everything bookable has a picture. Since 2026-12-24 these are
+  Joshua's 20 example photos (`static/img/pictures/`, 560 px, and `small/`, 256 px
+  for lists), chosen by name in one function, `picture_for`. Public pages say they
+  are examples. A named coach shows initials, never a stranger's photo. Gyms' own
+  photos come later. No photo for "core" yet.
 - **Train:** no exercise categories until a library exists (question 40).
   Plans show the number of exercises and the last time done.
 - **Progress:** no graph. Keep "Trained together". Best lifts compared with the

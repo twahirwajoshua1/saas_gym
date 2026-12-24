@@ -1,5 +1,5 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n %}
+{% load i18n pictures %}
 {% block page_title %}{% translate "Exercise library" %}{% endblock %}
 {% block content %}
   <a class="back-link" href="{% url 'memberapp:train' token %}">← {% translate "Train" %}</a>
@@ -7,16 +7,21 @@
     <p class="muted">{% translate "How to do each exercise. When you write a plan, pick from these or type your own." %}</p></div>
 
   {% if groups %}
-    <div class="x-tabs">
-      <a href="?" {% if not group %}aria-current="page"{% endif %}>{% translate "All" %}</a>
-      {% for code, label, n in groups %}<a href="?group={{ code }}" {% if group == code %}aria-current="page"{% endif %}>{% translate label %}</a>{% endfor %}
+    <div class="x-groups">
+      {% for code, label, n in groups %}
+        {% muscle_picture code as pic %}
+        <a href="{% if group == code %}?{% else %}?group={{ code }}{% endif %}" {% if group == code %}aria-current="page"{% endif %}>
+          {% if pic %}<img src="{{ pic }}" alt="" loading="lazy">{% else %}<span class="x-nopic" aria-hidden="true"></span>{% endif %}
+          <strong>{% translate label %}</strong><small>{% blocktranslate count n=n %}{{ n }} exercise{% plural %}{{ n }} exercises{% endblocktranslate %}</small></a>
+      {% endfor %}
     </div>
+    {% if group %}<a class="small strong p-link" href="?">{% translate "Show all exercises" %}</a>{% endif %}
   {% endif %}
 
   {% for e in items %}
     <details class="p-card x-row">
       <summary>
-        {% if e.picture is not None %}<img class="x-pic" src="{% url 'memberapp:exercise_picture' e.public_id %}" alt="" width="56" height="56" loading="lazy">{% endif %}
+        {% if e.picture is not None %}<img class="x-pic" src="{% url 'memberapp:exercise_picture' e.public_id %}" alt="" width="56" height="56" loading="lazy">{% else %}{% muscle_picture e.muscle_group as pic %}{% if pic %}<img class="x-pic" src="{{ pic }}" alt="" width="56" height="56" loading="lazy">{% endif %}{% endif %}
         <span class="x-main"><strong>{{ e.name }}</strong><span class="small muted">{{ e.get_muscle_group_display }}{% if e.equipment %} · {{ e.equipment }}{% endif %}</span></span>
       </summary>
       {% if e.how_to %}<p class="small">{{ e.how_to|linebreaksbr }}</p>{% else %}<p class="small muted">{% translate "No instructions yet." %}</p>{% endif %}

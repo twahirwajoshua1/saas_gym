@@ -87,9 +87,9 @@ def test_an_activity_tile_opens_its_form(client, token):
 
 
 def test_activity_tiles_get_their_own_pictures():
-    assert picture_for("run", "other").endswith("run.svg")
-    assert picture_for("swim", "other").endswith("pool.svg")
-    assert picture_for("bike", "other").endswith("spin.svg")
+    assert picture_for("run", "other").endswith("small/run.webp")
+    assert picture_for("swim", "other").endswith("small/pool.webp")
+    assert picture_for("bike", "other").endswith("small/spin.webp")
 
 
 def lift(member, kg, days_ago):

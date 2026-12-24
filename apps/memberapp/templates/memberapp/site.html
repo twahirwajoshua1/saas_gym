@@ -1,5 +1,5 @@
 {% extends "memberapp/portal_base_plain.html" %}
-{% load i18n money static assets %}
+{% load i18n money static assets pictures %}
 {% block title %}{{ gym.name }}{% endblock %}
 {% block head %}{{ block.super }}
   <meta name="description" content="{% if rules.about_text %}{{ rules.about_text }}{% else %}{% blocktranslate with g=gym.name %}{{ g }}: opening hours, prices and how to join.{% endblocktranslate %}{% endif %}">
@@ -48,10 +48,10 @@
         {% for row in offer.facility_rows %}{% include "memberapp/_site_row.html" %}{% endfor %}
         {% for row in offer.package_rows %}{% include "memberapp/_site_row.html" %}{% endfor %}
         {% for package in offer.other %}
-          <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ package.public_id }}"><span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span><b>{% if package.offer.promotion %}<s>{{ package.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ package.offer.price_rwf|thousands }}</span></b></a>
+          <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ package.public_id }}"><img class="j-pic" src="{% picture_for package.name 'service' %}" alt="" loading="lazy"><span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span><b>{% if package.offer.promotion %}<s>{{ package.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ package.offer.price_rwf|thousands }}</span></b></a>
         {% endfor %}
         {% for ticket in offer.tickets %}
-          <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ ticket.public_id }}"><span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong><small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b><span class="j-now">{{ ticket.offer.price_rwf|thousands }}</span></b></a>
+          <a class="j-line" href="{% url 'members:join' gym.public_id %}?pick={{ ticket.public_id }}"><img class="j-pic" src="{% picture_for ticket.name 'service' %}" alt="" loading="lazy"><span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong><small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}</small></span><b><span class="j-now">{{ ticket.offer.price_rwf|thousands }}</span></b></a>
         {% endfor %}
       </section>
     {% endif %}
@@ -64,9 +64,9 @@
           <p class="small muted"><strong>{{ day.grouper|date:"l j F" }}</strong></p>
           {% for row in day.list %}
             {% if row.price %}
-              <a class="j-line" href="{% url 'memberapp:join_class' gym.public_id row.price.public_id %}"><span><strong>{{ row.session.class_type.name }}</strong><small>{{ row.session.starts_at|time:"H:i" }} · {% if row.left %}{% blocktranslate with n=row.left %}{{ n }} places left{% endblocktranslate %}{% else %}{% translate "Full" %}{% endif %}</small></span><b>{{ row.price.price_rwf|thousands }}</b></a>
+              <a class="j-line" href="{% url 'memberapp:join_class' gym.public_id row.price.public_id %}"><img class="j-pic" src="{% picture_for row.session.class_type.name 'class' %}" alt="" loading="lazy"><span><strong>{{ row.session.class_type.name }}</strong><small>{{ row.session.starts_at|time:"H:i" }} · {% if row.left %}{% blocktranslate with n=row.left %}{{ n }} places left{% endblocktranslate %}{% else %}{% translate "Full" %}{% endif %}</small></span><b>{{ row.price.price_rwf|thousands }}</b></a>
             {% else %}
-              <div class="j-line j-info"><span><strong>{{ row.session.class_type.name }}</strong><small>{{ row.session.starts_at|time:"H:i" }}</small></span></div>
+              <div class="j-line j-info"><img class="j-pic" src="{% picture_for row.session.class_type.name 'class' %}" alt="" loading="lazy"><span><strong>{{ row.session.class_type.name }}</strong><small>{{ row.session.starts_at|time:"H:i" }}</small></span></div>
             {% endif %}
           {% endfor %}
         {% endfor %}
@@ -78,13 +78,14 @@
         <h2>{% translate "Massages" %}</h2>
         {% for m in offer.massages %}
           {% if m.type_id %}
-            <a class="j-line" href="{% url 'memberapp:join_massage' gym.public_id m.type_id %}"><span><strong>{{ m.name }}</strong>{% if m.minutes %}<small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small>{% endif %}</span><b>{{ m.price_rwf|thousands }}</b></a>
+            <a class="j-line" href="{% url 'memberapp:join_massage' gym.public_id m.type_id %}"><img class="j-pic" src="{% picture_for m.name 'massage' %}" alt="" loading="lazy"><span><strong>{{ m.name }}</strong>{% if m.minutes %}<small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small>{% endif %}</span><b>{{ m.price_rwf|thousands }}</b></a>
           {% else %}
-            <div class="j-line j-info"><span><strong>{{ m.name }}</strong></span><b>{{ m.price_rwf|thousands }}</b></div>
+            <div class="j-line j-info"><img class="j-pic" src="{% picture_for m.name 'massage' %}" alt="" loading="lazy"><span><strong>{{ m.name }}</strong></span><b>{{ m.price_rwf|thousands }}</b></div>
           {% endif %}
         {% endfor %}
       </section>
     {% endif %}
+    <p class="small muted j-table-note">{% translate "Activity pictures are examples, not photos of this gym." %}</p>
   </div>
   </div>
 {% endblock %}

@@ -1,5 +1,5 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n pictures %}
+{% load i18n money pictures %}
 {% block page_title %}{% translate "Book" %}{% endblock %}
 {% block content %}
   <div class="h-hello">
@@ -16,7 +16,7 @@
   {% if book_tab == "classes" %}
     {% for row in upcoming %}
       <article class="p-card b-item">
-        <img class="b-pic" src="{% picture_for row.session.class_type.name 'class' %}" alt="">
+        <img class="b-pic" src="{% picture_for row.session.class_type.name 'class' %}" alt="" loading="lazy">
         <div class="b-text">
           <strong>{{ row.session.class_type.name }}</strong>
           <span>{{ row.session.held_on|date:"D j M" }}, {{ row.session.starts_at|time:"H:i" }}{% if many_branches %} · {{ row.session.branch.name }}{% endif %}</span>
@@ -53,7 +53,7 @@
     {% endif %}
     {% for row in trainers %}
       <a class="p-card b-item" href="{% url 'memberapp:card_trainers' token %}">
-        <img class="b-pic" src="{% picture_for row.trainer.full_name 'trainer' %}" alt="">
+        <span class="b-pic b-initials" aria-hidden="true">{{ row.trainer.full_name|initials }}</span>
         <div class="b-text">
           <strong>{{ row.trainer.full_name }}</strong>
           {% if row.next %}<span>{% blocktranslate with t=row.next.label %}Next free: {{ t }}{% endblocktranslate %}</span>
@@ -79,7 +79,7 @@
     {% endif %}
     {% for t in massage_types %}
       <a class="p-card b-item" href="{% url 'memberapp:massage_request' token t.public_id %}">
-        <img class="b-pic" src="{% picture_for t.name 'massage' %}" alt="">
+        <img class="b-pic" src="{% picture_for t.name 'massage' %}" alt="" loading="lazy">
         <div class="b-text">
           <strong>{{ t.name }}</strong>
           <span>{{ t.minutes }} {% translate "min" %} · {{ t.price_rwf|floatformat:"0g" }} RWF</span>
@@ -102,7 +102,7 @@
     {% endif %}
     {% for r in place_rows %}
       <a class="p-card b-item {% if not r.access.allowed %}p-lock{% endif %}" href="{% url 'memberapp:place' token r.place.public_id %}">
-        <img class="b-pic" src="{% picture_for r.place.name 'place' %}" alt="">
+        <img class="b-pic" src="{% picture_for r.place.name 'place' %}" alt="" loading="lazy">
         <div class="b-text">
           <strong>{{ r.place.name }}</strong>
           {% if many_branches %}<span>{{ r.place.branch.name }}</span>{% endif %}

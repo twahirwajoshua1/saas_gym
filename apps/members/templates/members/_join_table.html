@@ -1,4 +1,4 @@
-{% load i18n money %}
+{% load i18n money pictures %}
 {% comment %}
   One price list on the joining page. Wide screens get a table (a dash where the
   gym does not sell it). A phone gets one card per row with only the prices that
@@ -33,7 +33,7 @@
 <ul class="j-cards">
   {% for row in rows %}
     <li class="j-card">
-      <strong>{{ row.name }}</strong>
+      <span class="j-card-name"><img class="j-pic" src="{% picture_for row.name 'service' %}" alt="" loading="lazy"><strong>{{ row.name }}</strong></span>
       <div class="j-card-prices">
         {% for cell in row.cells %}
           {% if cell.can_pick %}
