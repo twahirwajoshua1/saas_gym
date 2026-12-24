@@ -240,9 +240,19 @@ class ShiftClose(GymOwnedModel):
     left_signups = models.PositiveIntegerField(default=0)
     left_massages = models.PositiveIntegerField(default=0)
     left_part_paid = models.PositiveIntegerField(default=0)
+    # The cash the receptionist counted in the drawer (decision 0053, clean shift).
+    # Empty on shifts closed before it was asked.
+    counted_cash_rwf = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         ordering = ["-closed_at"]
+
+    @property
+    def cash_difference_rwf(self) -> int | None:
+        """Counted minus recorded: 0 is a clean shift; None if nothing was counted."""
+        if self.counted_cash_rwf is None:
+            return None
+        return self.counted_cash_rwf - self.cash_rwf
 
     @property
     def total_rwf(self) -> int:

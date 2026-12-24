@@ -160,7 +160,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     (muscle group, equipment, or both), what each exercise shows (name, how-to, picture,
     video link), where pictures come from (our own or licensed, never copied from other
     apps), and whether plans pick exercises from the library.
-41. **Coin rules that need a record we do not keep yet (0053).** Built from existing
+41. **Coin rules that need a record we do not keep yet (0053).** **DECIDED AND BUILT 2026-12-24: as proposed: a coach confirms a record post; an entry before the challenge closes finishes it; reliable week = 3+ sessions with clients who came, none called off by the coach; the receptionist types the cash counted at closing.** Built from existing
     records: every member, coach and desk rule except these four. (a) "Coach-confirmed
     personal record": lifts are self-logged; who confirms, and how? (b) "Challenge
     finished": which challenges count (community challenges are ranked, not finished)?
@@ -168,6 +168,6 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     counts as a session the coach cancelled? (d) "Clean shift": closing a shift stores the
     totals but no counted-versus-expected difference, so a clean shift cannot be proven
     yet. Joshua decides; nothing is paid for these until then.
-42. **A class with more than one coach (0053).** The rule "each coach 10 + 2 per person"
+42. **A class with more than one coach (0053).** **BUILT 2026-12-24.** The rule "each coach 10 + 2 per person"
     needs classes to record several coaches; today a class has one. Until then the one
     coach gets 10 + 5 per person.

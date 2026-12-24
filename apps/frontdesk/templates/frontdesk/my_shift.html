@@ -60,6 +60,8 @@
     <p class="small muted">{% translate "Best closed when the person taking over is already here, so the drawer and anything still open change hands at once." %}</p>
     <form method="post" class="form-actions">
       {% csrf_token %}
+      <div class="field"><label for="counted_cash">{% translate "Cash you counted in the drawer (RWF)" %}</label>
+        <input id="counted_cash" name="counted_cash" inputmode="numeric" data-number required autocomplete="off"></div>
       {% if handover.anything_open %}
         <label class="option">
           <input type="checkbox" name="understood" required>
@@ -76,8 +78,8 @@
       <h2>{% translate "My last closed shifts" %}</h2>
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th>{% translate "Closed" %}</th><th class="num">{% translate "Cash" %}</th><th class="num">{% translate "Mobile money" %}</th><th class="num">{% translate "Payments" %}</th><th class="num">{% translate "Handed on" %}</th></tr></thead>
-          <tbody>{% for c in closes %}<tr><td>{{ c.closed_at|date:"j M, H:i" }}</td><td class="num">{{ c.cash_rwf|thousands }}</td><td class="num">{{ c.mobile_money_rwf|thousands }}</td><td class="num">{{ c.payments }}</td><td class="num">{% if c.left_open %}{{ c.left_open }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+          <thead><tr><th>{% translate "Closed" %}</th><th class="num">{% translate "Cash" %}</th><th class="num">{% translate "Counted" %}</th><th class="num">{% translate "Mobile money" %}</th><th class="num">{% translate "Payments" %}</th><th class="num">{% translate "Handed on" %}</th></tr></thead>
+          <tbody>{% for c in closes %}<tr><td>{{ c.closed_at|date:"j M, H:i" }}</td><td class="num">{{ c.cash_rwf|thousands }}</td><td class="num">{% if c.counted_cash_rwf is None %}—{% elif c.cash_difference_rwf == 0 %}✓{% else %}{{ c.counted_cash_rwf|thousands }}{% endif %}</td><td class="num">{{ c.mobile_money_rwf|thousands }}</td><td class="num">{{ c.payments }}</td><td class="num">{% if c.left_open %}{{ c.left_open }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
         </table>
       </div>
     </div>

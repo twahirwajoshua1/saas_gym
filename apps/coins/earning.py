@@ -8,10 +8,11 @@ It adds what is missing and reverses what no longer holds, for example a
 renewal whose payment was reversed. Every entry has a source ("checkin:812"),
 so running it twice never pays twice.
 
-Built here: everything in decision 0053 that rests on a record the system
-already keeps. Not built yet, because nothing records them: a coach-confirmed
-personal record, a finished challenge, a coach's reliable weeks and a client's
-4-week streak, and a clean shift (closing a shift stores no counted difference).
+Every rule of decision 0053 is here (question 41 settled 2026-12-24):
+a coach-confirmed record is a personal-record post a coach confirmed; a
+challenge is finished by posting an entry before it closes; a coach's reliable
+week is 3+ sessions with clients who came and none called off by the coach;
+a clean shift is one where the cash counted at closing equals the cash recorded.
 """
 
 from collections import defaultdict
@@ -20,12 +21,13 @@ from datetime import date, datetime, timedelta
 
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.attendance.models import CheckIn, CheckInMethod
-from apps.billing.models import Allocation
+from apps.billing.models import Allocation, ShiftClose
 from apps.classes.models import Booking, ClassCoach, PersonalSession
 from apps.coins.models import CoinEntry, MessageTap, Rule, TapReason, WeeklyPromise
-from apps.community.models import Crew
+from apps.community.models import Crew, Post, PostKind, Verification
 from apps.corporate.models import CorporateVisit, VisitMethod
 from apps.gyms.models import Gym
 from apps.massage.models import BookingStatus, MassageBooking
@@ -52,7 +54,12 @@ REVIEWED = {
     Rule.NEW_MEMBER,
     Rule.DAY_PASS,
     Rule.DESK_SCAN,
+    Rule.RECORD,
+    Rule.CLEAN_SHIFT,
 }
+RELIABLE_RUNS = {4: 50, 12: 150, 52: 500}
+RELIABLE_MIN_SESSIONS = 3
+CLEAN_MONTH_MIN_SHIFTS = 8
 
 
 @dataclass(frozen=True)
@@ -278,6 +285,8 @@ def _gym_rules(gym: Gym, since: date, until: date, out: _Collector) -> None:
 
     _sales_rules(gym, since, until, out)
     _profile_and_birthday(gym, since, until, visits, out)
+    _coach_weeks(gym, since, until, out)
+    _shifts(gym, since, until, out)
 
 
 def _sales_rules(gym: Gym, since: date, until: date, out: _Collector) -> None:
@@ -430,6 +439,140 @@ def _profile_and_birthday(gym, since, until, visits, out):
                     out.add(person.id, Rule.BIRTHDAY, f"year:{v.on.year}", 20, gym.id, v.on)
 
 
+def _coach_weeks(gym: Gym, since: date, until: date, out: _Collector) -> None:
+    """
+    Coaches: a reliable week (3+ sessions with clients who came, none called off
+    by the coach) pays 10, and 4, 12 or 52 of them in a row 50, 150, 500. A client
+    who trains with the same coach 4 weeks running pays the coach 20.
+    """
+    this_week = monday(until)
+    start = monday(since) - timedelta(weeks=52)
+    visited = {(v.person_id, v.on) for v in _visits(gym, start, until)}
+    held = defaultdict(set)  # (coach person, week) -> session ids with a client who came
+    called_off = set()  # (coach person, week)
+    client_weeks = defaultdict(set)  # (coach person, member id) -> weeks
+    names = {}
+    for s in (
+        PersonalSession.objects.for_gym(gym)
+        .filter(held_on__range=(start, until))
+        .select_related("member", "trainer__staff")
+    ):
+        coach = s.trainer.staff.person_id
+        week = monday(s.held_on)
+        if s.cancelled_at is not None:
+            if s.cancelled_by_id == coach:
+                called_off.add((coach, week))
+            continue
+        if (s.member.person_id, s.held_on) in visited:
+            held[(coach, week)].add(s.id)
+            client_weeks[(coach, s.member_id)].add(week)
+            names[s.member_id] = s.member.full_name
+    coaches = {coach for coach, _ in held} | {coach for coach, _ in called_off}
+    for coach in coaches:
+        week, run = start, 0
+        while week < this_week:
+            good = (
+                len(held.get((coach, week), ())) >= RELIABLE_MIN_SESSIONS
+                and (coach, week) not in called_off
+            )
+            run = run + 1 if good else 0
+            end = week + timedelta(days=6)
+            if good and end >= since:
+                out.add(coach, Rule.RELIABLE_WEEK, f"week:{week}", 10, gym.id, end)
+                if run in RELIABLE_RUNS:
+                    out.add(
+                        coach,
+                        Rule.RELIABLE_RUN,
+                        f"run{run}:{week}",
+                        RELIABLE_RUNS[run],
+                        gym.id,
+                        end,
+                        f"{run} reliable weeks in a row",
+                    )
+            week += timedelta(days=7)
+    for (coach, member_id), weeks in client_weeks.items():
+        run, week = 0, start
+        while week < this_week:
+            run = run + 1 if week in weeks else 0
+            end = week + timedelta(days=6)
+            if run == 4 and end >= since:
+                out.add(
+                    coach,
+                    Rule.CLIENT_RUN,
+                    f"client:{member_id}:{week}",
+                    20,
+                    gym.id,
+                    end,
+                    names.get(member_id, ""),
+                )
+            week += timedelta(days=7)
+
+
+def _shifts(gym: Gym, since: date, until: date, out: _Collector) -> None:
+    """A shift closed with the cash counted exactly: 10. A month of them (8 or more): 50."""
+    first_month = since.replace(day=1)
+    by_month = defaultdict(list)
+    for close in ShiftClose.objects.for_gym(gym).filter(closed_at__date__gte=first_month):
+        day = timezone.localdate(close.closed_at)
+        by_month[(close.person_id, day.replace(day=1))].append(close)
+        if close.cash_difference_rwf == 0 and since <= day <= until:
+            out.add(close.person_id, Rule.CLEAN_SHIFT, f"shift:{close.id}", 10, gym.id, day)
+    this_month = until.replace(day=1)
+    for (person_id, month), closes in by_month.items():
+        if month >= this_month or len(closes) < CLEAN_MONTH_MIN_SHIFTS:
+            continue
+        if all(c.cash_difference_rwf == 0 for c in closes):
+            last = max(timezone.localdate(c.closed_at) for c in closes)
+            out.add(person_id, Rule.CLEAN_MONTH, f"month:{month:%Y-%m}", 50, gym.id, last)
+
+
+def _community_rules(since: date, until: date, out: _Collector) -> None:
+    """
+    A personal record confirmed by a coach: 20, once a week. A challenge finished
+    (an entry posted before it closed): 30 per challenge.
+    """
+    confirmed = (
+        Verification.objects.filter(
+            withdrawn_at__isnull=True,
+            created_at__date__range=(since, until),
+            post__kind=PostKind.RECORD,
+            post__deleted_at__isnull=True,
+            post__hidden_at__isnull=True,
+        )
+        .select_related("post__author")
+        .order_by("created_at")
+    )
+    for v in confirmed:
+        person_id = v.post.author.person_id
+        on = timezone.localdate(v.created_at)
+        out.add(person_id, Rule.RECORD, f"week:{monday(on)}", 20, v.post.author.gym_id, on)
+    entries = (
+        Post.objects.filter(
+            kind=PostKind.ENTRY,
+            deleted_at__isnull=True,
+            hidden_at__isnull=True,
+            created_at__date__range=(since, until),
+            challenge__isnull=False,
+        )
+        .select_related("author", "challenge")
+        .order_by("created_at")
+    )
+    for entry in entries:
+        posted = timezone.localdate(entry.created_at)
+        closes = entry.challenge.ends_on
+        if closes is not None and posted > closes:
+            continue
+        out.add(
+            entry.author.person_id,
+            Rule.CHALLENGE,
+            f"challenge:{entry.challenge_id}",
+            30,
+            entry.author.gym_id,
+            posted,
+            entry.challenge.text[:80],
+        )
+
+
 # --- Rules across every gym a person uses -----------------------------------------
 
 
@@ -572,6 +715,7 @@ def settle(today: date, days: int = WINDOW_DAYS) -> Settled:
         all_visits += _visits(gym, history_from, until)
     _person_rules(all_visits, since, until, out)
     _crews(all_visits, since, until, out)
+    _community_rules(since, until, out)
 
     done = Settled()
     existing = {

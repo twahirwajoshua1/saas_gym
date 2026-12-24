@@ -1237,7 +1237,9 @@ def handover(gym: Gym, branch: Branch | None = None) -> Handover:
     return Handover(signups=signups, massage_requests=requests, part_paid=part_paid)
 
 
-def close_shift(*, by: StaffAssignment, branch: Branch | None = None):
+def close_shift(
+    *, by: StaffAssignment, branch: Branch | None = None, counted_cash_rwf: int | None = None
+):
     """
     Close the shift and count what is being handed on. Front-desk roles.
 
@@ -1251,6 +1253,7 @@ def close_shift(*, by: StaffAssignment, branch: Branch | None = None):
     open_now = handover(by.gym, branch)
     return billing.close_shift(
         by=by,
+        counted_cash_rwf=counted_cash_rwf,
         left_open=billing.LeftOpen(
             signups=len(open_now.signups),
             massages=len(open_now.massage_requests),

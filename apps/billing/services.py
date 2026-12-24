@@ -925,9 +925,13 @@ class LeftOpen:
 
 
 @transaction.atomic
-def close_shift(*, by: StaffAssignment, left_open: LeftOpen | None = None) -> ShiftClose:
-    """Close the person's shift and record what they hand over."""
+def close_shift(
+    *, by: StaffAssignment, left_open: LeftOpen | None = None, counted_cash_rwf: int | None = None
+) -> ShiftClose:
+    """Close the person's shift and record what they hand over, and the cash they counted."""
     require_role(by, FRONT_DESK_ROLES)
+    if counted_cash_rwf is not None and not 0 <= counted_cash_rwf <= 100_000_000:
+        raise InvalidDetails("counted_cash_rwf", "out_of_range")
     _lock_billing(by.gym)
     summary = shift_summary(by.gym, by.person)
     still_open = left_open or LeftOpen()
@@ -942,6 +946,7 @@ def close_shift(*, by: StaffAssignment, left_open: LeftOpen | None = None) -> Sh
         left_signups=still_open.signups,
         left_massages=still_open.massages,
         left_part_paid=still_open.part_paid,
+        counted_cash_rwf=counted_cash_rwf,
     )
     audit.record(
         action="shift.closed",
@@ -951,6 +956,7 @@ def close_shift(*, by: StaffAssignment, left_open: LeftOpen | None = None) -> Sh
         target=closed,
         details={
             "cash_rwf": summary.cash_rwf,
+            "counted_cash_rwf": counted_cash_rwf,
             "total_rwf": summary.total_rwf,
             "left_open": closed.left_open,
         },

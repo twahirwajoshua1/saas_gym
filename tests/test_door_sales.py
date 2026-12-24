@@ -502,7 +502,7 @@ def test_the_shift_cannot_be_closed_without_reading_what_is_open(
     assert "tick the box" in page
     assert not ShiftClose.objects.for_gym(desk.gym).exists()
 
-    client.post(reverse("frontdesk:my_shift"), {"understood": "on"})
+    client.post(reverse("frontdesk:my_shift"), {"understood": "on", "counted_cash": "0"})
 
     assert ShiftClose.objects.for_gym(desk.gym).count() == 1
 

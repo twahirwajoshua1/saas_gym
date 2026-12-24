@@ -280,9 +280,11 @@ def test_a_shift_adds_up_the_cash_and_closing_it_starts_again(alpha, monthly, ad
     client = sign_in(desk)
     page = client.get(reverse("frontdesk:my_shift")).content.decode()
     assert "30,000" in page
-    client.post(reverse("frontdesk:my_shift"))
+    client.post(reverse("frontdesk:my_shift"))  # nothing counted: not closed
+    assert not ShiftClose.objects.exists()
+    client.post(reverse("frontdesk:my_shift"), {"counted_cash": "29,500"})
     closed = ShiftClose.objects.get()
-    assert closed.cash_rwf == 30000
+    assert closed.cash_rwf == 30000 and closed.cash_difference_rwf == -500
     assert billing.shift_summary(alpha.gym, desk.person).cash_rwf == 0
     owner_view = billing.cash_by_person_today(alpha.gym)
     assert owner_view[0]["cash_rwf"] == 30000 and owner_view[0]["closed_at"] is not None

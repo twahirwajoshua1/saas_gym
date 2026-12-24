@@ -33,12 +33,17 @@ class Rule(models.TextChoices):
     CREW = "crew", "Trained with your crew"
     PROFILE = "profile", "Profile completed"
     BIRTHDAY = "birthday", "Visit in your birthday week"
+    RECORD = "record", "Personal record confirmed by a coach"
+    CHALLENGE = "challenge", "Challenge finished"
     # Coaches and massage therapists
     COACH_SESSION = "coach_session", "Session with a client who came"
     CLASS_TAUGHT = "class_taught", "Class taught"
     CLIENT_AGAIN = "client_again", "Client booked again within 30 days"
     MASSAGE = "massage", "Massage given"
     THANKS = "thanks", "A client said thank you"
+    RELIABLE_WEEK = "reliable_week", "Reliable week"
+    RELIABLE_RUN = "reliable_run", "Reliable weeks in a row"
+    CLIENT_RUN = "client_run", "A client trained with you 4 weeks in a row"
     # Receptionists
     RENEWED_AFTER_MESSAGE = "renewed", "Member renewed after your message"
     LAPSED_BACK = "lapsed_back", "Lapsed member renewed after your message"
@@ -46,6 +51,8 @@ class Rule(models.TextChoices):
     NEW_MEMBER = "new_member", "New member registered and paid"
     DAY_PASS = "day_pass", "Day pass sold"
     DESK_SCAN = "desk_scan", "Card scanned at your desk"
+    CLEAN_SHIFT = "clean_shift", "Shift closed with the cash exact"
+    CLEAN_MONTH = "clean_month", "A month of exact shifts"
     # Spending and corrections
     REWARD = "reward", "Reward taken"
     REWARD_RETURNED = "reward_back", "Reward cancelled, coins returned"

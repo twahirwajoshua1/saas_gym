@@ -306,3 +306,76 @@ def test_two_coaches_on_a_class_each_get_10_plus_2_a_person(
 
     assert coins_of(coach.staff.person, Rule.CLASS_TAUGHT) == 16  # 10 + 2 x 3
     assert coins_of(helper.staff.person, Rule.CLASS_TAUGHT) == 16
+
+
+def test_a_clean_shift_pays_10_and_a_short_one_nothing(alpha, branch, desk):
+    from apps.frontdesk import services as frontdesk  # noqa: PLC0415
+
+    frontdesk.close_shift(by=desk.assignment, branch=branch, counted_cash_rwf=0)
+    frontdesk.close_shift(by=desk.assignment, branch=branch, counted_cash_rwf=500)
+    settle()
+    assert coins_of(desk.assignment.person, Rule.CLEAN_SHIFT) == 10
+
+
+def test_reliable_weeks_and_a_called_off_session(alpha, branch, monthly, desk, coach):
+    from apps.classes import services as classes  # noqa: PLC0415
+    from apps.classes.models import PersonalSession  # noqa: PLC0415
+
+    eric = new_member(desk, monthly)
+    last_week = earning.monday(timezone.localdate()) - timedelta(days=7)
+    week_before = last_week - timedelta(days=7)
+    for week in (week_before, last_week):
+        for day in (0, 1, 2):
+            on = week + timedelta(days=day)
+            PersonalSession.objects.create(
+                gym=alpha.gym,
+                trainer=coach,
+                member=eric,
+                branch=branch,
+                held_on=on,
+                starts_at=timezone.localtime().time(),
+            )
+            CheckIn.objects.create(gym=alpha.gym, member=eric, branch=branch, checked_in_on=on)
+    # Last week the coach also called one session off: that week is not reliable.
+    extra = PersonalSession.objects.create(
+        gym=alpha.gym,
+        trainer=coach,
+        member=eric,
+        branch=branch,
+        held_on=last_week + timedelta(days=4),
+        starts_at=timezone.localtime().time(),
+    )
+    classes.cancel_personal_session(session=extra, by=coach.staff)
+
+    settle()
+
+    assert coins_of(coach.staff.person, Rule.RELIABLE_WEEK) == 10  # only the week before
+
+
+def test_a_coach_confirmed_record_and_a_finished_challenge(make_gym, client):
+    from apps.community.models import Post, PostKind, Profile, Verification  # noqa: PLC0415
+    from tests.community_support import (  # noqa: PLC0415
+        community_gym,
+        into_community,
+        member_of,
+    )
+
+    staff = community_gym(make_gym, name="Beta Gym", phone="0788000901")
+    grace = member_of(staff, "0788111901")
+    into_community(client, grace, "grace")
+    me = Profile.objects.get(username="grace")
+    record = Post.objects.create(author=me, kind=PostKind.RECORD, text="100 kg squat")
+    coach_profile = Profile.objects.create(person=me.person, kind="trainer", username="c_one")
+    Verification.objects.create(post=record, coach=coach_profile)
+    challenge = Post.objects.create(
+        author=me,
+        kind=PostKind.CHALLENGE,
+        text="Plank",
+        ends_on=timezone.localdate() + timedelta(days=3),
+    )
+    Post.objects.create(author=me, kind=PostKind.ENTRY, challenge=challenge, result=60)
+
+    settle()
+
+    assert coins_of(me.person, Rule.RECORD) == 20
+    assert coins_of(me.person, Rule.CHALLENGE) == 30

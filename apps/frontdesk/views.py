@@ -20,6 +20,7 @@ from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.billing.forms import PayNow, SignUpPaymentForm
 from apps.billing.models import PaymentMethod, ShiftClose
+from apps.core.amounts import parse_rwf
 from apps.corporate import services as corporate
 from apps.corporate.models import Employee
 from apps.frontdesk import services
@@ -658,11 +659,27 @@ def my_shift(request):
                 _("Read what is still open and tick the box, so the next person is told."),
             )
             return redirect("frontdesk:my_shift")
-        closed = services.close_shift(by=request.assignment, branch=branch)
+        counted = parse_rwf(request.POST.get("counted_cash", ""))
+        if counted is None:
+            messages.error(request, _("Type the cash you counted in the drawer, in figures."))
+            return redirect("frontdesk:my_shift")
+        closed = services.close_shift(
+            by=request.assignment, branch=branch, counted_cash_rwf=counted
+        )
+        difference = closed.cash_difference_rwf
         messages.success(
             request,
-            _("Shift closed. Hand over %(cash)s RWF in cash.") % {"cash": f"{closed.cash_rwf:,}"},
+            _("Shift closed. Hand over %(cash)s RWF in cash.") % {"cash": f"{counted:,}"},
         )
+        if difference:
+            messages.warning(
+                request,
+                _("The drawer is %(d)s RWF %(way)s what was recorded. The owner sees this.")
+                % {
+                    "d": f"{abs(difference):,}",
+                    "way": _("over") if difference > 0 else _("short of"),
+                },
+            )
         if closed.left_open:
             messages.info(
                 request,

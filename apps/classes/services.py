@@ -973,7 +973,8 @@ def cancel_personal_session(
     if session.is_cancelled:
         return session
     session.cancelled_at = timezone.now()
-    session.save(update_fields=["cancelled_at"])
+    session.cancelled_by = by.person if by is not None else member.person if member else None
+    session.save(update_fields=["cancelled_at", "cancelled_by"])
     return session
 
 

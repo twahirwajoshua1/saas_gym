@@ -70,6 +70,8 @@ MEMBER_WAYS = [
     Way("Check in with your crew within 30 minutes", "5", "once a day"),
     Way("Complete your profile", "20", "once"),
     Way("Visit in your birthday week", "20", "once a year"),
+    Way("A coach confirms your personal record", "20", "once a week"),
+    Way("Finish a challenge", "30", "post your entry before it closes"),
 ]
 COACH_WAYS = [
     Way("A session with a client who checked in", "10", "no limit"),
@@ -77,6 +79,9 @@ COACH_WAYS = [
     Way("The same client again within 30 days", "10", "once a month per client"),
     Way("A massage marked done", "10"),
     Way("A client taps Thank you after a session", "5", "once per session"),
+    Way("A reliable week: 3+ sessions, none called off by you", "10"),
+    Way("4, 12 or 52 reliable weeks in a row", "50, 150, 500"),
+    Way("A client trains with you 4 weeks in a row", "20"),
 ]
 DESK_WAYS = [
     Way("You messaged a member ending soon who renews", "20", "within 7 days"),
@@ -85,6 +90,8 @@ DESK_WAYS = [
     Way("You registered a new member who pays", "40"),
     Way("A day pass you sold", "5"),
     Way("A card scanned at your desk", "2", "at most 50 a day"),
+    Way("Close your shift with the cash exact", "10"),
+    Way("A whole month of exact shifts (8 or more)", "50"),
 ]
 
 

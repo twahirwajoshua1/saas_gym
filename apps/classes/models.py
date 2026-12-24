@@ -240,6 +240,10 @@ class PersonalSession(GymOwnedModel):
 
     note = models.CharField(max_length=200, blank=True)  # what the member wants to work on
     cancelled_at = models.DateTimeField(null=True, blank=True)
+    # Whoever called it off, so a coach's reliable weeks can be counted (0053).
+    cancelled_by = models.ForeignKey(
+        "people.Person", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
     booked_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
