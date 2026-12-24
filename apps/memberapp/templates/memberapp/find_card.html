@@ -1,0 +1,26 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n %}
+{% block title %}{% translate "Find my card" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Lost your card link?" %}</h1>
+  {% if asked %}
+    <section class="p-card">
+      <p>{% translate "If that email is confirmed on a member card, we have sent the link to it. Check your inbox and your spam folder." %}</p>
+      <p class="small muted">{% translate "Nothing came? Ask reception: they can send your link on WhatsApp." %}</p>
+    </section>
+  {% elif not email_on %}
+    <section class="p-card">
+      <p>{% translate "This server cannot send emails yet. Ask reception: they can send your card link on WhatsApp." %}</p>
+    </section>
+  {% else %}
+    <section class="p-card">
+      <p class="muted">{% translate "Type the email you confirmed in your profile. We will email you your card link." %}</p>
+      <form method="post" class="stack-sm">{% csrf_token %}
+        <label class="p-label" for="e">{% translate "Email" %}</label>
+        <input id="e" class="p-input" type="email" name="email" autocomplete="email" required>
+        <button class="p-btn p-btn-main">{% translate "Send me my card link" %}</button>
+      </form>
+      <p class="small muted">{% translate "No confirmed email? Ask reception: they can send your link on WhatsApp." %}</p>
+    </section>
+  {% endif %}
+{% endblock %}

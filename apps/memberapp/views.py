@@ -50,6 +50,7 @@ from apps.members.models import (
 )
 from apps.modules import services as module_services
 from apps.modules.catalog import TRAINING_CLASSES
+from apps.people import email as people_email
 from apps.training import services as training
 
 PRIVATE_HEADERS = {
@@ -694,6 +695,8 @@ def profile(request, token):
             elif action == "phone":
                 member_portal.request_phone_change(member=member, new_phone=data.get("phone", ""))
                 messages.success(request, _("Sent. Reception will confirm your new number."))
+            elif action == "email":
+                _save_email(request, member, data.get("email", ""))
             elif action == "message":
                 member_portal.send_support(
                     member=member, kind=data.get("kind", ""), text=data.get("text", "")
@@ -708,6 +711,8 @@ def profile(request, token):
 
     pending = member.phone_requests.filter(handled_at__isnull=True).first()
     digits = rules.contact_phone.lstrip("+")
+    steps = services.profile_steps(member)
+    done = sum(1 for step in steps if step.done)
     return _portal(
         request,
         "memberapp/profile.html",
@@ -720,6 +725,66 @@ def profile(request, token):
         whatsapp=f"https://wa.me/{digits}" if digits else "",
         genders=Gender.choices,
         sessions_on=module_services.is_enabled(member.gym, TRAINING_CLASSES),
+        steps=steps,
+        steps_done=done,
+        ring=round(done * 100 / len(steps)),
+        email=member.person.email,
+        email_confirmed=member.person.email_confirmed,
+        email_on=people_email.is_set_up(),
+    )
+
+
+def _save_email(request, member, address):
+    """Store the member's email and, if it is new and email works here, send the link."""
+    person = member.person
+    try:
+        stored = people_email.set_email(person, address)
+    except people_email.BadEmail:
+        messages.error(request, _("That is not an email address."))
+        return
+    if not stored:
+        messages.success(request, _("Email removed."))
+    elif person.email_confirmed:
+        messages.success(request, _("Saved."))
+    elif not people_email.is_set_up():
+        messages.warning(
+            request, _("Saved. This server cannot send emails yet, so it is not confirmed.")
+        )
+    else:
+        link = request.build_absolute_uri(
+            reverse("memberapp:email_confirm", args=[people_email.confirmation_code(person)])
+        )
+        if people_email.send_confirmation(person, link):
+            messages.success(request, _("Saved. Open the link we emailed you to confirm it."))
+        else:
+            messages.warning(request, _("Saved, but the email could not be sent. Try later."))
+
+
+@require_GET
+def email_confirm(request, code):
+    """The link in the confirmation email. Says only whether it worked."""
+    person = people_email.confirm(code)
+    return render(request, "memberapp/email_confirmed.html", {"ok": person is not None})
+
+
+@require_http_methods(["GET", "POST"])
+def find_card(request):
+    """
+    'Send me my card link': type your confirmed email, get your links by email.
+    The answer on the page is the same whatever was typed, so the page cannot
+    tell anyone who is a member where.
+    """
+    asked = False
+    if request.method == "POST":
+        services.send_card_links(
+            request.POST.get("email", ""),
+            lambda t: request.build_absolute_uri(reverse("memberapp:card", args=[t])),
+        )
+        asked = True
+    return render(
+        request,
+        "memberapp/find_card.html",
+        {"asked": asked, "email_on": people_email.is_set_up()},
     )
 
 

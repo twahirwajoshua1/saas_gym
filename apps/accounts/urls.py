@@ -9,4 +9,6 @@ urlpatterns = [
     path("logout/", views.logout_view, name="logout"),
     path("home/", views.home, name="home"),
     path("password/", views.password_change, name="password_change"),
+    path("password/forgot/", views.forgot_password, name="forgot_password"),
+    path("password/reset/<str:uid>/<str:token>/", views.reset_password, name="reset_password"),
 ]

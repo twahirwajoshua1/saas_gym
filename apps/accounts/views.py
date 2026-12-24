@@ -6,10 +6,17 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_POST
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts import services
-from apps.accounts.forms import LoginForm, PasswordChangeForm
+from apps.accounts.forms import (
+    ForgotPasswordForm,
+    LoginForm,
+    NewPasswordForm,
+    PasswordChangeForm,
+)
+from apps.people import email as people_email
 
 
 def login_view(request):
@@ -86,3 +93,44 @@ def password_change(request):
         "accounts/password_change.html",
         {"form": form, "required": request.user.must_change_password},
     )
+
+
+@require_http_methods(["GET", "POST"])
+def forgot_password(request):
+    """Ask for a reset link by email. The answer is the same for any address."""
+    form = ForgotPasswordForm(request.POST or None)
+    asked = False
+    if request.method == "POST" and form.is_valid():
+        services.send_reset_links(
+            form.cleaned_data["email"],
+            lambda uid, token: request.build_absolute_uri(
+                reverse("accounts:reset_password", args=[uid, token])
+            ),
+        )
+        asked = True
+    return render(
+        request,
+        "accounts/forgot_password.html",
+        {"form": form, "asked": asked, "email_on": people_email.is_set_up()},
+    )
+
+
+@require_http_methods(["GET", "POST"])
+def reset_password(request, uid, token):
+    """The link from the email: choose a new password."""
+    if services.user_for_reset_link(uid, token) is None:
+        return render(request, "accounts/reset_password.html", {"broken": True})
+    form = NewPasswordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            user = services.reset_with_link(
+                uid=uid, token=token, new_password=form.cleaned_data["new_password"]
+            )
+        except ValidationError as problem:
+            form.add_error("new_password", problem)
+        else:
+            if user is None:
+                return render(request, "accounts/reset_password.html", {"broken": True})
+            messages.success(request, "Your password is changed. Sign in with the new one.")
+            return redirect("accounts:login")
+    return render(request, "accounts/reset_password.html", {"form": form})

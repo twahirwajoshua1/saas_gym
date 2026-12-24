@@ -12,4 +12,6 @@
     {% include "components/field.html" with field=form.password %}
     <button type="submit" class="btn btn-primary btn-block">{% translate "Sign in" %}</button>
   </form>
+  <p class="small"><a href="{% url 'accounts:forgot_password' %}">{% translate "Forgot your password?" %}</a></p>
+  <p class="small muted">{% translate "Member?" %} <a href="{% url 'memberapp:find_card' %}">{% translate "Get your card link by email" %}</a></p>
 {% endblock %}

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 import segno
+from django.core.cache import cache
 from django.http import Http404
 from django.utils import timezone
 
@@ -17,12 +18,14 @@ from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.classes import services as classes_services
 from apps.core.templatetags.phones import phone_masked
+from apps.gyms.models import Gym
 from apps.members import portal as member_portal
 from apps.members import services as members
 from apps.members.durations import end_date_for
-from apps.members.models import Member, PackageKind
+from apps.members.models import Member, MemberPhoto, PackageKind
 from apps.modules import services as module_services
 from apps.modules.catalog import TRAINING_CLASSES
+from apps.people import email as people_email
 from apps.training import services as training
 
 
@@ -350,3 +353,69 @@ def offers_count(member: Member, today: date | None = None) -> int:
         + len(member_portal.deals_for_member(member))
         + len(list(member_portal.unused_rewards(member)))
     )
+
+
+# --- "Send me my card link" by email (decision 0053) ------------------------
+
+# A public form must not become a way to flood someone's inbox.
+CARD_LINK_EMAILS_PER_HOUR = 3
+
+
+def send_card_links(address: str, link_for) -> bool:
+    """
+    Email every card link of the people whose confirmed email is `address`.
+    `link_for(token)` makes the full web address. Returns whether an email went
+    out; the page says the same thing either way, so it cannot be used to find
+    out who has an account.
+    """
+    key = "card-link-email:" + (address or "").strip().lower()
+    sent_lately = cache.get(key, 0)
+    if sent_lately >= CARD_LINK_EMAILS_PER_HOUR:
+        return False
+    sent = False
+    for person in people_email.people_with_confirmed(address):
+        cards = members.cards_for_person(person)
+        if not cards:
+            continue
+        names = dict(Gym.objects.filter(pk__in=[g for g, _ in cards]).values_list("pk", "name"))
+        lines = "\n".join(f"{names.get(g, 'Your gym')}: {link_for(t)}" for g, t in cards)
+        sent = (
+            people_email.send(
+                person.email,
+                "Your member card link",
+                f"Hello {person.full_name},\n\nHere is the link to your member card:\n\n"
+                f"{lines}\n\nKeep it to yourself: whoever has the link can open your card. "
+                "If you did not ask for this, you can ignore this email.",
+            )
+            or sent
+        )
+    cache.set(key, sent_lately + 1, 3600)
+    return sent
+
+
+# --- How complete the member's profile is (the ring on My profile) ----------
+
+
+@dataclass(frozen=True)
+class ProfileStep:
+    label: str
+    done: bool
+    hint: str
+
+
+def profile_steps(member: Member) -> list[ProfileStep]:
+    """The five things that make a profile complete. Email is optional, so it is one step."""
+    has_photo = MemberPhoto.objects.for_gym(member.gym).filter(member=member).exists()
+    return [
+        ProfileStep("Photo", has_photo, "Reception takes it at the desk."),
+        ProfileStep("Gender", bool(member.gender), "Choose it below."),
+        ProfileStep("Birthday", member.date_of_birth is not None, "So the gym can greet you."),
+        ProfileStep(
+            "Emergency contact",
+            bool(member.emergency_contact_name and member.emergency_contact_phone),
+            "Someone to call if you are hurt.",
+        ),
+        ProfileStep(
+            "Confirmed email", member.person.email_confirmed, "To get your card link back."
+        ),
+    ]

@@ -7,14 +7,19 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import validate_email
 from django.db import models, transaction
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 
 from apps.accounts import signins, throttle, usernames
 from apps.accounts.models import DemoLogin, SignInEvent, User
 from apps.audit import services as audit
+from apps.people import email as people_email
 from apps.people import services as people_services
 from apps.people.models import Person
 
@@ -332,3 +337,77 @@ def set_demo_login(*, name: str, password: str, user=None, url: str = "", label:
         name=name.strip().lower(),
         defaults={"password": make_password(password), "user": user, "url": url, "label": label},
     )
+
+
+# --- Forgotten password: a reset link by email (decision 0053) -------------
+#
+# Only for gym staff with an email on their account. The platform team is left
+# out on purpose: its accounts reach every gym, so a lost password there is
+# reset by another platform administrator, never by an emailed link.
+
+RESET_EMAILS_PER_HOUR = 3
+
+
+def send_reset_links(address: str, link_for) -> bool:
+    """
+    Email a reset link to each staff account with this email. `link_for(uid, token)`
+    makes the full web address. The page answers the same either way.
+    """
+    address = (address or "").strip().lower()
+    key = "reset-email:" + address
+    sent_lately = cache.get(key, 0)
+    if not address or sent_lately >= RESET_EMAILS_PER_HOUR:
+        return False
+    sent = False
+    for user in User.objects.filter(email__iexact=address, is_active=True, is_staff=False):
+        if not user.has_usable_password():
+            continue
+        link = link_for(
+            urlsafe_base64_encode(force_bytes(user.pk)), default_token_generator.make_token(user)
+        )
+        sent = (
+            people_email.send(
+                user.email,
+                "Reset your password",
+                f"Hello {user.person.full_name},\n\n"
+                f"Someone asked to reset the password of the account '{user.username}'.\n"
+                f"Open this link to choose a new one:\n{link}\n\n"
+                "The link works once and only for a short time. If you did not ask, ignore "
+                "this email: your password stays as it is.",
+            )
+            or sent
+        )
+    cache.set(key, sent_lately + 1, 3600)
+    return sent
+
+
+def user_for_reset_link(uid: str, token: str) -> User | None:
+    """The account a reset link is for, or None if the link is wrong, used or too old."""
+    try:
+        pk = int(urlsafe_base64_decode(uid).decode())
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return None
+    user = User.objects.filter(pk=pk, is_active=True, is_staff=False).first()
+    if user is None or not default_token_generator.check_token(user, token):
+        return None
+    return user
+
+
+@transaction.atomic
+def reset_with_link(*, uid: str, token: str, new_password: str) -> User | None:
+    """
+    Set a new password from an emailed link. None if the link no longer works;
+    Django's ValidationError if the password is too weak. Removes any sign-in lock.
+    """
+    user = user_for_reset_link(uid, token)
+    if user is None:
+        return None
+    validate_password(new_password, user=user)
+    user.set_password(new_password)  # this also makes the link stop working
+    user.must_change_password = False
+    user.save(update_fields=["password", "must_change_password"])
+    throttle.clear(user.username)
+    if user.email:
+        throttle.clear(user.email)
+    signins.record(SignInEvent.Kind.PASSWORD_RESET, user=user, note="by an emailed link")
+    return user

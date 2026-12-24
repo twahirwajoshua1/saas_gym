@@ -18,6 +18,8 @@ urlpatterns = [
     path(
         "gym/join/<uuid:gym_id>/class/<uuid:service_id>/", views_join.join_class, name="join_class"
     ),
+    path("card/find/", views.find_card, name="find_card"),
+    path("email/confirm/<str:code>/", views.email_confirm, name="email_confirm"),
     path("card/<str:token>/", views.card, name="card"),
     path("api/v1/card/<str:token>/", views.card_api, name="card_api"),
     path("card/<str:token>/manifest.webmanifest", views.manifest, name="manifest"),

@@ -4,6 +4,21 @@
 {% block content %}
   <h1>{% translate "My profile" %}</h1>
 
+  {# How complete the profile is: a ring and what is left. Optional things stay optional. #}
+  <section class="p-card pr-ring-card">
+    <div class="pr-ring" style="--pct: {{ ring }}" role="img" aria-label="{% blocktranslate with d=steps_done n=steps|length %}{{ d }} of {{ n }} done{% endblocktranslate %}">
+      <span>{{ steps_done }}/{{ steps|length }}</span>
+    </div>
+    <div class="pr-steps">
+      <strong>{% if steps_done == steps|length %}{% translate "Your profile is complete" %}{% else %}{% translate "Complete your profile" %}{% endif %}</strong>
+      <ul>
+        {% for s in steps %}
+          <li class="{% if s.done %}done{% endif %}">{% if s.done %}✓{% else %}○{% endif %} {% translate s.label %}{% if not s.done %} <small class="muted">· {% translate s.hint %}</small>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </section>
+
   <section class="p-card">
     <div class="p-more">
       <a href="{% url 'memberapp:notices' token %}">{% translate "Notices" %}<span>›</span></a>
@@ -54,6 +69,17 @@
       <input class="p-input" name="emergency_phone" value="{{ card.member.emergency_contact_phone }}" placeholder="{% translate 'Phone' %}" inputmode="tel">
       <button class="p-btn p-btn-main">{% translate "Save" %}</button>
     </form>
+  </section>
+
+  {# Optional. Confirmed by a link, so a lost card link can be sent back to it. #}
+  <section class="p-card">
+    <h2>{% translate "Email" %} {% if email_confirmed %}<span class="pr-ok">{% translate "Confirmed" %}</span>{% elif email %}<span class="pr-wait">{% translate "Not confirmed" %}</span>{% endif %}</h2>
+    <form method="post" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="email">
+      <label class="sr-only" for="em">{% translate "Email" %}</label>
+      <input id="em" class="p-input" type="email" name="email" value="{{ email }}" autocomplete="email" placeholder="name@example.com">
+      <button class="p-btn">{% if email and not email_confirmed %}{% translate "Send the link again" %}{% else %}{% translate "Save email" %}{% endif %}</button>
+    </form>
+    <p class="small muted">{% if email_on %}{% translate "Optional. We send a link to confirm it. Then, if you lose your card link, you can get it back by email." %}{% else %}{% translate "Optional. This server cannot send emails yet, so it cannot be confirmed for now." %}{% endif %}</p>
   </section>
 
   {# The member's own choice; never part of joining. #}

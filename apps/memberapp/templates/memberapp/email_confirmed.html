@@ -1,0 +1,14 @@
+{% extends "memberapp/portal_base_plain.html" %}
+{% load i18n %}
+{% block title %}{% translate "Email" %}{% endblock %}
+{% block content %}
+  <section class="p-card">
+    {% if ok %}
+      <h1>{% translate "Email confirmed" %}</h1>
+      <p>{% translate "Thank you. If you lose your card link, you can now get it back by email." %}</p>
+    {% else %}
+      <h1>{% translate "This link does not work" %}</h1>
+      <p>{% translate "It may be older than three days, or the email was changed since. Save your email again in My profile to get a new link." %}</p>
+    {% endif %}
+  </section>
+{% endblock %}

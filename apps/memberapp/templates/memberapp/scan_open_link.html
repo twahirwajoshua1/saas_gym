@@ -4,5 +4,6 @@
   <div class="p-card center">
     <h1>{% translate "Open your member link first" %}</h1>
     <p class="muted">{% translate "This phone does not know who you are yet. Open the link your gym sent you once, then scan the gym's code again." %}</p>
+    <p><a href="{% url 'memberapp:find_card' %}">{% translate "Lost your link? Get it by email" %}</a></p>
   </div>
 {% endblock %}

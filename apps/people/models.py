@@ -22,6 +22,10 @@ class Person(models.Model):
     phone = models.CharField(max_length=16, unique=True)
 
     email = models.EmailField(blank=True)
+    # The address the person proved is theirs by opening the link we emailed. It is only
+    # "confirmed" while it still equals `email`: whoever changes the email, it stops
+    # counting until the new one is confirmed. Email is optional (decision 0053).
+    confirmed_email = models.EmailField(blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -32,3 +36,7 @@ class Person(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.phone})"
+
+    @property
+    def email_confirmed(self) -> bool:
+        return bool(self.email) and self.email.lower() == self.confirmed_email.lower()

@@ -1553,6 +1553,17 @@ def gym_id_for_card(token: str) -> int | None:
         return cursor.fetchone()[0]
 
 
+def cards_for_person(person) -> list[tuple[int, str]]:
+    """
+    (gym id, card token) for every member card this person holds, in any gym.
+    Only for sending the person their own links by their confirmed email; see
+    migration 0042 for why this goes through a database function.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT gym_id, card_token FROM app_cards_for_person(%s)", [person.pk])
+        return [(row[0], row[1]) for row in cursor.fetchall()]
+
+
 # --- Signing up on your own phone -------------------------------------------
 
 SIGNUP_CODE_LENGTH = 4
