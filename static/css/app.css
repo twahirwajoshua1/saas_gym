@@ -836,3 +836,16 @@ details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color:
   .kpis-money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpis-money > :nth-child(3):last-child { grid-column: 1 / -1; }
 }
+
+/* Company portal: deep navy menu (approved 2026-12-24) */
+.sidebar-navy { background: #12305A; color: #fff; border-right-color: #0c2243; }
+.sidebar-navy .sidebar-head, .sidebar-navy .nav-bottom, .sidebar-navy .sidebar-foot { border-color: rgba(255,255,255,.14); }
+.sidebar-navy .brand-sub { color: rgba(255,255,255,.65); }
+.sidebar-navy .logo { background: #fff; color: #12305A; }
+.sidebar-navy .nav a { color: rgba(255,255,255,.82); }
+.sidebar-navy .nav a .icon { color: rgba(255,255,255,.6); }
+.sidebar-navy .nav a:hover { background: rgba(255,255,255,.08); color: #fff; }
+.sidebar-navy .nav a:hover .icon { color: #fff; }
+.sidebar-navy .nav a.is-current { background: rgba(255,255,255,.14); color: #fff; border-color: transparent; box-shadow: none; }
+.sidebar-navy .nav a.is-current .icon { color: #fff; }
+.sidebar-navy .badge-info { background: #fff; color: #12305A; }
