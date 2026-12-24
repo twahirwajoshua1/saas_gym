@@ -1,15 +1,18 @@
 """Login screens. They collect input, call a service and show the result."""
 
+import time
+
+import segno
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_POST
 
-from apps.accounts import services
+from apps.accounts import services, two_step
 from apps.accounts.forms import (
     ForgotPasswordForm,
     LoginForm,
@@ -47,6 +50,10 @@ def login_view(request):
                 "platform administrator.",
             )
         else:
+            if user is not None and two_step.is_on(user):
+                # Password right; the authenticator code comes next (decision 0053).
+                request.session[PENDING_KEY] = {"user": user.pk, "at": time.time(), "tries": 0}
+                return redirect("accounts:sign_in_code")
             if user is not None:
                 login(request, user)
                 return redirect(settings.LOGIN_REDIRECT_URL)
@@ -134,3 +141,64 @@ def reset_password(request, uid, token):
             messages.success(request, "Your password is changed. Sign in with the new one.")
             return redirect("accounts:login")
     return render(request, "accounts/reset_password.html", {"form": form})
+
+
+# --- The platform administrator's authenticator code (decision 0053) -----------
+
+PENDING_KEY = "code_pending"
+PENDING_SECONDS = 5 * 60
+CODE_TRIES = 5
+
+
+@require_http_methods(["GET", "POST"])
+def sign_in_code(request):
+    """Second step for platform staff: the 6-digit code from their authenticator app."""
+    pending = request.session.get(PENDING_KEY)
+    if not pending or time.time() - pending.get("at", 0) > PENDING_SECONDS:
+        request.session.pop(PENDING_KEY, None)
+        return redirect("accounts:login")
+    error = ""
+    if request.method == "POST":
+        user = services.active_user(pending["user"])
+        if user is not None and two_step.check(user, request.POST.get("code", "")):
+            request.session.pop(PENDING_KEY, None)
+            login(request, user, backend=settings.AUTHENTICATION_BACKENDS[0])
+            return redirect(settings.LOGIN_REDIRECT_URL)
+        pending["tries"] = pending.get("tries", 0) + 1
+        if pending["tries"] >= CODE_TRIES or user is None:
+            request.session.pop(PENDING_KEY, None)
+            messages.error(request, "Too many wrong codes. Sign in again.")
+            return redirect("accounts:login")
+        request.session[PENDING_KEY] = pending
+        error = "That code is not right. Codes change every 30 seconds; type the one shown now."
+    return render(request, "accounts/sign_in_code.html", {"error": error})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def code_setup(request):
+    """Platform staff set up (or see) their authenticator app."""
+    if not request.user.is_staff:
+        raise PermissionDenied("Only platform staff use an authenticator code.")
+    row = two_step.start_setup(request.user)
+    error = ""
+    if request.method == "POST" and not row.confirmed_at:
+        if two_step.confirm_setup(request.user, request.POST.get("code", "")):
+            messages.success(request, "Done. From now on you type a code after your password.")
+            return redirect("accounts:code_setup")
+        error = (
+            "That code is not right. Check the phone's time is set automatically, and try again."
+        )
+    link = two_step.setup_link(request.user, row.secret)
+    return render(
+        request,
+        "accounts/code_setup.html",
+        {
+            "row": row,
+            "qr": segno.make(link, error="m").svg_inline(scale=5, border=2)
+            if not row.confirmed_at
+            else "",
+            "secret": " ".join(row.secret[i : i + 4] for i in range(0, len(row.secret), 4)),
+            "error": error,
+        },
+    )

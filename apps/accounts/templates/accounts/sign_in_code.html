@@ -1,0 +1,13 @@
+{% extends "layouts/plain.html" %}
+{% block title %}Sign-in code · Gym Business OS{% endblock %}
+{% block content %}
+  <h1>Sign-in code</h1>
+  <p class="muted">Open your authenticator app and type the 6-digit code for Gym Business OS.</p>
+  <form method="post" class="form">{% csrf_token %}
+    {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+    <div class="field"><label for="code">Code</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" autofocus required></div>
+    <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+  </form>
+  <p class="small muted">Lost the phone? Someone with access to the server runs <code>manage.py remove_sign_in_code</code> with your username.</p>
+{% endblock %}

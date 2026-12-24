@@ -1,0 +1,23 @@
+{% extends "layouts/platform.html" %}
+{% block title %}Sign-in code · Platform{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>Your sign-in code</h1>
+    <p class="muted">Platform accounts reach every gym, so after your password you also type a code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or similar).</p></div></div>
+  {% if row.confirmed_at %}
+    <p class="notice notice-success">On since {{ row.confirmed_at|date:"j M Y" }}. You type a code after your password.</p>
+    <p class="small muted">Lost the phone? On the server: <code>python manage.py remove_sign_in_code {{ request.user.username }}</code>, then set up the new phone here.</p>
+  {% else %}
+    <section class="card stack">
+      <h2>1. Scan this with the app</h2>
+      <div class="qr-box">{{ qr|safe }}</div>
+      <p class="small muted">Cannot scan? Type this key in the app instead: <code>{{ secret }}</code></p>
+      <h2>2. Type the code the app shows</h2>
+      <form method="post" class="form">{% csrf_token %}
+        {% if error %}<p class="notice notice-error" role="alert">{{ error }}</p>{% endif %}
+        <div class="field"><label for="code">Code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>
+        <div class="form-actions"><button class="btn btn-primary">Switch it on</button></div>
+      </form>
+      <p class="small muted">Nothing changes until a correct code is typed here.</p>
+    </section>
+  {% endif %}
+{% endblock %}

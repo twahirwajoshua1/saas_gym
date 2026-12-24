@@ -119,6 +119,9 @@ class SignInEvent(models.Model):
         PASSWORD_RESET = "password_reset", "Password reset"
         PASSWORD_CHANGED = "password_changed", "Password changed"
         ACCOUNT_CHANGED = "account_changed", "Username or email changed"
+        CODE_SET = "code_set", "Authenticator app set up"
+        CODE_WRONG = "code_wrong", "Wrong authenticator code"
+        CODE_REMOVED = "code_removed", "Authenticator app removed"
 
     kind = models.CharField(max_length=20, choices=Kind.choices, db_index=True)
 
@@ -183,3 +186,21 @@ class AlertAddress(models.Model):
 
     def __str__(self):
         return self.email
+
+
+class SignInCode(models.Model):
+    """
+    A platform administrator's authenticator app (decision 0053, question 8):
+    after the password, a 6-digit code that changes every 30 seconds. The
+    secret is shown once, as a QR code, when it is set up. Removing it is done
+    by another platform administrator or on the server, and is logged.
+    """
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="sign_in_code")
+    secret = models.CharField(max_length=64)  # base32, as authenticator apps expect
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    last_step = models.BigIntegerField(default=0)  # a code is accepted once only
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Sign-in code for user {self.user_id}"

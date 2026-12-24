@@ -411,3 +411,8 @@ def reset_with_link(*, uid: str, token: str, new_password: str) -> User | None:
         throttle.clear(user.email)
     signins.record(SignInEvent.Kind.PASSWORD_RESET, user=user, note="by an emailed link")
     return user
+
+
+def active_user(pk) -> User | None:
+    """An account that may still sign in, for the second sign-in step."""
+    return User.objects.filter(pk=pk, is_active=True).first()

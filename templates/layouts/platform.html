@@ -17,12 +17,14 @@
       <a href="{% url 'platformadmin:alert_emails' %}">Report emails</a>
       <a href="{% url 'platformadmin:nightly' %}">Nightly job</a>
       <a href="{% url 'admin:index' %}">Database admin</a>
+      <a href="{% url 'accounts:code_setup' %}">Sign-in code</a>
       <form method="post" action="{% url 'accounts:logout' %}" class="inline-form">{% csrf_token %}<button type="submit" class="link-button">Sign out</button></form>
     </nav>
   </header>
   <main class="content stack-lg platform-main">
     {% nightly_warning as late %}
     {% if late %}<p class="notice notice-warning" role="alert">{{ late }} <a href="{% url 'platformadmin:nightly' %}">See the runs</a>.</p>{% endif %}
+    {% if not request.user.sign_in_code.confirmed_at and request.resolver_match.url_name != 'code_setup' %}<p class="notice notice-warning">Your account has no sign-in code yet. It reaches every gym, so set one up before real gyms join: <a href="{% url 'accounts:code_setup' %}">Set up the code</a>.</p>{% endif %}
     {% include "components/messages.html" %}
     {% block content %}{% endblock %}
   </main>

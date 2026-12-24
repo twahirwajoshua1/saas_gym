@@ -19,9 +19,9 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 7. **Data law status.** **PARTLY DECIDED 2026-12-24 (0053): follow the law fully, no shortcuts. Still needs a lawyer for controller or processor.** Whether the platform is a data controller or a processor
    under law 058/2021. Needs the NCSA or a Rwandan data-protection lawyer; it
    decides where the server may live.
-8. **A second sign-in step for the platform administrator** **DECIDED 2026-12-24 (0053): yes, an authenticator code for the platform administrator.** (an authenticator
+8. **A second sign-in step for the platform administrator** **DECIDED 2026-12-24 (0053): yes, an authenticator code for the platform administrator. BUILT: each platform account sets it up at Platform → Sign-in code; not forced until switched on there.** (an authenticator
    code) before real gyms go live.
-9. **A second place for backups** **DECIDED 2026-12-24 (0053): yes; where (inside Rwanda) is still to choose.**, so one failed disk cannot take the data and
+9. **A second place for backups** **DECIDED 2026-12-24 (0053): yes; where (inside Rwanda) is still to choose. Script ready: `scripts/windows/copy-backup.ps1 -Destination <place>`; it refuses the same disk.**, so one failed disk cannot take the data and
    its backups together.
 10. **Members signing in.** **DECIDED 2026-12-24 (0053): the card link stays the way in; an optional confirmed email gets a new link by email.** Members have no login today; they open their card
     from a link. Whether they ever get a username or email is undecided.

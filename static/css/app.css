@@ -830,3 +830,9 @@ details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color:
 .coin-minus { color: var(--danger); }
 
 .row-tight { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+/* Company overview, money row: on a phone the third card (Owed now) spans the row
+   instead of sitting alone under the first. */
+@media (max-width: 560px) {
+  .kpis-money { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis-money > :nth-child(3):last-child { grid-column: 1 / -1; }
+}
