@@ -95,6 +95,13 @@ def desk(request):
         if module_services.is_enabled(request.gym, TRAINING_CLASSES)
         else [],
     }
+    context["needs_you"] = services.needs_you_count(
+        problems=context["problems"],
+        signups=context["signups"],
+        massage_requests=context["massage_requests"],
+        member_requests=context["member_requests"],
+    )
+    context["ending_soon"] = services.ending_soon_count(request.gym, today)
     if request.headers.get("HX-Request"):
         return render(request, "frontdesk/_desk_live.html", context)
     return render(request, "frontdesk/desk.html", context)

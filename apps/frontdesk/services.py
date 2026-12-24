@@ -507,6 +507,10 @@ class Arrival:
     member_id: object = None
     member_pk: int | None = None
     photo: bool = False
+    # For the desk's pop-ups: a key that stays the same between refreshes, and
+    # whether the person checked themselves in (tablet, printed code, door).
+    key: str = ""
+    by_self: bool = False
 
 
 VIA = {
@@ -555,6 +559,8 @@ def arrivals(gym: Gym, day: date, branch: Branch | None = None, limit: int = 12)
             via=VIA.get(c.method, "Desk"),
             member_id=c.member.public_id,
             member_pk=c.member_id,
+            key=f"m{c.pk}",
+            by_self=c.method in SELF_CHECK_IN,
         )
         for c in members.order_by("-checked_in_at")[:limit]
     ]
@@ -566,6 +572,8 @@ def arrivals(gym: Gym, day: date, branch: Branch | None = None, limit: int = 12)
             + " + ".join(a.service_name for a in v.activities.all() if a.cancelled_at is None),
             via=VIA.get(v.method, "Desk"),
             visit_id=v.public_id,
+            key=f"v{v.pk}",
+            by_self=v.method == VisitMethod.TABLET,
         )
         for v in company.order_by("-checked_in_at")[:limit]
     ]
@@ -578,6 +586,29 @@ def arrivals(gym: Gym, day: date, branch: Branch | None = None, limit: int = 12)
     return rows
 
 
+SELF_CHECK_IN = (CheckInMethod.TABLET, CheckInMethod.PRINTED, CheckInMethod.DOOR)
+
+
+def needs_you_count(*, problems, signups, massage_requests, member_requests) -> int:
+    """
+    The "Need you now" figure: everything in the "Needs you" list under it, so
+    the number and the list always agree (decision 0053, question 38).
+    """
+    return (
+        len(problems)
+        + len(signups)
+        + len(massage_requests)
+        + len(member_requests.get("payments", ()))
+        + len(member_requests.get("phones", ()))
+        + len(member_requests.get("messages", ()))
+    )
+
+
+def ending_soon_count(gym: Gym, today: date) -> int:
+    """Memberships that end within a week and have not been renewed."""
+    return member_services.ending_soon(gym, today, REMINDER_DAYS).count()
+
+
 def counts_today(gym: Gym, day: date, branch: Branch | None = None) -> dict:
     members = CheckIn.objects.for_gym(gym).filter(checked_in_on=day)
     company = CorporateVisit.objects.for_gym(gym).filter(checked_in_on=day)
@@ -585,9 +616,7 @@ def counts_today(gym: Gym, day: date, branch: Branch | None = None) -> dict:
         members, company = members.filter(branch=branch), company.filter(branch=branch)
     total = members.count() + company.count()
     by_tablet = (
-        members.filter(
-            method__in=(CheckInMethod.TABLET, CheckInMethod.PRINTED, CheckInMethod.DOOR)
-        ).count()
+        members.filter(method__in=SELF_CHECK_IN).count()
         + company.filter(method=VisitMethod.TABLET).count()
     )
     return {"total": total, "tablet": by_tablet}

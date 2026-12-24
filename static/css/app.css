@@ -385,7 +385,9 @@ fieldset.choices legend { font-weight: 500; font-size: 0.84rem; color: var(--ink
 .kpis-compact .stat-value { grid-area: value; font-size: 1.15rem; }
 .kpis-compact .stat-label { grid-area: label; line-height: 1.3; }
 .kpis-compact .stat-foot { display: none; }
+.stat-plain .stat-icon { color: var(--accent); }
 @media (max-width: 600px) {
+  .kpis-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpis-compact .stat { grid-template-columns: minmax(0, 1fr); grid-template-areas: "icon" "value" "label"; row-gap: 4px; padding: 10px; }
   .kpis-compact .stat-label { font-size: 0.72rem; }
 }
@@ -801,3 +803,12 @@ details.kinds ul { margin: 4px 0 0; padding-left: 16px; font-weight: 400; color:
 
 /* A line in a list with a button at the end (offers on the Discounts page). */
 .row-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+
+/* Desk pop-ups (decision 0053): green for a self check-in, red for a refusal. */
+.desk-toasts { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); }
+.toast { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); box-shadow: 0 8px 24px rgba(15, 23, 42, .14); }
+.toast span { font-size: .85rem; color: var(--muted); }
+.toast-yes { border-color: var(--ok); background: var(--ok-bg); }
+.toast-no { border-color: var(--danger); background: var(--danger-bg); }
+.toast-actions { display: flex; gap: 8px; margin-top: 6px; }
+@media (max-width: 600px) { .desk-toasts { top: 12px; bottom: auto; right: 12px; left: 12px; width: auto; } }

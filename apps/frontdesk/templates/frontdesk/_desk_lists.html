@@ -77,7 +77,7 @@
             </div>
           {% endfor %}
           {% for p in problems %}
-            <div class="problem">
+            <div class="problem" data-alert="no" data-key="p{{ p.public_id }}" data-name="{% if p.member %}{{ p.member.full_name }}{% elif p.employee %}{{ p.employee.full_name }}{% else %}{% translate 'Card not recognised' %}{% endif %}" data-detail="{{ p.get_kind_display }}{% if p.detail %} · {{ p.detail }}{% endif %}"{% if p.member and role_is_front_desk %} data-renew="{% url 'billing:sell' p.member.public_id %}"{% endif %}>
               <span class="icon-chip {% if p.kind == 'unknown' or p.kind == 'pin_locked' %}icon-chip-amber{% else %}icon-chip-red{% endif %}">{% icon "card" 14 %}</span>
               <span class="avatar">{% if p.member %}{{ p.member.full_name|initials }}{% elif p.employee %}{{ p.employee.full_name|initials }}{% else %}?{% endif %}</span>
               <div class="grow">
@@ -124,7 +124,7 @@
         {% if arrivals %}
           <ul class="feed">
             {% for a in arrivals %}
-              <li><span class="time">{{ a.at|time:"H:i" }}</span>{% if a.photo %}<img src="{% url 'frontdesk:member_photo' a.member_id %}" alt="" width="36" height="36" style="border-radius:50%;object-fit:cover">{% else %}<span class="tick">{% icon "check" 14 %}</span>{% endif %}<div class="grow"><span class="strong">{{ a.name }}</span> <span class="small muted">· {{ a.detail }}</span>{% if a.visit_id and role_is_front_desk %} <a class="small strong" href="{% url 'corporate:visit_change' a.visit_id %}">{% translate "Change" %}</a>{% endif %}</div><span class="tag">{{ a.via }}</span></li>
+              <li{% if a.by_self %} data-alert="yes" data-key="{{ a.key }}" data-name="{{ a.name }}"{% endif %}><span class="time">{{ a.at|time:"H:i" }}</span>{% if a.photo %}<img src="{% url 'frontdesk:member_photo' a.member_id %}" alt="" width="36" height="36" style="border-radius:50%;object-fit:cover">{% else %}<span class="tick">{% icon "check" 14 %}</span>{% endif %}<div class="grow"><span class="strong">{{ a.name }}</span> <span class="small muted">· {{ a.detail }}</span>{% if a.visit_id and role_is_front_desk %} <a class="small strong" href="{% url 'corporate:visit_change' a.visit_id %}">{% translate "Change" %}</a>{% endif %}</div><span class="tag">{{ a.via }}</span></li>
             {% endfor %}
           </ul>
         {% else %}

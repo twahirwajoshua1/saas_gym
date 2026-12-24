@@ -1,5 +1,6 @@
 """Community, stage 7: tallies, streaks, hide my activity, boards, crew figures."""
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -225,7 +226,11 @@ def test_the_leaderboard_page_never_shows_kilograms(alpha, client):
 
     page = client.get(url("leaderboards", grace)).content.decode()
 
-    assert "-5.0%" in page and "95" not in page.replace("-5.0%", "") and " kg" not in page
+    assert "-5.0%" in page and " kg" not in page
+    # Neither weight appears as a number of its own. (Random codes on the page,
+    # such as link tokens, can contain the digits "95"; those do not count.)
+    shown = page.replace("-5.0%", "")
+    assert not re.search(r"(?<![\w.%-])(95|100)(\.0)?(?![\w.%])", shown)
 
 
 # --- Class boards ---
