@@ -10,6 +10,7 @@ Everything here belongs to one gym and is protected by row-level security as
 well as `.for_gym()`.
 """
 
+import datetime
 import uuid
 
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -151,6 +152,12 @@ class ClassSession(GymOwnedModel):
     @property
     def is_cancelled(self) -> bool:
         return self.cancelled_at is not None
+
+    @property
+    def ends_at(self):
+        """When the class finishes: its start plus its length (shown as 18:00 – 18:45)."""
+        start = datetime.datetime.combine(self.held_on, self.starts_at)
+        return (start + datetime.timedelta(minutes=self.minutes)).time()
 
     def __str__(self) -> str:
         return f"{self.class_type.name} {self.held_on} {self.starts_at:%H:%M}"

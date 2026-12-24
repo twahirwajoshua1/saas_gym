@@ -176,3 +176,5 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     the owner's membership ring; the platform's four figures; the coach's two figures; the
     member dark mode kept, with lighter blue buttons; "Refer" on Home; "Take payment" and
     "Book a class" on the desk; public pages one column on a computer.
+44. **Member app mockup defaults (0055).** The Offers banner uses the example class photo;
+    the member's name stays small on the card under the plan name.

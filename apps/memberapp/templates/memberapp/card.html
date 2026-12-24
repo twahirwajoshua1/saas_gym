@@ -4,37 +4,37 @@
 {% block content %}
   {% with s=card.status %}
   <div class="h-hello">
-    <h1>{{ greeting }}, {{ first_name }}</h1>
+    <h1>{{ greeting }}, {{ first_name }} 👋</h1>
     <p class="muted">{% translate "Ready for your next workout?" %}</p>
   </div>
 
   {% comment %}
-  The member card: who you are, whether you are in, and the QR to show at
-  reception. The QR is big enough to scan here; tapping it opens it full size.
+  The member card, as in the mockups: the plan, whether you are in, and the QR to
+  show at reception. Tapping the QR opens it full size.
   {% endcomment %}
   <section class="h-card {% if not s.allowed %}h-card-no{% endif %}">
     <div class="h-card-info">
       <div class="h-card-top">
-        <span class="h-card-kicker">{% translate "Member" %}</span>
+        <span class="h-card-kicker">{% translate "Membership" %}</span>
         {% if s.allowed %}<span class="h-status h-status-on">{% translate "Active" %}</span>
         {% elif s.reason == "frozen" %}<span class="h-status">{% translate "Frozen" %}</span>
         {% elif s.reason == "expired" %}<span class="h-status h-status-bad">{% translate "Expired" %}</span>
         {% elif s.reason == "not_started" %}<span class="h-status">{% translate "Starts later" %}</span>
         {% else %}<span class="h-status h-status-bad">{% translate "No membership" %}</span>{% endif %}
       </div>
-      {% if photo_on and has_photo %}<img class="h-photo" src="{% url 'memberapp:photo' token %}" alt="">{% endif %}
-      <p class="h-name">{{ card.member.full_name }}</p>
-      {% if s.membership %}<p class="h-until">{% if s.allowed %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Active until {{ day }}{% endblocktranslate %}{% else %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Ended {{ day }}{% endblocktranslate %}{% endif %}</p>{% endif %}
-      {% if streak.weeks %}<p class="h-until">{% blocktranslate count n=streak.weeks %}{{ n }}-week streak{% plural %}{{ n }}-week streak{% endblocktranslate %}</p>{% endif %}
+      <p class="h-plan">{% if s.membership %}{{ s.membership.package_name }}{% else %}{{ card.member.full_name }}{% endif %}</p>
+      {% if s.membership %}<p class="h-until">{% icon "cal" 14 %}{% if s.allowed %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Active until {{ day }}{% endblocktranslate %}{% else %}{% blocktranslate with day=s.membership.end_date|date:"j M Y" %}Ended {{ day }}{% endblocktranslate %}{% endif %}</p>{% endif %}
+      {% if streak.weeks %}<p class="h-until">{% icon "trend" 14 %}{% blocktranslate count n=streak.weeks %}Streak: {{ n }} week{% plural %}Streak: {{ n }} weeks{% endblocktranslate %}</p>{% endif %}
+      <p class="h-who">{{ card.member.full_name }}</p>
     </div>
-    <a class="h-qr" href="#qr-big" aria-label="{% translate 'Show your QR code full size' %}">{{ qr|safe }}</a>
+    <a class="h-qr" href="#qr-big" aria-label="{% translate 'Show your QR code full size' %}">{{ qr|safe }}<span>{% translate "Tap to enlarge" %}</span></a>
   </section>
-  <p class="h-qr-hint">{% translate "Show the code at reception · tap it to enlarge" %}</p>
 
   <div class="h-qr-big" id="qr-big" role="dialog" aria-label="{% translate 'Your QR code' %}">
     <div class="h-qr-big-in">
       <p class="h-name">{{ card.member.full_name }}</p>
       <div class="qr-box">{{ qr|safe }}</div>
+      <p class="small muted">{% translate "Show the code at reception" %}</p>
       <a class="p-btn" href="#">{% translate "Close" %}</a>
     </div>
   </div>
@@ -45,99 +45,77 @@
 
   <nav class="h-actions" aria-label="{% translate 'Quick actions' %}">
     <a href="{% if self_scan %}{% url 'memberapp:check_in' token %}{% else %}#qr-big{% endif %}">
-      <span class="h-action-icon">{% icon "scan" 20 %}</span>{% translate "Check-in" %}</a>
-    <a href="{% url 'memberapp:train' token %}">
-      <span class="h-action-icon">{% icon "cal" 20 %}</span>{% translate "My plan" %}</a>
+      <span class="h-action-icon">{% icon "scan" 22 %}</span>{% translate "Check-in" %}</a>
+    <a href="{% url 'memberapp:train' token %}#plans">
+      <span class="h-action-icon">{% icon "cal" 22 %}</span>{% translate "My plan" %}</a>
     {% if can_renew %}
       <a href="{% url 'memberapp:payments' token %}">
-        <span class="h-action-icon">{% icon "refresh" 20 %}</span>{% translate "Renew" %}</a>
+        <span class="h-action-icon">{% icon "refresh" 22 %}</span>{% translate "Renew" %}</a>
     {% endif %}
     {% if invite_on %}
       <a href="{% url 'memberapp:invite' token %}">
-        <span class="h-action-icon">{% icon "users" 20 %}</span>{% translate "Refer" %}</a>
+        <span class="h-action-icon">{% icon "users" 22 %}</span>{% translate "Refer" %}</a>
     {% endif %}
   </nav>
   {% if today_visit %}<p class="p-note center">{% blocktranslate with t=today_visit.checked_in_at|time:"H:i" %}You checked in today at {{ t }}.{% endblocktranslate %}</p>{% endif %}
 
-  <section class="p-card h-week">
-    <h2>{% translate "This week" %}</h2>
+  <section class="h-week">
+    <h2>{% translate "This week's activity" %}</h2>
     <div class="h-week-row">
-      <div><strong>{{ week.workouts }}</strong><span>{% blocktranslate count n=week.workouts %}Workout{% plural %}Workouts{% endblocktranslate %}</span></div>
-      <div><strong>{{ week.minutes }}</strong><span>{% translate "Minutes" %}</span></div>
-      {% if week.classes is not None %}<div><strong>{{ week.classes }}</strong><span>{% blocktranslate count n=week.classes %}Class{% plural %}Classes{% endblocktranslate %}</span></div>{% endif %}
+      <div><span class="h-week-icon">{% icon "trend" 18 %}</span><strong>{{ week.workouts }}</strong><span>{% blocktranslate count n=week.workouts %}Workout{% plural %}Workouts{% endblocktranslate %}</span></div>
+      <div><span class="h-week-icon">{% icon "clock" 18 %}</span><strong>{{ week.minutes }}</strong><span>{% translate "Minutes" %}</span></div>
+      {% if week.classes is not None %}<div><span class="h-week-icon">{% icon "cal" 18 %}</span><strong>{{ week.classes }}</strong><span>{% blocktranslate count n=week.classes %}Class{% plural %}Classes{% endblocktranslate %}</span></div>{% endif %}
     </div>
   </section>
 
   {% if week.visits_goal %}
-    <section class="p-card h-nudge">
-      <span class="p-icon-chip-blue">{% icon "trend" 18 %}</span>
+    <a class="p-card h-streak" href="{% url 'memberapp:progress' token %}">
+      <span class="h-flame" aria-hidden="true">🔥</span>
       <div>
         {% if week.visits_left %}
-          <strong>{% translate "Keep the momentum!" %}</strong>
-          <p class="small muted">{% blocktranslate count n=week.visits_left %}Come in {{ n }} more time this week to keep your streak.{% plural %}Come in {{ n }} more times this week to keep your streak.{% endblocktranslate %}
+          <strong>{% if streak.weeks %}{% blocktranslate count n=streak.weeks %}{{ n }}-week streak{% plural %}{{ n }}-week streak{% endblocktranslate %}{% else %}{% translate "Keep the momentum!" %}{% endif %}</strong>
+          <p class="small muted">{% blocktranslate count n=week.visits_left %}Come in {{ n }} more time this week to keep it going.{% plural %}Come in {{ n }} more times this week to keep it going.{% endblocktranslate %}
             {% blocktranslate with done=week.visits goal=week.visits_goal %}{{ done }} of {{ goal }} done.{% endblocktranslate %}</p>
         {% else %}
           <strong>{% translate "This week's streak is safe" %}</strong>
-          <p class="small muted">{% blocktranslate count n=week.visits %}You came in {{ n }} time this week. Well done.{% plural %}You came in {{ n }} times this week. Well done.{% endblocktranslate %}</p>
+          <p class="small muted">{% translate "Keep it going!" %} {% blocktranslate count n=week.visits %}You came in {{ n }} time this week.{% plural %}You came in {{ n }} times this week.{% endblocktranslate %}</p>
         {% endif %}
       </div>
-    </section>
-  {% endif %}
-
-  {% if glance %}
-    {% comment %}Community, on Home (option D): what the member's crew is doing.{% endcomment %}
-    {% if glance.profile %}
-      <a class="p-card h-crew" href="{% if glance.crew %}{% url 'community:m_crew_detail' token glance.crew.crew.public_id %}{% else %}{% url 'community:m_crew' token %}{% endif %}">
-        <span class="p-icon-chip-blue">{% icon "users" 18 %}</span>
-        <span class="p-invite-text">
-          {% if glance.crew %}<strong>{{ glance.crew.crew.name }}</strong>
-            <span class="small muted">{% blocktranslate count n=glance.crew.people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% if glance.crew.unread %} · {% blocktranslate count n=glance.crew.unread %}{{ n }} new line{% plural %}{{ n }} new lines{% endblocktranslate %}{% endif %}</span>
-          {% else %}<strong>{% translate "Find your training crew" %}</strong>
-            <span class="small muted">{% translate "Train with people from your gym." %}</span>{% endif %}
-          {% if glance.meetup %}<span class="small h-meet">{% blocktranslate with t=glance.meetup.starts_at|date:"D H:i" %}You're in: {{ t }}{% endblocktranslate %}{% if glance.meetup.text %} · {{ glance.meetup.text|truncatechars:40 }}{% endif %}</span>{% endif %}
-        </span>
-        {% if glance.messages %}<span class="h-dot" aria-label="{% translate 'Unread messages' %}">{{ glance.messages }}</span>{% endif %}
-        <span class="p-invite-chev" aria-hidden="true">›</span>
-      </a>
-    {% else %}
-      <a class="p-card h-crew" href="{% url 'community:m_home' token %}">
-        <span class="p-icon-chip-blue">{% icon "users" 18 %}</span>
-        <span class="p-invite-text"><strong>{% translate "Join your gym's community" %}</strong>
-          <span class="small muted">{% translate "Tips, challenges, and people to train with." %}</span></span>
-        <span class="p-invite-chev" aria-hidden="true">›</span>
-      </a>
-    {% endif %}
-    <a class="p-card h-crew" href="{% url 'memberapp:offers' token %}">
-      <span class="p-icon-chip-blue">{% icon "tag" 18 %}</span>
-      <span class="p-invite-text"><strong>{% translate "Offers for you" %}</strong>
-        <span class="small muted">{% if offers_count %}{% blocktranslate count n=offers_count %}{{ n }} you can use now{% plural %}{{ n }} you can use now{% endblocktranslate %}{% else %}{% translate "Promotions, deals and rewards" %}{% endif %}</span></span>
-      <span class="p-invite-chev" aria-hidden="true">›</span>
-    </a>
-  {% endif %}
-  {% if coin_balance is not None %}
-    <a class="p-card h-crew" href="{% url 'memberapp:coins' token %}">
-      <span class="p-icon-chip-blue">{% icon "spark" 18 %}</span>
-      <span class="p-invite-text"><strong>{% blocktranslate count n=coin_balance %}{{ n }} coin{% plural %}{{ n }} coins{% endblocktranslate %}</strong>
-        <span class="small muted">{% translate "Earn them by coming. Spend them on rewards." %}</span></span>
       <span class="p-invite-chev" aria-hidden="true">›</span>
     </a>
   {% endif %}
 
   {% if starter_week %}
-    <section class="p-card">
+    <section class="p-card h-starter">
       <div class="p-row"><strong>{% translate "Your first 12 weeks" %}</strong><span class="muted small">{% blocktranslate with n=starter_week %}week {{ n }} of 12{% endblocktranslate %}</span></div>
       <div class="p-bar p-bar-accent"><i style="width:{% widthratio starter_week 12 100 %}%"></i></div>
-      <p class="small muted">{% translate "The first weeks decide the habit. Come back this week, even once." %}</p>
     </section>
   {% endif %}
 
-  {% if invite_on %}
-    <a class="p-card p-invite-card" href="{% url 'memberapp:invite' token %}">
-      <span class="p-icon-chip-blue">{% icon "users" 18 %}</span>
-      <span class="p-invite-text"><strong>{% translate "Train together, stay together" %}</strong><span class="small muted">{% translate "Bring a friend. You both get something." %}</span></span>
-      <span class="p-invite-chev" aria-hidden="true">›</span>
-    </a>
-  {% endif %}
+  {# Everything else, as short rows with an icon and an arrow. #}
+  <section class="mx-list" aria-label="{% translate 'More for you' %}">
+    {% if glance %}
+      <a href="{% url 'memberapp:offers' token %}"><span class="mx-ic">{% icon "tag" 20 %}</span>
+        <span class="mx-tx"><strong>{% translate "Offers for you" %}</strong><small>{% if offers_count %}{% blocktranslate count n=offers_count %}{{ n }} you can use now{% plural %}{{ n }} you can use now{% endblocktranslate %}{% else %}{% translate "Promotions, deals and rewards" %}{% endif %}</small></span></a>
+      {% if glance.profile %}
+        <a href="{% if glance.crew %}{% url 'community:m_crew_detail' token glance.crew.crew.public_id %}{% else %}{% url 'community:m_crew' token %}{% endif %}"><span class="mx-ic">{% icon "users" 20 %}</span>
+          <span class="mx-tx">{% if glance.crew %}<strong>{{ glance.crew.crew.name }}</strong><small>{% blocktranslate count n=glance.crew.people %}{{ n }} person{% plural %}{{ n }} people{% endblocktranslate %}{% if glance.crew.unread %} · {% blocktranslate count n=glance.crew.unread %}{{ n }} new line{% plural %}{{ n }} new lines{% endblocktranslate %}{% endif %}{% if glance.meetup %} · {% blocktranslate with t=glance.meetup.starts_at|date:"D H:i" %}You're in: {{ t }}{% endblocktranslate %}{% endif %}</small>
+            {% else %}<strong>{% translate "Find your training crew" %}</strong><small>{% translate "Train with people from your gym." %}</small>{% endif %}</span>
+          {% if glance.messages %}<span class="h-dot" aria-label="{% translate 'Unread messages' %}">{{ glance.messages }}</span>{% endif %}</a>
+      {% else %}
+        <a href="{% url 'community:m_home' token %}"><span class="mx-ic">{% icon "users" 20 %}</span>
+          <span class="mx-tx"><strong>{% translate "Join your gym's community" %}</strong><small>{% translate "Tips, challenges, and people to train with." %}</small></span></a>
+      {% endif %}
+    {% endif %}
+    {% if coin_balance is not None %}
+      <a href="{% url 'memberapp:coins' token %}"><span class="mx-ic">{% icon "spark" 20 %}</span>
+        <span class="mx-tx"><strong>{% blocktranslate count n=coin_balance %}{{ n }} coin{% plural %}{{ n }} coins{% endblocktranslate %}</strong><small>{% translate "Earn them by coming. Spend them on rewards." %}</small></span></a>
+    {% endif %}
+    {% if invite_on %}
+      <a href="{% url 'memberapp:invite' token %}"><span class="mx-ic">{% icon "users" 20 %}</span>
+        <span class="mx-tx"><strong>{% translate "Train together, stay together" %}</strong><small>{% translate "Bring a friend. You both get something." %}</small></span></a>
+    {% endif %}
+  </section>
   {% if busy_now %}<p class="muted small center">{% blocktranslate count n=busy_now %}{{ n }} person came in here during the last hour and a half.{% plural %}{{ n }} people came in here during the last hour and a half.{% endblocktranslate %}</p>{% endif %}
   {% endwith %}
 {% endblock %}

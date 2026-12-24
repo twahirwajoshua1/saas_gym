@@ -1,8 +1,23 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n %}
+{% load i18n icons money %}
 {% block page_title %}{% translate "My profile" %}{% endblock %}
 {% block content %}
-  <h1>{% translate "My profile" %}</h1>
+  {# "Me", as in the mockup: who you are, then everything about you as a list. #}
+  <section class="me-head">
+    {% if top_photo %}<img class="me-photo" src="{% url 'memberapp:photo' token %}" alt="">{% else %}<span class="me-photo">{{ card.member.full_name|initials }}</span>{% endif %}
+    <h1>{{ card.member.full_name }}</h1>
+    <p class="muted">{% blocktranslate with g=card.gym_name %}Member · {{ g }}{% endblocktranslate %}</p>
+  </section>
+
+  <nav class="mx-list" aria-label="{% translate 'Me' %}">
+    <a href="#details"><span class="mx-ic">{% icon "users" 20 %}</span><span class="mx-tx"><strong>{% translate "My profile" %}</strong><small>{% translate "Birthday, emergency contact, photo" %}</small></span></a>
+    <a href="{% url 'memberapp:payments' token %}"><span class="mx-ic">{% icon "card" 20 %}</span><span class="mx-tx"><strong>{% translate "Membership" %}</strong><small>{% translate "Your packages and payments" %}</small></span></a>
+    <a href="{% url 'memberapp:sessions' token %}"><span class="mx-ic">{% icon "cal" 20 %}</span><span class="mx-tx"><strong>{% translate "My bookings" %}</strong><small>{% translate "Classes, trainers and massages" %}</small></span></a>
+    {% if community_on %}<a href="{% url 'community:m_saved' token %}"><span class="mx-ic">{% icon "star" 20 %}</span><span class="mx-tx"><strong>{% translate "Saved posts" %}</strong><small>{% translate "From the community" %}</small></span></a>{% endif %}
+    <a href="{% url 'memberapp:notices' token %}"><span class="mx-ic">{% icon "bell" 20 %}</span><span class="mx-tx"><strong>{% translate "Notices" %}</strong><small>{% translate "Messages from your gym" %}</small></span></a>
+    <a href="#settings"><span class="mx-ic">{% icon "settings" 20 %}</span><span class="mx-tx"><strong>{% translate "Settings" %}</strong><small>{% translate "Look, email, offers" %}</small></span></a>
+    <a href="#contact"><span class="mx-ic">{% icon "phone" 20 %}</span><span class="mx-tx"><strong>{% translate "Contact the gym" %}</strong><small>{% translate "Call, WhatsApp or write" %}</small></span></a>
+  </nav>
 
   {# How complete the profile is: a ring and what is left. Optional things stay optional. #}
   <section class="p-card pr-ring-card">
@@ -19,16 +34,9 @@
     </div>
   </section>
 
-  <section class="p-card">
-    <div class="p-more">
-      <a href="{% url 'memberapp:notices' token %}">{% translate "Notices" %}<span>›</span></a>
-      <a href="{% url 'memberapp:payments' token %}">{% translate "Payments" %}<span>›</span></a>
-      <a href="{% url 'memberapp:sessions' token %}">{% translate "Book a session" %}<span>›</span></a>
-    </div>
-  </section>
 
   {# Light or dark: kept on this phone only. Without a script the phone's own setting decides. #}
-  <section class="p-card">
+  <section class="p-card" id="settings">
     <h2>{% translate "Look" %}</h2>
     <div class="p-theme" role="group" aria-label="{% translate 'Look' %}" data-look>
       <button type="button" data-look-value="">{% translate "Automatic" %}</button>
@@ -56,8 +64,8 @@
     })();
   </script>
 
-  <section class="p-card">
-    <h2>{{ card.member.full_name }}</h2>
+  <section class="p-card" id="details">
+    <h2>{% translate "My details" %}</h2>
     <p class="muted">{{ member_phone }}</p>
     <form method="post" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="details">
       <label class="p-label" for="g">{% translate "Gender" %}</label>
@@ -114,7 +122,7 @@
     <p class="small muted">{% translate "Reception confirms it, because your phone number is how the gym knows you." %}</p>
   </section>
 
-  <section class="p-card">
+  <section class="p-card" id="contact">
     <h2>{% translate "Contact the gym" %}</h2>
     {% if rules.opening_hours %}<p class="muted">{% translate "Open" %}: {{ rules.opening_hours }}</p>{% endif %}
     {% if rules.contact_phone %}<p><a href="tel:{{ rules.contact_phone }}">{{ rules.contact_phone }}</a></p>{% endif %}

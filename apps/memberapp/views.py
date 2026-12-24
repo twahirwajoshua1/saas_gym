@@ -123,6 +123,11 @@ def _portal(request, template, member, tab, **extra):
         # Community takes the Offers place in the bar when the member may enter it
         # (decision 0052, option A+D); Offers then becomes a card on Home.
         "community_on": community.member_may_enter(member),
+        # The top bar (decision 0055): the gym's logo, and the member's own photo when
+        # the gym uses photos and has one; otherwise their initials.
+        "top_logo": member_portal.brand_for(member.gym).has_logo,
+        "top_photo": member_portal.settings_for(member.gym).photos_on
+        and member.id in member_portal.members_with_photos(member.gym, [member.id]),
         **extra,
     }
     response = _private(render(request, template, context))

@@ -106,11 +106,11 @@ def book(request, token):
     # The tabs the gym actually offers, in the order the design shows them.
     tabs = []
     if classes_on:
-        tabs += [("classes", _("Classes")), ("trainer", _("Trainer"))]
+        tabs += [("classes", _("Classes")), ("trainer", _("Trainers"))]
     if massage_types:
         tabs.append(("massage", _("Massage")))
     if rows:
-        tabs.append(("places", _("Places")))
+        tabs.append(("places", _("Facilities")))
     keys = [key for key, _label in tabs]
     book_tab = (
         request.GET.get("tab") if request.GET.get("tab") in keys else (keys[0] if keys else "")
@@ -130,6 +130,8 @@ def book(request, token):
         tabs=tabs,
         book_tab=book_tab,
         upcoming=services.upcoming_classes(member, limit=8) if book_tab == "classes" else [],
+        today=timezone.localdate(),
+        tomorrow=timezone.localdate() + timedelta(days=1),
         trainers=trainers,
         my_trainer_sessions=classes.personal_sessions_for(member)[:4] if classes_on else [],
         massage_types=massage_types,

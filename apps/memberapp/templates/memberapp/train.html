@@ -1,30 +1,34 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n pictures %}
+{% load i18n pictures icons %}
 {% block page_title %}{% translate "Train" %}{% endblock %}
 {% block content %}
   <div class="h-hello">
     <h1>{% translate "Train" %}</h1>
-    <p class="muted">{% translate "Plan, train and log what you do." %}</p>
+    <p class="muted">{% translate "Plan, work out and log your activity" %}</p>
   </div>
 
-  {% comment %}The one big action: start (or go back to) today's workout.{% endcomment %}
-  <section class="t-start">
-    <img class="t-start-pic" src="{% picture_for 'strength' 'class' 'large' %}" alt="">
-    <div class="t-start-text">
-      {% if open_workout %}
-        <strong>{% translate "Today's workout is open" %}</strong>
-        <span>{% translate "Carry on where you stopped." %}</span>
-        <a class="p-btn t-start-btn" href="{% url 'memberapp:workout' token open_workout.public_id %}">{% translate "Continue workout" %}</a>
-      {% else %}
-        <strong>{% translate "Start a workout" %}</strong>
-        <span>{% translate "Pick a plan below, or start and add exercises as you go." %}</span>
-        <form method="post" action="{% url 'memberapp:workout_start' token %}">{% csrf_token %}
-          <button class="p-btn t-start-btn">{% translate "Start workout" %}</button></form>
-      {% endif %}
-    </div>
+  {% comment %}The one big action, as in the mockup: start (or go back to) today's workout.{% endcomment %}
+  {% if open_workout %}
+    <a class="p-btn mx-big" href="{% url 'memberapp:workout' token open_workout.public_id %}">{% icon "trend" 22 %}{% translate "Continue workout" %}</a>
+    <p class="small muted center">{% translate "Today's workout is open. Carry on where you stopped." %}</p>
+  {% else %}
+    <form method="post" action="{% url 'memberapp:workout_start' token %}">{% csrf_token %}
+      <button class="p-btn mx-big">{% icon "trend" 22 %}{% translate "Start workout" %}</button></form>
+  {% endif %}
+
+  <nav class="mx-tiles" aria-label="{% translate 'Train' %}">
+    <a href="#plans"><span>{% icon "cal" 24 %}</span>{% translate "My plans" %}</a>
+    <a href="#log"><span>{% icon "receipt" 24 %}</span>{% translate "Log activity" %}</a>
+  </nav>
+
+  <section class="mx-list">
+    <a href="{% url 'memberapp:exercises' token %}"><span class="mx-ic">{% icon "users" 20 %}</span>
+      <span class="mx-tx"><strong>{% translate "Exercise categories" %}</strong><small>{% translate "Browse by muscle group" %}</small></span></a>
+    <a href="#quiet"><span class="mx-ic">{% icon "chart" 20 %}</span>
+      <span class="mx-tx"><strong>{% translate "When it's quiet" %}</strong><small>{% translate "Less busy gym hours" %}</small></span></a>
   </section>
 
-  <section class="p-card">
+  <section class="p-card" id="plans">
     <div class="p-row"><h2>{% translate "My plans" %}</h2><span><a class="small strong p-link" href="{% url 'memberapp:exercises' token %}">{% translate "Exercise library" %}</a> · <a class="small strong p-link" href="{% url 'memberapp:plan_new' token %}">{% translate "Write a plan" %}</a></span></div>
     {% for plan in plans %}
       <div class="t-plan">
@@ -82,7 +86,7 @@
     {% endif %}
   </section>
 
-  <section class="p-card">
+  <section class="p-card" id="quiet">
     <div class="p-row"><h2>{% translate "When it's quiet" %}</h2><span class="small muted">{{ quiet_day|date:"l" }}</span></div>
     <div class="p-chips">{% for d in week %}<a href="?kind={{ kind }}&day={{ d|date:'Y-m-d' }}" {% if d == quiet_day %}class="on"{% endif %}>{{ d|date:"D" }}</a>{% endfor %}</div>
     <div class="p-hours" role="img" aria-label="{% translate 'How busy the gym is, hour by hour' %}">{% for h in hours %}<i style="height:{{ h.pct }}%" class="{% if h.pct <= 30 %}low{% endif %}" title="{{ h.hour }}:00"></i>{% endfor %}</div>

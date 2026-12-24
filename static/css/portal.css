@@ -564,3 +564,110 @@ a.j-line { text-decoration: none; }
 .j-price { background: var(--p-surface); border: 1px solid var(--p-line); box-shadow: var(--p-shadow); }
 .j-price:hover { border-color: var(--j-brand); }
 .j-done .j-tick { width: 64px; height: 64px; font-size: 2rem; background: #16a34a; color: #fff; }
+
+/* --- Member app, mockup look (decision 0055) ------------------------------
+   Top bar with the gym and you; the plan card; icon actions; short rows with
+   an icon chip and an arrow (.mx-list); big blue action (.mx-big); two tiles
+   (.mx-tiles). Later rules here win over the ones above. */
+.p-wrap { gap: 14px; }
+.p-top { gap: 10px; }
+.mx-brand { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--p-text) !important; text-decoration: none; }
+.mx-logo { width: 32px; height: 32px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--p-link); color: #fff; font-weight: 700; font-size: .78rem; object-fit: contain; }
+img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
+.mx-gym { font-weight: 700; font-size: .98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mx-me { width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--p-link) 14%, var(--p-surface)); color: var(--p-link) !important; font-weight: 700; font-size: .85rem; text-decoration: none; border: 2px solid var(--p-surface); box-shadow: 0 0 0 1px var(--p-line); }
+.mx-me img { width: 100%; height: 100%; object-fit: cover; }
+.mx-me.is-on { box-shadow: 0 0 0 2px var(--p-link); }
+.h-hello h1 { font-size: 1.5rem; font-weight: 800; letter-spacing: -.02em; }
+
+/* The plan card */
+.h-card { padding: 18px; gap: 12px; align-items: stretch; }
+.h-card-kicker { opacity: 1; padding: 2px 9px; border-radius: 999px; background: rgba(255,255,255,.18); font-size: .66rem; }
+.h-plan { margin: 2px 0 2px; font-size: 1.4rem; font-weight: 800; line-height: 1.15; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.h-until { display: flex; align-items: center; gap: 6px; opacity: .9; }
+.h-who { margin: 6px 0 0; font-size: .78rem; opacity: .72; }
+.h-qr { display: flex; flex-direction: column; align-items: center; gap: 4px; align-self: center; padding: 8px 8px 5px; }
+.h-qr svg { width: 108px; height: 108px; }
+.h-qr span { line-height: 1; font-size: .6rem; font-weight: 600; color: #6b7280; }
+
+/* Four actions: a blue icon over a word, on a soft tile */
+.h-actions { gap: 8px; }
+.h-actions a { padding: 12px 2px 10px; gap: 7px; font-size: .78rem; background: var(--p-surface); }
+.h-action-icon { width: 44px; height: 44px; border-radius: 14px; }
+
+/* This week's activity: three small figures, each with its icon */
+.h-week h2 { font-size: 1rem; margin: 2px 2px 8px; }
+.h-week .h-week-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; text-align: left; }
+.h-week .h-week-row > div { border: 1px solid var(--p-line) !important; background: var(--p-surface); border-radius: 14px; padding: 10px; box-shadow: var(--p-shadow);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ic num" "ic lab"; column-gap: 8px; align-items: center; }
+.h-week-icon { grid-area: ic; color: var(--p-link); display: flex; }
+.h-week .h-week-row strong { grid-area: num; font-size: 1.3rem; line-height: 1.1; }
+.h-week .h-week-row span:last-child { grid-area: lab; font-size: .72rem; }
+
+.h-streak { flex-direction: row; align-items: center; gap: 12px; color: inherit !important; text-decoration: none; }
+.h-streak p { margin: 2px 0 0; }
+.h-flame { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; font-size: 1.4rem; background: color-mix(in srgb, #f97316 14%, var(--p-surface)); }
+.h-starter { gap: 8px; }
+
+/* Rows with an icon chip and an arrow */
+.mx-list { display: flex; flex-direction: column; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 16px; box-shadow: var(--p-shadow); overflow: hidden; }
+.mx-list:empty { display: none; }
+.mx-list > a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; color: var(--p-text) !important; text-decoration: none; border-top: 1px solid var(--p-line); }
+.mx-list > a:first-child { border-top: 0; }
+.mx-list > a::after { content: ""; flex: none; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--p-faint); border-top: 2px solid var(--p-faint); transform: rotate(45deg); }
+.mx-list > a:active { background: var(--p-raised); }
+.mx-ic { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 11%, transparent); }
+.mx-ic-warm { color: #ea580c; background: color-mix(in srgb, #f97316 14%, transparent); }
+.mx-tx { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mx-tx strong { font-size: .95rem; }
+.mx-tx small { font-size: .8rem; color: var(--p-dim); }
+.mx-list .h-dot { margin-left: auto; }
+
+/* One big blue action, and two tiles under it */
+.mx-big { min-height: 58px; border-radius: 16px; font-size: 1.05rem; background: var(--p-link) !important; border-color: var(--p-link); color: #fff !important; box-shadow: 0 10px 22px color-mix(in srgb, var(--p-link) 30%, transparent); }
+.mx-big .icon { color: #fff; }
+.mx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mx-tiles a { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 8px; border-radius: 16px; background: color-mix(in srgb, var(--p-link) 8%, var(--p-surface)); border: 1px solid color-mix(in srgb, var(--p-link) 14%, var(--p-line)); color: var(--p-text) !important; font-weight: 700; text-decoration: none; }
+.mx-tiles a span { color: var(--p-link); display: flex; }
+
+/* Book: four icon tabs, a date heading per day, places left in green */
+.b-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.b-tabs a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 2px; border-radius: 14px; font-size: .76rem; background: var(--p-surface); border: 1px solid var(--p-line); box-shadow: var(--p-shadow); }
+.b-tabs a span { display: flex; color: var(--p-link); }
+.b-tabs a[aria-current="page"] span { color: #fff; }
+.b-day { display: flex; flex-direction: column; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--p-link) 7%, var(--p-surface)); border: 1px solid color-mix(in srgb, var(--p-link) 12%, var(--p-line)); }
+.b-day span { font-size: .78rem; font-weight: 700; color: var(--p-link); }
+.b-day strong { font-size: .92rem; }
+.b-spots { color: var(--p-ok) !important; font-weight: 700; font-size: .8rem; }
+.b-item .b-text strong { font-size: 1rem; }
+
+/* Progress */
+.g-weight h2, .portal h2 .icon { display: inline-flex; align-items: center; gap: 6px; }
+.portal h2 .icon { color: var(--p-link); margin-right: 6px; }
+.g-goal { padding: 3px 10px; border-radius: 999px; background: var(--p-ok-bg); color: var(--p-ok); font-size: .78rem; font-weight: 700; }
+.g-big { margin: 0; font-size: 2.3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.g-big small { font-size: 1rem; font-weight: 600; margin-left: 4px; color: var(--p-dim); }
+.g-update summary { cursor: pointer; font-weight: 600; color: var(--p-link); font-size: .9rem; padding: 4px 0; }
+.g-update[open] { display: flex; flex-direction: column; gap: 10px; }
+.g-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.g-tile { flex-direction: row; align-items: center; gap: 10px; padding: 14px; }
+.g-tile > div { display: flex; flex-direction: column; min-width: 0; }
+.g-tile span:not(.g-ic) { font-size: .78rem; color: var(--p-dim); font-weight: 600; }
+.g-tile strong { font-size: 1.15rem; }
+.g-tile small { font-size: .72rem; color: var(--p-dim); }
+.g-ic { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 11%, transparent); font-size: 1.3rem; }
+.g-ic-warm { background: color-mix(in srgb, #f97316 14%, transparent); }
+
+/* Offers: the banner */
+.o-banner { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 150px; padding: 20px; border-radius: 20px; overflow: hidden; color: #fff !important; text-decoration: none;
+  background: linear-gradient(90deg, var(--j-brand) 45%, color-mix(in srgb, var(--j-brand) 10%, transparent) 85%), var(--o-photo) right center / auto 100% no-repeat, var(--j-brand);
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--j-brand) 30%, transparent); }
+.o-banner strong { font-size: 2rem; font-weight: 800; line-height: 1.05; max-width: 62%; text-transform: uppercase; }
+.o-banner span { font-size: 1rem; font-weight: 600; max-width: 62%; }
+.o-banner small { font-size: .78rem; opacity: .85; }
+
+/* Me */
+.me-head { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; padding: 6px 0 2px; }
+.me-photo { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; display: grid; place-items: center; font-size: 1.8rem; font-weight: 800; color: var(--p-link); background: color-mix(in srgb, var(--p-link) 12%, var(--p-surface)); border: 3px solid var(--p-surface); box-shadow: 0 0 0 1px var(--p-line), var(--p-shadow); }
+.me-head h1 { font-size: 1.35rem; margin-top: 6px; }
+.me-head p { margin: 0; }

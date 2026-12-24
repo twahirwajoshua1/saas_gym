@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static i18n assets %}
+{% load static i18n assets money %}
 {% comment %}
 The member's web app. Every member page extends this: light or dark (the member's pick), five tabs.
 `tab` is one of membership (Home), book, train, progress, offers.
@@ -19,12 +19,16 @@ Community pages show the same five tabs to a member (community/base.html).
 {% block body_class %}portal{% endblock %}
 {% block body %}
   <main class="p-wrap">
-    <div class="p-top"><span class="p-gym">{{ card.gym_name }}</span>
+    {# Top bar, as in the mockups: the gym on the left, notices and you on the right. #}
+    <div class="p-top">
+      <a class="mx-brand" href="{% url 'memberapp:card' token %}">
+        {% if top_logo %}<img class="mx-logo" src="{% url 'members:join_logo' card.member.gym.public_id %}" alt="">{% else %}<span class="mx-logo">{{ card.gym_name|initials }}</span>{% endif %}
+        <span class="mx-gym">{{ card.gym_name }}</span></a>
       <span class="p-top-r">
         <a class="p-icon" href="{% url 'memberapp:notices' token %}" aria-label="{% translate 'Notices' %}">
           <svg viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2V11a4.5 4.5 0 0 0-9 0v4zM10 20a2 2 0 0 0 4 0"/></svg>{% if unseen %}<b>{{ unseen }}</b>{% endif %}</a>
-        <a class="p-icon" href="{% url 'memberapp:profile' token %}" aria-label="{% translate 'Your profile' %}">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.8-5.5 7-5.5s6.2 1.9 7 5.5"/></svg></a>
+        <a class="mx-me{% if tab == 'profile' %} is-on{% endif %}" href="{% url 'memberapp:profile' token %}" aria-label="{% translate 'Me' %}">
+          {% if top_photo %}<img src="{% url 'memberapp:photo' token %}" alt="">{% else %}{{ card.member.full_name|initials }}{% endif %}</a>
       </span></div>
     {% include "components/messages.html" %}
     {% block content %}{% endblock %}

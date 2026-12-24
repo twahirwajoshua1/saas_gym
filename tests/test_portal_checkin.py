@@ -303,7 +303,8 @@ def test_the_membership_page_shows_only_what_the_spec_allows(alpha, member, clie
     token = link(alpha, member)
     html = client.get(reverse("memberapp:card", args=[token])).content.decode()
     assert "Eric Mugisha" in html and "Active" in html and "<svg" in html
-    for gone in ("Monthly", "Still to pay", "Receipts", "Prepaid", "Your visits"):
+    # The plan's name is on the card, as in the mockups (decision 0055); money is not.
+    for gone in ("Still to pay", "Receipts", "Prepaid", "Your visits"):
         assert gone not in html
     # Five tabs: Home, Book, Train, Progress, Offers.
     for tab in ("Home", "Book", "Train", "Progress", "Offers"):

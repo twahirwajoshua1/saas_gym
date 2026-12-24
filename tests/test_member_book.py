@@ -61,7 +61,7 @@ def book_page(client, token, tab=""):
 
 def test_only_what_the_gym_offers_gets_a_tab(client, alpha, token):
     page = book_page(client, token)
-    assert "Book a session" in page
+    assert "Reserve classes, trainers and services" in page
     assert "?tab=classes" not in page  # classes switched off at this gym
 
     modules.enable_module(gym=alpha.gym, code=TRAINING_CLASSES)

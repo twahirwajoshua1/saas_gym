@@ -288,7 +288,7 @@ def test_the_progress_page_shows_streak_visits_and_weight_form(alpha, inviter, c
     html = client.get(
         reverse("memberapp:progress", args=[token_of(alpha, inviter)])
     ).content.decode()
-    assert "<strong>1</strong><span>week in a row</span>" in html and "This week counts" in html
+    assert "<strong>1 week</strong>" in html and "This week counts" in html
     assert "visits this month" in html and 'name="action" value="weight"' in html
     assert "Total weeks" not in html and "Gallery" not in html
 

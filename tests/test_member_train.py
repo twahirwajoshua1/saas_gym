@@ -122,6 +122,6 @@ def test_progress_shows_plain_numbers_and_no_graph(client, member, token):
 
     page = client.get(reverse("memberapp:progress", args=[token])).content.decode()
 
-    assert "<strong>72.4</strong>" in page
+    assert '<p class="g-big">72.4<small>kg</small></p>' in page
     assert "+10 kg" in page and "Strength records" in page
     assert "p-chart" not in page and "<polyline" not in page

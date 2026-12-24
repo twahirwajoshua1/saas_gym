@@ -1,26 +1,30 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n money pictures %}
+{% load i18n money pictures icons %}
 {% block page_title %}{% translate "Book" %}{% endblock %}
 {% block content %}
   <div class="h-hello">
-    <h1>{% translate "Book a session" %}</h1>
-    <p class="muted">{% translate "Classes, trainers and services." %}</p>
+    <h1>{% translate "Book" %}</h1>
+    <p class="muted">{% translate "Reserve classes, trainers and services" %}</p>
   </div>
 
   {% if tabs %}
     <nav class="b-tabs" aria-label="{% translate 'What to book' %}">
-      {% for key, label in tabs %}<a href="?tab={{ key }}" {% if key == book_tab %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+      {% for key, label in tabs %}<a href="?tab={{ key }}" {% if key == book_tab %}aria-current="page"{% endif %}><span aria-hidden="true">{% if key == "classes" %}{% icon "users" 20 %}{% elif key == "trainer" %}{% icon "star" 20 %}{% elif key == "massage" %}{% icon "spark" 20 %}{% else %}{% icon "building" 20 %}{% endif %}</span>{{ label }}</a>{% endfor %}
     </nav>
   {% endif %}
 
   {% if book_tab == "classes" %}
     {% for row in upcoming %}
+      {% ifchanged row.session.held_on %}
+        <div class="b-day"><span>{% if row.session.held_on == today %}{% translate "Today" %}{% elif row.session.held_on == tomorrow %}{% translate "Tomorrow" %}{% else %}{{ row.session.held_on|date:"l" }}{% endif %}</span><strong>{{ row.session.held_on|date:"D, j M Y" }}</strong></div>
+      {% endifchanged %}
       <article class="p-card b-item">
         <img class="b-pic" src="{% picture_for row.session.class_type.name 'class' %}" alt="" loading="lazy">
         <div class="b-text">
           <strong>{{ row.session.class_type.name }}</strong>
-          <span>{{ row.session.held_on|date:"D j M" }}, {{ row.session.starts_at|time:"H:i" }}{% if many_branches %} · {{ row.session.branch.name }}{% endif %}</span>
-          <span>{{ row.session.minutes }} {% translate "min" %}{% if row.session.trainer %} · {{ row.session.trainer.full_name }}{% endif %}</span>
+          <span>{{ row.session.starts_at|time:"H:i" }} – {{ row.session.ends_at|time:"H:i" }} ({{ row.session.minutes }} {% translate "min" %})</span>
+          <span>{% if row.session.trainer %}{{ row.session.trainer.full_name }}{% endif %}{% if many_branches %}{% if row.session.trainer %} · {% endif %}{{ row.session.branch.name }}{% endif %}</span>
+          {% if not row.booked and row.left > 0 %}<span class="b-spots">{% blocktranslate count n=row.left %}{{ n }} spot left{% plural %}{{ n }} spots left{% endblocktranslate %}</span>{% endif %}
         </div>
         <div class="b-act">
           {% if row.booked %}<span class="p-badge p-ok">{% translate "Booked" %}</span>
@@ -32,7 +36,6 @@
             <form method="post" action="{% url 'memberapp:card_book' token row.session.public_id %}">{% csrf_token %}
               <input type="hidden" name="back" value="book">
               <button class="p-btn p-btn-accent b-btn">{% translate "Book" %}</button></form>
-            <span class="b-left">{% blocktranslate count n=row.left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
           {% endif %}
         </div>
       </article>
