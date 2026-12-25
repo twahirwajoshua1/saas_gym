@@ -3,10 +3,12 @@
  * that looks through every tab. Without this script every tab is shown, one
  * under the other, and each price still opens the form (join.js).
  *
- * Search is kinder than a plain "contains": it ignores case and accents,
- * knows other words for the same thing (pool, piscine, koga -> swimming;
- * the words are written into each row by the server), and forgives one wrong
- * letter in a longer word, so "swiming" or "masage" still find something.
+ * Search runs on every key press and shows only what starts with the letters
+ * typed: "s" shows everything starting with s, "sw" narrows to swimming. It
+ * ignores case and accents and knows other words for the same thing (pool,
+ * piscine, koga -> swimming; the server writes them into each row). Only when
+ * nothing starts with what was typed does it forgive one wrong letter, so
+ * "masage" still finds the massages.
  */
 (function () {
   "use strict";
@@ -57,11 +59,28 @@
     }
     return edits + (a.length - i) + (b.length - j) <= 1;
   }
-  function matches(words, query) {
+  // A row matches when every word typed is the start of one of its words
+  // ("sw" -> swimming, "ma" -> massage), checked on every key press.
+  // Names count from the first letter; other words for them (pool, spa) from
+  // the third, so "s" does not bring up the gym because of "strength".
+  function wordsOf(row, query) {
+    var text = row.getAttribute("data-name") || "";
+    if (plain(query).replace(/\s/g, "").length >= 3) text += " " + (row.getAttribute("data-words") || "");
+    return text;
+  }
+  function startsWith(words, query) {
     var have = plain(words).split(/[^a-z0-9]+/);
     return plain(query).split(/\s+/).filter(Boolean).every(function (q) {
-      return have.some(function (w) {
-        return w.indexOf(q) === 0 || (q.length >= 4 && (w.indexOf(q) >= 0 || nearly(w.slice(0, q.length + 1), q) || nearly(w, q)));
+      return have.some(function (w) { return w.indexOf(q) === 0; });
+    });
+  }
+  // Only when nothing starts with what was typed: forgive one wrong letter
+  // in a word of four letters or more ("masage", "swiming").
+  function nearlyStartsWith(words, query) {
+    var have = plain(words).split(/[^a-z0-9]+/);
+    return plain(query).split(/\s+/).filter(Boolean).every(function (q) {
+      return q.length >= 4 && have.some(function (w) {
+        return nearly(w.slice(0, q.length), q) || nearly(w.slice(0, q.length + 1), q) || nearly(w.slice(0, q.length - 1), q);
       });
     });
   }
@@ -76,9 +95,10 @@
       show(current ? current.getAttribute("data-tab") : start);
       return;
     }
+    var test = rows.some(function (row) { return startsWith(wordsOf(row, q), q); }) ? startsWith : nearlyStartsWith;
     var found = 0;
     rows.forEach(function (row) {
-      var hit = matches(row.getAttribute("data-words"), q);
+      var hit = test(wordsOf(row, q), q);
       row.hidden = !hit;
       if (hit) found++;
     });

@@ -92,6 +92,7 @@ def test_search_words_know_other_names():
     menu = join_menu(
         offer(facility_rows=[Thing(name="Swimming", cells=[cell("day", 6000, service=SWIM)])])
     )
-    words = menu["tabs"][0]["sections"][0]["rows"][0]["words"]
-    for word in ("pool", "piscine", "koga", "swim"):
-        assert word in words
+    row = menu["tabs"][0]["sections"][0]["rows"][0]
+    assert row["names"] == "swimming swimming"
+    for word in ("pool", "piscine", "koga"):
+        assert word in row["words"]

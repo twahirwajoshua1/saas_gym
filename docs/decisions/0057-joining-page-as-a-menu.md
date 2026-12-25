@@ -16,9 +16,14 @@ length, folding cards) and a Kigali bar's QR menu he liked.
 - **Packages** show in their length tab and again in Packages, where each package is one
   card with all its lengths as buttons.
 - A one-day package is shown but paid at reception, as it was in the old table.
-- **Search** (the round button): looks through every tab; ignores case and accents; knows
-  other words (pool, piscine, koga → swimming; spa → sauna, massage; fitness → gym) from
-  `SEARCH_WORDS` in `members/services.py`; forgives one wrong letter ("masage").
+- **Search** (the round button) updates on every letter and shows only what **starts with**
+  the letters typed ("s" → sauna, swimming, Swedish…; "sw" → swimming, Swedish). It looks
+  through every tab and ignores case and accents. Other words for a thing (pool, piscine,
+  koga → swimming; spa → sauna, massage) count from the third letter, so "s" does not
+  bring up the gym because of "strength". Only when nothing starts with what was typed
+  does it forgive one wrong letter ("masage"). Words: `SEARCH_WORDS` in `members/services.py`.
+- **Every tab in sight:** on a phone the tabs wrap onto a second line instead of hiding
+  off the right edge, so nobody thinks Monthly is all there is (Joshua, 2026-12-25).
 - The cover is a short band; "What members get" and the photos come after the prices.
 
 ## Why by length, not by activity

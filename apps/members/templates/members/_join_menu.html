@@ -27,7 +27,7 @@
         <div class="jm-section">
           {% if tab.sections|length > 1 %}<h3>{% translate section.title %}</h3>{% endif %}
           {% for row in section.rows %}
-            <div class="jm-row" data-words="{{ row.words }}">
+            <div class="jm-row" data-name="{{ row.names }}" data-words="{{ row.words }}">
               <img class="j-pic" src="{% picture_for row.picture row.picture_kind|default:'service' %}" alt="" loading="lazy">
               <span class="jm-tx"><strong>{{ row.name }}</strong>
                 <small><em class="jm-len">{% translate tab.label %}</em>{% if row.minutes %}{% blocktranslate with n=row.minutes %}{{ n }} minutes{% endblocktranslate %}{% endif %}{% if row.popular %}<span class="jm-pop">{% translate "Most popular" %}</span>{% endif %}</small></span>
@@ -37,21 +37,21 @@
         </div>
       {% endfor %}
       {% for card in tab.cards %}
-        <div class="jm-row jm-card" data-words="{{ card.words }}">
+        <div class="jm-row jm-card" data-name="{{ card.names }}" data-words="{{ card.words }}">
           <img class="j-pic" src="{% picture_for card.name 'service' %}" alt="" loading="lazy">
           <span class="jm-tx"><strong>{{ card.name }}</strong>{% if card.popular %}<small><span class="jm-pop">{% translate "Most popular" %}</span></small>{% endif %}
             <span class="jm-prices">{% for row in card.prices %}{% include "members/_join_price.html" with row=row %}{% endfor %}</span></span>
         </div>
       {% endfor %}
       {% for p in tab.other %}
-        <div class="jm-row" data-words="{{ p.words }}">
+        <div class="jm-row" data-name="{{ p.names }}" data-words="{{ p.words }}">
           <img class="j-pic" src="{% picture_for p.name 'service' %}" alt="" loading="lazy">
           <span class="jm-tx"><strong>{{ p.name }}</strong><small>{{ p.label }}</small></span>
           <button type="button" class="jm-price" data-pick="{{ p.pick }}">{% if p.was_rwf %}<s>{{ p.was_rwf|thousands }}</s>{% endif %}<b>{{ p.price_rwf|thousands }}</b></button>
         </div>
       {% endfor %}
       {% for t in tab.tickets %}
-        <div class="jm-row" data-words="{{ t.words }}">
+        <div class="jm-row" data-name="{{ t.names }}" data-words="{{ t.words }}">
           <img class="j-pic" src="{% picture_for t.name 'service' %}" alt="" loading="lazy">
           <span class="jm-tx"><strong>{{ t.name }}</strong>
             <small>{% blocktranslate with n=t.visits %}{{ n }} visits{% endblocktranslate %}{% if t.within %} · {% blocktranslate with d=t.within %}use within {{ d }}{% endblocktranslate %}{% endif %}</small></span>

@@ -723,3 +723,7 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 @media (max-width: 380px) { .jm-row .j-pic { width: 44px; height: 44px; } .jm-price { padding: 8px 10px; } }
 .jm.is-searching .jm-tab[aria-selected="true"] { background: var(--p-raised); color: var(--p-dim); box-shadow: none; }
 .jm-search .jm-q, .jm-search .jm-q:focus { border: 0 !important; box-shadow: none !important; outline: none; padding: 0; background: none; }
+/* Every tab in sight: on a phone they wrap onto a second line instead of hiding off the edge (0057). */
+.jm-tabs { flex-wrap: wrap; overflow: visible; row-gap: 8px; }
+.jm.is-tabbed .jm-bar { align-items: flex-start; }
+@media (max-width: 420px) { .jm-tab { padding: 8px 13px; font-size: .84rem; } }

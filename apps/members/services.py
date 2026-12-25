@@ -1817,14 +1817,16 @@ SEARCH_WORDS = {
 }
 
 
+def _names(*names) -> str:
+    """The names a search matches from the first letter typed."""
+    return " ".join((name or "").lower() for name in names)
+
+
 def _words(*names) -> str:
-    """Everything a search may match for a row: its names plus the words that mean them."""
-    found = []
-    for name in names:
-        low = (name or "").lower()
-        found.append(low)
-        found += [words for key, words in SEARCH_WORDS.items() if key in low]
-    return " ".join(found)
+    """Other words for the same things (pool for swimming); search uses them from 3 letters."""
+    return " ".join(
+        words for key, words in SEARCH_WORDS.items() if any(key in (n or "").lower() for n in names)
+    )
 
 
 def join_menu(offer: dict) -> dict:
@@ -1845,6 +1847,7 @@ def join_menu(offer: dict) -> dict:
             "popular": cell.popular,
             "picture": name,
             "kind": kind,
+            "names": _names(name, contains),
             "words": _words(name, contains),
         }
         if cell.can_pick:
@@ -1886,6 +1889,7 @@ def join_menu(offer: dict) -> dict:
                         "kind": "massage",
                         "massage_type": m.get("type_id"),
                         "at_desk": not m.get("type_id"),
+                        "names": _names(m["name"], "massage"),
                         "words": _words(m["name"], "massage"),
                     }
                     for m in offer["massages"]
@@ -1909,6 +1913,7 @@ def join_menu(offer: dict) -> dict:
                 {
                     "name": row.name,
                     "prices": prices,
+                    "names": _names(row.name),
                     "words": _words(row.name),
                     "popular": any(p["popular"] for p in prices),
                 }
@@ -1920,6 +1925,7 @@ def join_menu(offer: dict) -> dict:
             "price_rwf": p.offer.price_rwf,
             "was_rwf": p.offer.list_price_rwf if p.offer.promotion else None,
             "pick": str(p.public_id),
+            "names": _names(p.name),
             "words": _words(p.name),
         }
         for p in offer["other"]
@@ -1932,6 +1938,7 @@ def join_menu(offer: dict) -> dict:
             "price_rwf": t.offer.price_rwf,
             "was_rwf": t.offer.list_price_rwf if t.offer.promotion else None,
             "pick": str(t.public_id),
+            "names": _names(t.name, *(s.name for s in t.included_services.all())),
             "words": _words(t.name, *(s.name for s in t.included_services.all())),
         }
         for t in offer["tickets"]
