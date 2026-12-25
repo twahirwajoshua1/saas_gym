@@ -19,4 +19,6 @@ that will never log in.
   "Saw their card ✓" (or "Not staff"). No waiting for the company.
 - Database rules: only the gym that keeps the company can create it, read it, change
   its list or write its log; a small lookup lets the shared link find its gym.
+- An employee who changed phones: reception presses "New phone" and the card opens on
+  the new one.
 - If the company joins Gym OS later, the platform gives it an officer who takes over.

@@ -995,3 +995,18 @@ def join(request, token):
             context["not_listed"] = True
             context["phone"] = request.POST.get("phone", "")
     return render(request, "corporate/join.html", context)
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(CORPORATE_WELLNESS)
+@require_POST
+def paper_new_phone(request, public_id, employee_id):
+    """Let the card open on the employee's new phone."""
+    company = _paper_company(request, public_id)
+    employee = get_object_or_404(services.employees_for(company), public_id=employee_id)
+    paper.new_phone(by=request.assignment, company=company, employee=employee)
+    messages.success(
+        request,
+        _("Done. %(name)s can open the link on the new phone.") % {"name": employee.full_name},
+    )
+    return redirect("corporate:paper_company", public_id=company.public_id)

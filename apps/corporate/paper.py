@@ -284,3 +284,13 @@ def invite_message(company: Company, gym: Gym, link: str) -> str:
         f"no paperwork, no queue. Open this link, type your phone number, and your card is "
         f"ready: {link}"
     )
+
+
+def new_phone(*, by: StaffAssignment, company: Company, employee: Employee) -> Employee:
+    """
+    The employee changed phones: their card may now be opened on the new one.
+    Reception does this for a company it keeps (the officer does it otherwise).
+    """
+    services.reset_card(by=acting_for(by, company), employee=employee)
+    employee.refresh_from_db()
+    return employee

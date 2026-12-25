@@ -52,7 +52,8 @@
       <form method="get" class="search"><input name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Find a name or phone' %}" aria-label="{% translate 'Find' %}"></form></div>
     <ul class="item-list">
       {% for e in employees %}
-        <li><div class="item-main"><strong>{{ e.full_name }}</strong><span class="small muted">{{ e.person.phone|phone }}{% if e.department %} · {{ e.department }}{% endif %}{% if e.device_hash %} · {% translate "card opened" %}{% endif %}</span></div></li>
+        <li><div class="item-main"><strong>{{ e.full_name }}</strong><span class="small muted">{{ e.person.phone|phone }}{% if e.department %} · {{ e.department }}{% endif %}{% if e.device_hash %} · {% translate "card opened" %}{% endif %}</span></div>
+          {% if e.device_hash %}<form method="post" action="{% url 'corporate:paper_new_phone' company.public_id e.public_id %}">{% csrf_token %}<button class="btn btn-small">{% translate "New phone" %}</button></form>{% endif %}</li>
       {% empty %}<li class="muted">{% translate "Nobody yet. Paste or upload the list above." %}</li>{% endfor %}
     </ul>
   </section>

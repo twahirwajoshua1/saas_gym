@@ -19,6 +19,11 @@ urlpatterns = [
         views.paper_confirm,
         name="paper_confirm",
     ),
+    path(
+        "gym/companies/own/<uuid:public_id>/new-phone/<uuid:employee_id>/",
+        views.paper_new_phone,
+        name="paper_new_phone",
+    ),
     path("join/company/<str:token>/", views.join, name="join"),
     path("gym/companies/contracts/new/", views.contract_new, name="contract_new"),
     path(

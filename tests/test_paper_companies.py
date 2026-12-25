@@ -102,3 +102,15 @@ def test_companies_with_officers_stay_theirs(gym):  # noqa: F811
 
 def test_a_wrong_link_finds_nothing(client):
     assert client.get(reverse("corporate:join", args=["x" * 24])).status_code == 404
+
+
+def test_reception_moves_a_card_to_a_new_phone(gym, rtda, sign_in):  # noqa: F811
+    employee = paper.add_employee(
+        by=gym.assignment, company=rtda, full_name="Aline", phone="0788123456"
+    )
+    Employee.objects.filter(pk=employee.pk).update(device_hash="old-phone")
+    sign_in(gym).post(
+        reverse("corporate:paper_new_phone", args=[rtda.public_id, employee.public_id])
+    )
+    employee.refresh_from_db()
+    assert employee.device_hash == ""
