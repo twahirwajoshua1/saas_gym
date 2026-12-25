@@ -171,3 +171,5 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 42. **A class with more than one coach (0053).** **BUILT 2026-12-24.** The rule "each coach 10 + 2 per person"
     needs classes to record several coaches; today a class has one. Until then the one
     coach gets 10 + 5 per person.
+43. **Which plans include Connections (the read-only API, 0073)?** Built for every plan,
+    owner only. Keep it for all, or Standard and Premium only?

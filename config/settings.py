@@ -123,6 +123,7 @@ LOCAL_APPS = [
     "apps.corporate",
     "apps.frontdesk",
     "apps.dashboard",
+    "apps.api",
     "apps.spreadsheets",
     "apps.memberapp",
     "apps.community",

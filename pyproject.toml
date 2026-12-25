@@ -30,7 +30,7 @@ type = "layers"
 # A new application module is added to this list when it is created.
 layers = [
     "apps.sampledata",
-    "apps.dashboard | apps.spreadsheets | apps.memberapp | apps.platformadmin",
+    "apps.dashboard | apps.spreadsheets | apps.memberapp | apps.platformadmin | apps.api",
     "apps.frontdesk",
     "apps.coins",
     "apps.community",

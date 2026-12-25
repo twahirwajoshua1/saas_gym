@@ -1,0 +1,42 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "Connections" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'gyms:settings' %}">← {% translate "Settings" %}</a>
+  <div class="page-head"><div><h1>{% translate "Connections" %}</h1>
+    <p class="sub">{% translate "Let another program, such as your accounting software, read this gym's members, payments and check-ins. It can read, never change. Give a key only to software you trust: it can read members' names and phone numbers." %}</p></div></div>
+
+  {% if made %}
+    <section class="card card-attention stack-sm">
+      <h2>{% blocktranslate with n=made.key.name %}The key for {{ n }}{% endblocktranslate %}</h2>
+      <p class="small">{% translate "Copy it now and give it to whoever sets up the program. It will not be shown again." %}</p>
+      <p class="invite-text"><code>{{ made.secret }}</code></p>
+    </section>
+  {% endif %}
+
+  <form method="post" class="card row">{% csrf_token %}
+    <input class="input" name="name" maxlength="80" placeholder="{% translate 'Which program? e.g. Accounting' %}" aria-label="{% translate 'Program name' %}" required>
+    <button class="btn btn-primary">{% translate "Make a key" %}</button>
+  </form>
+
+  {% if keys %}
+    <section class="card stack-sm"><h2>{% translate "Keys" %}</h2>
+      <ul class="item-list">
+        {% for k in keys %}
+          <li><div class="item-main"><strong>{{ k.name }}</strong><span class="small muted">{{ k.prefix }}… · {% translate "made" %} {{ k.created_at|date:"j M Y" }}{% if k.last_used_at %} · {% translate "last used" %} {{ k.last_used_at|date:"j M H:i" }}{% endif %}{% if k.revoked_at %} · {% translate "stopped" %}{% endif %}</span></div>
+            {% if not k.revoked_at %}<form method="post" action="{% url 'api:stop' k.pk %}">{% csrf_token %}<button class="btn btn-small">{% translate "Stop" %}</button></form>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <details class="card stack-sm"><summary><strong>{% translate "For the person setting up the program" %}</strong></summary>
+    <p class="small">{% translate "Send the key in the header" %} <code>Authorization: Bearer &lt;key&gt;</code>. {% translate "Read-only JSON, 500 rows a page (offset=…):" %}</p>
+    <ul class="small">
+      <li><code>{{ base }}members/</code></li>
+      <li><code>{{ base }}memberships/</code></li>
+      <li><code>{{ base }}payments/?from=2026-12-01&amp;to=2026-12-31</code></li>
+      <li><code>{{ base }}check-ins/?from=2026-12-01&amp;to=2026-12-31</code></li>
+    </ul>
+  </details>
+{% endblock %}
