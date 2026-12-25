@@ -770,4 +770,5 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .jw-tile .j-icon { grid-area: ic; margin: 0; }
 .jw-tile strong { grid-area: t; }
 .jw-tile span { grid-area: x; }
-.portal .j-dob-set .j-dob-part input, .portal .j-dob-set .j-dob-part select { background: var(--p-surface); border: 1px solid var(--p-line); }
+/* In a form whose other labels are small capitals (the profile), the birthday matches them. */
+.stack-sm .j-dob-set legend { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--p-dim); margin-bottom: 4px; }
