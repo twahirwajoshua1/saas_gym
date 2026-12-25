@@ -31,7 +31,7 @@ from apps.members import portal as member_portal
 from apps.members.models import PlatformDeal
 from apps.members.services import InvalidDetails
 from apps.modules import services as modules
-from apps.platformadmin import jobs, services
+from apps.platformadmin import backups, jobs, services
 from apps.training import services as training
 from apps.training.models import Exercise, MuscleGroup
 
@@ -780,6 +780,8 @@ def nightly(request):
             "runs": jobs.recent_runs(),
             "steps": [label for label, _ in jobs.STEPS],
             "restore_tests": jobs.restore_tests(),
+            "backup_runs": backups.runs("backup"),
+            "copy_runs": backups.runs("copy"),
         },
     )
 

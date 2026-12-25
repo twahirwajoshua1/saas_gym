@@ -10,6 +10,9 @@ segno>=1.6
 # Writes the PDF a gym sends to a company each month.
 reportlab>=4.2
 
+# Locks payment keys in the database and the backup copies that leave the server.
+cryptography>=42
+
 # The web server on a real server (python serve.py). Works on Windows.
 waitress>=3.0
 # Serves CSS, JavaScript and fonts when DEBUG is off.

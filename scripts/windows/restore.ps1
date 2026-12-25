@@ -13,6 +13,10 @@ Then restore into it, as gymos_owner (the user and password in .env):
 
 It refuses the live database and any database that already has tables.
 
+A locked copy from the second place (name.dump.enc) is unlocked first, with
+BACKUP_PASSPHRASE from .env; on a new server, put the written-down passphrase
+there before restoring. The unlocked file is deleted afterwards.
+
 The restricted role the web application uses (gymos_app) belongs to the
 database server, not to one database, so it is not inside a backup. The
 one-time setup (scripts\windows\create-database.sql) made it; this script
@@ -31,8 +35,16 @@ param(
 $ErrorActionPreference = "Stop"
 . (Join-Path $PSScriptRoot "gymos-common.ps1")
 
+$unlocked = $null
 try {
     if (-not (Test-Path $BackupFile)) { throw "No such backup file: $BackupFile" }
+    if ($BackupFile.EndsWith(".enc")) {
+        $python = Get-ProjectPython -ProjectDir $ProjectDir
+        $unlocked = Join-Path ([System.IO.Path]::GetTempPath()) ("gymos-unlocked-{0}.dump" -f [guid]::NewGuid())
+        Write-Output "Unlocking $BackupFile ..."
+        Invoke-Logged "" $python @((Join-Path $ProjectDir "manage.py"), "backup_file", "unlock", $BackupFile, $unlocked)
+        $BackupFile = $unlocked
+    }
     $db = Get-GymosDatabase -ProjectDir $ProjectDir
     if ($TargetDatabase -eq $db.Database) {
         throw "'$TargetDatabase' is the live database in .env. Restore into a new one."
@@ -86,4 +98,6 @@ SELECT 'permanent-record rules: ' || count(*) FROM pg_trigger WHERE tgname IN ('
 } catch {
     Write-Output "RESTORE STOPPED: $($_.Exception.Message)"
     exit 1
+} finally {
+    if ($unlocked -and (Test-Path $unlocked)) { Remove-Item -Path $unlocked }
 }

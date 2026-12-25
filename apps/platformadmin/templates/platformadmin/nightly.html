@@ -22,4 +22,22 @@
       <tr><td>{{ r.finished_at|date:"j M Y H:i" }}</td><td>{% if r.ok %}OK{% else %}Failed{% endif %}</td><td>{{ r.summary|linebreaksbr }}</td></tr>
     {% empty %}<tr><td colspan="3" class="muted">No restore test yet.</td></tr>{% endfor %}</tbody>
   </table></div></div>
+
+  <div class="page-head"><div><h2>Nightly backups</h2>
+    <p class="muted">Every night a backup is made and checked (scripts\windows\backup.ps1). The last 14 are kept, plus one a week for 8 weeks and one a month for 12 months. A failure is emailed to the alert addresses.</p></div></div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">When</th><th scope="col">Result</th><th scope="col">What happened</th></tr></thead>
+    <tbody>{% for r in backup_runs %}
+      <tr><td>{{ r.finished_at|date:"j M Y H:i" }}</td><td>{% if r.ok %}OK{% else %}Failed{% endif %}</td><td>{{ r.summary|linebreaksbr }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">No backup recorded yet.</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+
+  <div class="page-head"><div><h2>Locked copies in the second place</h2>
+    <p class="muted">The backups are locked with the backup passphrase and copied to a second place (scripts\windows\copy-backup.ps1). Without the passphrase nobody can open them, so keep it written down away from the server.</p></div></div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">When</th><th scope="col">Result</th><th scope="col">What happened</th></tr></thead>
+    <tbody>{% for r in copy_runs %}
+      <tr><td>{{ r.finished_at|date:"j M Y H:i" }}</td><td>{% if r.ok %}OK{% else %}Failed{% endif %}</td><td>{{ r.summary|linebreaksbr }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">No copy made yet.</td></tr>{% endfor %}</tbody>
+  </table></div></div>
 {% endblock %}

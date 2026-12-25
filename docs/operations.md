@@ -21,8 +21,10 @@ Run it every night at 02:15 with cron (`crontab -e`):
 15 2 * * * cd /srv/gym-business-os && BACKUP_DIR=/var/backups/gymos scripts/backup.sh >> /var/log/gymos-backup.log 2>&1
 ```
 
+It also keeps one backup a week for 8 weeks and one a month for 12 months.
 Then copy `/var/backups/gymos` to a second place every day (another server or
-storage service). A backup kept only on the same server is lost with it.
+storage service), each file locked first with
+`python manage.py backup_file lock FILE FILE.enc` (decision 0076). A backup kept only on the same server is lost with it.
 Check where backups may be stored under Rwanda's data protection law before
 choosing a place abroad.
 

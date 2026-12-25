@@ -99,3 +99,18 @@ function Get-ProjectPython {
     if (Test-Path $other) { return $other }
     throw "No virtual environment in $ProjectDir\.venv. Create it with the project's Python first."
 }
+
+function Save-Result {
+    # Tells Gym OS how a script went (python manage.py ...), so the platform pages show
+    # it and a failure is emailed. A problem here is logged and never hides the real one.
+    param([string]$ProjectDir, [string]$LogFile, [string[]]$Arguments)
+    try {
+        $python = Get-ProjectPython -ProjectDir $ProjectDir
+        & $python (Join-Path $ProjectDir "manage.py") @Arguments | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Log $LogFile "Could not record the result in Gym OS (exit code $LASTEXITCODE)."
+        }
+    } catch {
+        Write-Log $LogFile "Could not record the result in Gym OS: $($_.Exception.Message)"
+    }
+}

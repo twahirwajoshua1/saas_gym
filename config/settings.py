@@ -386,6 +386,10 @@ GYMOS_PAY_BANK = env("GYMOS_PAY_BANK", default="")
 # it, the member's page keeps asking MTN or Airtel instead, which also works.
 PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", default="")
 
+# Locks the backup copies that leave the server (decision 0076). Keep it written down
+# OFF the server too: without it the copies cannot be opened.
+GYMOS_BACKUP_PASSPHRASE = env("BACKUP_PASSPHRASE", default="")
+
 
 # --- Exercise videos (decision 0066) -----------------------------------------
 

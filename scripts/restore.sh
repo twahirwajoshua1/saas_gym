@@ -8,10 +8,14 @@
 # script creates it first if the server does not have it yet, exactly as the
 # first migration does. The user in the address must be the one that will run
 # migrations (the owner of the tables).
+#
+# A locked copy (name.dump.enc) is unlocked first with BACKUP_PASSPHRASE from
+# .env (decision 0076); the unlocked file is deleted afterwards.
 set -euo pipefail
 
 backup="${1:?Give the backup file}"
 target="${2:?Give the address of an empty database}"
+cd "$(dirname "$0")/.."
 
 existing=$(psql "$target" -At -c "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'")
 if [[ "$existing" != "0" ]]; then
@@ -29,6 +33,13 @@ END
 $$;
 GRANT gymos_app TO CURRENT_USER;
 SQL
+
+if [[ "$backup" == *.enc ]]; then
+  unlocked="$(mktemp --suffix=.dump)"
+  trap 'rm -f "$unlocked"' EXIT
+  .venv/bin/python manage.py backup_file unlock "$backup" "$unlocked"
+  backup="$unlocked"
+fi
 
 pg_restore --no-owner --exit-on-error --dbname="$target" "$backup"
 

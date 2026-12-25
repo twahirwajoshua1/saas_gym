@@ -21,6 +21,7 @@ from apps.coins import earning
 from apps.community import challenges, social
 from apps.core.models import JobRun
 from apps.corporate import services as corporate
+from apps.platformadmin import backups
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +60,7 @@ STEPS = [
     ("Sign-in log", _prune_sign_in_log),
     ("Coins", _settle_coins),
     ("Contracts ending", _contract_reminders),
+    ("Backups", backups.nightly_check),
 ]
 
 
@@ -109,9 +111,12 @@ RESTORE_TEST_EVERY = timedelta(days=8)  # weekly, with a day's slack
 def record_restore_test(*, ok: bool, summary: str) -> JobRun:
     """Written by scripts/windows/restore-test.ps1 (or restore-test.sh) after each try."""
     now = timezone.now()
-    return JobRun.objects.create(
+    run = JobRun.objects.create(
         name=RESTORE_TEST, finished_at=now, ok=ok, summary=(summary or "")[:4000]
     )
+    if not ok:
+        backups.tell_the_team("the backup restore test FAILED", summary or "No details.")
+    return run
 
 
 def restore_tests(limit: int = 10):

@@ -21,7 +21,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
    decides where the server may live.
 8. **A second sign-in step for the platform administrator** **DECIDED 2026-12-24 (0053): yes, an authenticator code for the platform administrator. BUILT: each platform account sets it up at Platform → Sign-in code; not forced until switched on there.** (an authenticator
    code) before real gyms go live.
-9. **A second place for backups** **DECIDED 2026-12-24 (0053): yes; where (inside Rwanda) is still to choose. Script ready: `scripts/windows/copy-backup.ps1 -Destination <place>`; it refuses the same disk.**, so one failed disk cannot take the data and
+9. **A second place for backups** **DECIDED 2026-12-24 (0053): yes; where (inside Rwanda) is still to choose. Script ready: `scripts/windows/copy-backup.ps1 -Destination <place>`; it refuses the same disk and locks every copy (0076).**, so one failed disk cannot take the data and
    its backups together.
 10. **Members signing in.** **DECIDED 2026-12-24 (0053): the card link stays the way in; an optional confirmed email gets a new link by email.** Members have no login today; they open their card
     from a link. Whether they ever get a username or email is undecided.
@@ -132,7 +132,8 @@ stop and ask. When one is answered, move it to a decision record and delete it h
     it joins the same nightly run, or is scheduled on its own.
 36. **A late-night email when the nightly job is missed.** The warning shows on the
     platform pages. An email cannot come from the job itself when the job is not running; it
-    would need a second, separate check. Not built.
+    would need a second, separate check. Not built. (Since 0076, a failed or missed
+    backup is emailed by the server itself; a server that is completely off still is not.)
 
 37. **Expert sign-up without a gym.** **DECIDED AND BUILT 2026-12-24: every nutritionist joins a gym as a member, then asks for the badge. The few with exceptional talent are signed up by the platform team (Platform > Experts): verified at once, no gym, a personal link sent from our own WhatsApp.** Built: any member or coach can ask for a verified badge
     (profession plus a picture of the proof, checked by platform staff, picture deleted after
