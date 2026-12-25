@@ -1,0 +1,37 @@
+{% load i18n assets %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% translate "Desk without internet" %} · {{ gym.name }}</title>
+  <link rel="stylesheet" href="{% asset 'css/app.css' %}">
+</head>
+<body class="offline-desk">
+  <main class="content stack" id="offline" data-list="{% url 'frontdesk:offline_members' %}" data-sync="{% url 'frontdesk:offline_sync' %}" data-worker="{% url 'frontdesk:offline_worker' %}" data-scope="{% url 'frontdesk:offline' %}" data-csrf="{{ csrf_token }}">
+    <div class="offline-head">
+      <div><h1>{{ gym.name }}</h1><p class="sub">{% translate "The desk, even without internet." %}</p></div>
+      <span class="badge" id="net">…</span>
+    </div>
+    <p class="notice notice-info" id="note">{% translate "Getting the member list…" %}</p>
+    <input class="input offline-search" id="find" type="search" placeholder="{% translate 'Type a name or the last 4 digits of the phone' %}" autocomplete="off" aria-label="{% translate 'Find a member' %}">
+    <ul class="item-list card" id="results"></ul>
+    <section class="card stack-sm" id="queue-box" hidden>
+      <h2>{% translate "Waiting to be sent" %}</h2>
+      <ul class="item-list" id="queue"></ul>
+      <button class="btn btn-primary" id="send">{% translate "Send now" %}</button>
+    </section>
+    <p class="small muted">{% translate "Check-ins are sent by themselves when the internet is back. Cash is kept as a note: record it at the desk afterwards to give the receipt." %}</p>
+    <p><a class="small" href="{% url 'frontdesk:desk' %}">← {% translate "Back to the desk" %}</a></p>
+  </main>
+  <template id="t-row"><li><div class="item-main"><strong class="n"></strong><span class="small muted d"></span></div><div class="row-tight"><button class="btn btn-small btn-primary in">{% translate "Let in" %}</button><button class="btn btn-small cash">{% translate "Cash" %}</button></div></li></template>
+  <script>window.OFFLINE_WORDS = {
+    online: "{% translate 'Online' %}", offline: "{% translate 'No internet' %}",
+    valid: "{% translate 'valid until' %}", ended: "{% translate 'ENDED' %}",
+    listAt: "{% translate 'Member list saved' %}", members: "{% translate 'members' %}", noList: "{% translate 'No member list on this computer yet: open this page once while online.' %}",
+    amount: "{% translate 'How much cash (RWF)?' %}", what: "{% translate 'For what?' %}",
+    queuedIn: "{% translate 'let in' %}", queuedCash: "{% translate 'cash' %}",
+    sent: "{% translate 'Sent' %}", refused: "{% translate 'No valid membership that day, sort it out with them' %}"
+  };</script>
+  <script src="{% asset 'js/offline-desk.js' %}"></script>
+</body>
+</html>

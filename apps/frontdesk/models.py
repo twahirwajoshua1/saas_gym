@@ -73,3 +73,26 @@ class ScanProblem(GymOwnedModel):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class OfflineCash(GymOwnedModel):
+    """
+    Cash the desk took while the internet was down (decision 0072). It is not a
+    payment yet: no receipt number could be given. When the internet is back,
+    reception records it properly (which makes the receipt) and it is ticked off.
+    """
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="+")
+    amount_rwf = models.PositiveIntegerField()
+    note = models.CharField(max_length=200, blank=True)
+    taken_at = models.DateTimeField()
+    taken_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    client_key = models.UUIDField(unique=True)  # the same queued item sent twice counts once
+    recorded_at = models.DateTimeField(null=True, blank=True)
+    recorded_by = models.ForeignKey(
+        Person, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["taken_at"]

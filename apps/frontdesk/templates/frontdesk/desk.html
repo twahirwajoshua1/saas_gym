@@ -1,8 +1,9 @@
 {% extends "layouts/gym.html" %}
 {% load i18n icons money static assets %}
 {% block title %}{% translate "Home" %} · {{ gym.name }}{% endblock %}
-{% block scripts %}<script src="{% asset 'js/scanner.js' %}" defer></script><script src="{% asset 'js/desk_alerts.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% asset 'js/scanner.js' %}" defer></script><script src="{% asset 'js/desk_alerts.js' %}" defer></script><script src="{% asset 'js/offline-warm.js' %}" defer></script>{% endblock %}
 {% block content %}
+  <span id="offline-warm" hidden data-worker="{% url 'frontdesk:offline_worker' %}" data-scope="{% url 'frontdesk:offline' %}" data-list="{% url 'frontdesk:offline_members' %}"></span>
   <div class="page-head">
     <div>
       <h1>{% include "components/greeting.html" with name=user.person.full_name.split.0 %}</h1>

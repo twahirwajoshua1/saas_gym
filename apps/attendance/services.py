@@ -229,6 +229,55 @@ def check_in(
     return visit, is_new
 
 
+OFFLINE_HOURS = 72
+
+
+def _offline_branch(by: StaffAssignment) -> Branch:
+    try:
+        return desk_branch(by, None)
+    except BranchNeeded:
+        return Branch.objects.for_gym(by.gym).filter(is_active=True).order_by("id").first()
+
+
+def check_in_from_queue(*, by: StaffAssignment, member: Member, at) -> str:
+    """
+    A check-in the desk wrote down while the internet was down (decision 0072),
+    sent when it came back. Returns "new", "already" or "refused" (no membership
+    valid that day: the desk is shown who, to sort out with the member).
+    """
+    require_role(by, CHECK_IN_ROLES)
+    _require_attendance(by.gym)
+    if member.gym_id != by.gym_id:
+        raise PermissionDenied("That member belongs to a different gym.")
+    now = timezone.now()
+    if not now - timedelta(hours=OFFLINE_HOURS) <= at <= now + timedelta(minutes=5):
+        return "refused"
+    day = timezone.localdate(at)
+    membership = (
+        Membership.objects.for_gym(by.gym)
+        .filter(member=member, cancelled_at__isnull=True, start_date__lte=day, end_date__gte=day)
+        .order_by("-end_date")
+        .first()
+    )
+    if membership is None:
+        return "refused"
+    visit, is_new = CheckIn.objects.get_or_create(
+        gym=by.gym,
+        member=member,
+        checked_in_on=day,
+        defaults={
+            "branch": _offline_branch(by),
+            "membership": membership,
+            "method": CheckInMethod.OFFLINE,
+            "admitted_by": by.person,
+            "checked_in_at": at,
+        },
+    )
+    if is_new:
+        _after_new_visit(member)
+    return "new" if is_new else "already"
+
+
 def self_check_in(*, gym: Gym, branch: Branch, member: Member) -> tuple[CheckIn, bool]:
     """
     A member scanned their own card at the entrance tablet of `branch`.

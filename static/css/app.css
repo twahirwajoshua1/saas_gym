@@ -1025,3 +1025,8 @@ table.data thead th { background: var(--sunken); }
 .heat td.heat-3 { background: #6d97f6; }
 .heat td.heat-4, .heat td.heat-5 { background: #1757f0; }
 .door-log li.is-refused { background: var(--danger-bg); border-radius: 10px; padding-left: 8px; padding-right: 8px; }
+/* The desk without internet (decision 0072) */
+.offline-desk .content { max-width: 720px; margin: 0 auto; padding: 20px 16px; }
+.offline-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.offline-search { font-size: 1.05rem; min-height: 48px; }
+.offline-desk li.is-refused { background: var(--danger-bg); }

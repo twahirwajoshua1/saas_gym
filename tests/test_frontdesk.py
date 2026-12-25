@@ -546,3 +546,54 @@ def test_the_door_log_shows_who_came_in_and_who_was_turned_away(
     desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
     page = sign_in(desk).get(reverse("frontdesk:door_log")).content.decode()
     assert "Chantal Uwase" in page and "Patrick Nsengimana" in page and "Turned away" in page
+
+
+def test_check_ins_written_down_offline_are_sent_once(alpha, branch, monthly, add_staff, sign_in):
+    import json
+
+    came = new_member(alpha, monthly, name="Chantal Uwase", phone="0788400431")
+    expired = new_member(alpha, monthly, name="Eric Habimana", phone="0788400432")
+    Membership.objects.filter(member=expired).update(
+        start_date=timezone.localdate() - timedelta(days=60),
+        end_date=timezone.localdate() - timedelta(days=30),
+    )
+    desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    client = sign_in(desk)
+    listed = client.get(reverse("frontdesk:offline_members")).json()["members"]
+    assert "Chantal Uwase" in [m["name"] for m in listed]
+    assert all(set(m) == {"id", "name", "phone", "until", "from", "package"} for m in listed)
+    at = (timezone.now() - timedelta(hours=1)).isoformat()
+    items = [
+        {"kind": "in", "member": str(came.public_id), "at": at, "key": "a"},
+        {"kind": "in", "member": str(expired.public_id), "at": at, "key": "b"},
+        {
+            "kind": "cash",
+            "member": str(came.public_id),
+            "at": at,
+            "amount": 30000,
+            "key": "7d3b8f62-6f5e-4c3e-9a58-6a0c3a7e1b11",
+            "note": "Monthly",
+        },
+    ]
+    for _ in range(2):
+        result = client.post(
+            reverse("frontdesk:offline_sync"),
+            json.dumps({"items": items}),
+            content_type="application/json",
+        ).json()
+    assert result["already"] == 1 and result["refused"] == ["Eric Habimana"]
+    assert CheckIn.objects.filter(member=came, method="offline").count() == 1
+    page = client.get(reverse("frontdesk:desk")).content.decode()
+    assert "Cash taken while the internet was down" in page and "30000 RWF" in page
+
+
+def test_the_offline_page_and_its_worker_load(alpha, add_staff, sign_in):
+    desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    client = sign_in(desk)
+    assert (
+        "The desk, even without internet."
+        in client.get(reverse("frontdesk:offline")).content.decode()
+    )
+    worker = client.get(reverse("frontdesk:offline_worker"))
+    assert worker["Content-Type"].startswith("application/javascript")
+    assert worker["Service-Worker-Allowed"] == "/gym/desk/offline/"

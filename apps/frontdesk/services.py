@@ -9,6 +9,7 @@ that the receptionist sees under "Needs you".
 
 import hashlib
 import secrets
+import uuid
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from urllib.parse import quote
@@ -17,6 +18,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import connection, transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.accounts import throttle
 from apps.attendance import services as attendance
@@ -28,7 +30,7 @@ from apps.classes.models import ClassSession, TrainerProfile
 from apps.core import streaks, tenant_db
 from apps.corporate import services as corporate
 from apps.corporate.models import CorporateVisit, Employee, VisitMethod
-from apps.frontdesk.models import EntranceTablet, ProblemKind, ScanProblem
+from apps.frontdesk.models import EntranceTablet, OfflineCash, ProblemKind, ScanProblem
 from apps.gyms.models import Branch, Gym, StaffAssignment
 from apps.gyms.permissions import (
     CHECK_IN_ROLES,
@@ -1383,3 +1385,129 @@ def door_log(gym: Gym, day: date, branch: Branch | None = None) -> list[DoorEven
         .select_related("member", "employee__person", "branch")
     ]
     return sorted(events, key=lambda e: e.at, reverse=True)
+
+
+# --- Working without internet (decision 0072) ---------------------------------------
+
+OFFLINE_LIST_DAYS = 3  # memberships ending within this many days stay on the offline list
+
+
+def offline_list(gym: Gym, today: date) -> list[dict]:
+    """
+    What the desk keeps on the computer for when the internet goes down: each
+    member who may come in over the next days, with the last day they are valid.
+    Only names, phone endings and dates: nothing more is needed at the door.
+    """
+    rows = {}
+    memberships = (
+        Membership.objects.for_gym(gym)
+        .filter(
+            cancelled_at__isnull=True, start_date__lte=today + timedelta(days=OFFLINE_LIST_DAYS)
+        )
+        .filter(end_date__gte=today - timedelta(days=OFFLINE_LIST_DAYS))
+        .select_related("member__person")
+    )
+    for m in memberships:
+        row = rows.setdefault(
+            m.member.public_id,
+            {
+                "id": str(m.member.public_id),
+                "name": m.member.full_name,
+                "phone": m.member.person.phone[-4:],
+                "until": m.end_date.isoformat(),
+                "from": m.start_date.isoformat(),
+                "package": m.package_name,
+            },
+        )
+        if m.end_date.isoformat() > row["until"]:
+            row.update(until=m.end_date.isoformat(), package=m.package_name)
+    return sorted(rows.values(), key=lambda r: r["name"].lower())
+
+
+@dataclass
+class SyncResult:
+    checked_in: int = 0
+    already: int = 0
+    refused: list[str] = field(default_factory=list)
+    cash: int = 0
+
+
+def sync_offline(*, by: StaffAssignment, items: list[dict]) -> SyncResult:
+    """
+    The check-ins and cash written down while offline, sent when the internet is
+    back. Each item: {"kind": "in"|"cash", "member": public_id, "at": ISO time,
+    "key": uuid, and for cash "amount", "note"}. Sending the same items again
+    changes nothing.
+    """
+    require_role(by, CHECK_IN_ROLES)
+    result = SyncResult()
+    for item in items[:500]:
+        member = (
+            Member.objects.for_gym(by.gym)
+            .filter(public_id=_uuid_or_none(item.get("member")))
+            .first()
+        )
+        at = _parse_time(item.get("at"))
+        if member is None or at is None:
+            continue
+        if item.get("kind") == "in":
+            outcome = attendance.check_in_from_queue(by=by, member=member, at=at)
+            if outcome == "new":
+                result.checked_in += 1
+            elif outcome == "already":
+                result.already += 1
+            else:
+                result.refused.append(member.full_name)
+        elif item.get("kind") == "cash":
+            key = _uuid_or_none(item.get("key"))
+            try:
+                amount = int(item.get("amount"))
+            except (TypeError, ValueError):
+                continue
+            if key is None or not 0 < amount <= 5_000_000:
+                continue
+            _, made = OfflineCash.objects.get_or_create(
+                client_key=key,
+                defaults={
+                    "gym": by.gym,
+                    "member": member,
+                    "amount_rwf": amount,
+                    "note": str(item.get("note") or "")[:200],
+                    "taken_at": at,
+                    "taken_by": by.person,
+                },
+            )
+            result.cash += int(made)
+    return result
+
+
+def _uuid_or_none(value):
+    try:
+        return uuid.UUID(str(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_time(value):
+    moment = parse_datetime(str(value or ""))
+    if moment is None:
+        return None
+    return moment if timezone.is_aware(moment) else timezone.make_aware(moment)
+
+
+def offline_cash_to_record(gym: Gym):
+    return (
+        OfflineCash.objects.for_gym(gym)
+        .filter(recorded_at__isnull=True)
+        .select_related("member", "taken_by")
+    )
+
+
+def mark_cash_recorded(*, by: StaffAssignment, cash: OfflineCash) -> OfflineCash:
+    """Reception recorded it as a real payment, with its receipt."""
+    require_role(by, FRONT_DESK_ROLES)
+    if cash.gym_id != by.gym_id:
+        raise PermissionDenied("That belongs to a different gym.")
+    cash.recorded_at, cash.recorded_by = timezone.now(), by.person
+    cash.save(update_fields=["recorded_at", "recorded_by"])
+    return cash

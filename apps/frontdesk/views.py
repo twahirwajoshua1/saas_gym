@@ -3,12 +3,13 @@ Screens: the receptionist's Desk, connecting entrance tablets, and the
 tablet itself (which has no sign-in: it is identified by a secret cookie).
 """
 
+import json
 import uuid
 from datetime import timedelta
 
 import segno
 from django.contrib import messages
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -89,6 +90,7 @@ def desk(request):
             **({"branch": branch} if branch else {})
         ),
         "corporate_on": module_services.is_enabled(request.gym, CORPORATE_WELLNESS),
+        "offline_cash": list(services.offline_cash_to_record(request.gym)),
         "lead_reminders": sales.to_reach(request.gym, today),
         "reminders": services.reminders(request.gym, today)
         # A staff tool: it rests while the gym's plan is unpaid (0061).
@@ -773,3 +775,70 @@ def door_log(request):
             "nav_section": "checkin",
         },
     )
+
+
+# --- Working without internet (decision 0072) ---------------------------------------
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(ATTENDANCE_ACCESS)
+def offline_desk(request):
+    """The desk page that keeps working when the internet is down."""
+    return render(request, "frontdesk/offline.html", {"gym": request.gym})
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(ATTENDANCE_ACCESS)
+def offline_members(request):
+    """The list the offline page keeps on the computer. Names, phone endings and dates only."""
+    response = JsonResponse(
+        {
+            "gym": request.gym.name,
+            "made": timezone.now().isoformat(),
+            "members": services.offline_list(request.gym, timezone.localdate()),
+        }
+    )
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(ATTENDANCE_ACCESS)
+@require_POST
+def offline_sync(request):
+    try:
+        items = json.loads(request.body or b"{}").get("items", [])
+    except (ValueError, AttributeError):
+        return JsonResponse({"error": "bad"}, status=400)
+    if not isinstance(items, list):
+        return JsonResponse({"error": "bad"}, status=400)
+    result = services.sync_offline(by=request.assignment, items=items)
+    return JsonResponse(
+        {
+            "checked_in": result.checked_in,
+            "already": result.already,
+            "refused": result.refused,
+            "cash": result.cash,
+        }
+    )
+
+
+def offline_worker(request):
+    """The small script that keeps the offline page on the computer."""
+    response = render(
+        request,
+        "frontdesk/offline_sw.js",
+        {},
+        content_type="application/javascript",
+    )
+    response["Service-Worker-Allowed"] = "/gym/desk/offline/"
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@require_POST
+def offline_cash_done(request, public_id):
+    cash = get_object_or_404(services.offline_cash_to_record(request.gym), public_id=public_id)
+    services.mark_cash_recorded(by=request.assignment, cash=cash)
+    return redirect("frontdesk:desk")

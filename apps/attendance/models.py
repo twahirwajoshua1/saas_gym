@@ -14,6 +14,7 @@ class CheckInMethod(models.TextChoices):
     TABLET = "tablet", "Scanned themselves at the entrance tablet"
     PRINTED = "printed", "Scanned the gym's printed card with their own phone"
     DOOR = "door", "Scanned the changing code on the door tablet with their own phone"
+    OFFLINE = "offline", "Let in at the desk while the internet was down"
 
 
 class CheckIn(GymOwnedModel):
