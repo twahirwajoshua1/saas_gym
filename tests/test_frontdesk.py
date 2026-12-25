@@ -520,3 +520,29 @@ def test_the_full_list_and_only_safe_links_are_followed(alpha, add_staff, sign_i
     desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
     client = sign_in(desk)
     assert client.get(reverse("frontdesk:follow_ups")).status_code == 200
+
+
+def test_the_door_log_shows_who_came_in_and_who_was_turned_away(
+    alpha, branch, monthly, add_staff, sign_in
+):
+    from apps.frontdesk.models import ScanProblem
+
+    today = timezone.localdate()
+    came = new_member(alpha, monthly, name="Chantal Uwase", phone="0788400421")
+    CheckIn.objects.create(
+        gym=alpha.gym,
+        branch=branch,
+        member=came,
+        membership=Membership.objects.filter(member=came).first(),
+        checked_in_on=today,
+    )
+    refused = new_member(alpha, monthly, name="Patrick Nsengimana", phone="0788400422")
+    ScanProblem.objects.create(
+        gym=alpha.gym,
+        branch=branch,
+        kind=ScanProblem._meta.get_field("kind").choices[0][0],
+        member=refused,
+    )
+    desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    page = sign_in(desk).get(reverse("frontdesk:door_log")).content.decode()
+    assert "Chantal Uwase" in page and "Patrick Nsengimana" in page and "Turned away" in page

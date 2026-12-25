@@ -751,3 +751,25 @@ def follow_ups(request):
             "today": today,
         },
     )
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(ATTENDANCE_ACCESS)
+def door_log(request):
+    """Who came in and who was turned away on a day (decision 0071)."""
+    day = parse_date(request.GET.get("day", "") or "") or timezone.localdate()
+    branch = _desk_branch(request)
+    events = services.door_log(request.gym, day, branch)
+    return render(
+        request,
+        "frontdesk/door_log.html",
+        {
+            "events": events,
+            "day": day,
+            "previous": day - timedelta(days=1),
+            "next": day + timedelta(days=1) if day < timezone.localdate() else None,
+            "came_in": sum(1 for e in events if e.let_in),
+            "turned_away": sum(1 for e in events if not e.let_in),
+            "nav_section": "checkin",
+        },
+    )

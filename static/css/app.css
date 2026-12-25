@@ -1024,3 +1024,4 @@ table.data thead th { background: var(--sunken); }
 .heat td.heat-2 { background: #a9c3fb; }
 .heat td.heat-3 { background: #6d97f6; }
 .heat td.heat-4, .heat td.heat-5 { background: #1757f0; }
+.door-log li.is-refused { background: var(--danger-bg); border-radius: 10px; padding-left: 8px; padding-right: 8px; }

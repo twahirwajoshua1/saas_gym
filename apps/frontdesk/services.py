@@ -1320,3 +1320,66 @@ def record_self_scan_problem(
     return ScanProblem.objects.create(
         gym=gym, branch=branch, kind=kind, member=member, detail=detail[:200]
     )
+
+
+# --- The door log (decision 0071) ------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DoorEvent:
+    at: datetime
+    name: str
+    let_in: bool
+    how: str
+    by: str = ""
+    branch: str = ""
+
+
+def door_log(gym: Gym, day: date, branch: Branch | None = None) -> list[DoorEvent]:
+    """
+    Everybody who came through the door on a day, and everybody who was turned
+    away, newest first: members, company staff and refused scans together.
+    Read from the check-ins and problems the gym already records.
+    """
+    where = {"branch": branch} if branch else {}
+    events = [
+        DoorEvent(
+            c.checked_in_at,
+            c.member.full_name,
+            True,
+            c.get_method_display(),
+            c.admitted_by.full_name if c.admitted_by else "",
+            c.branch.name,
+        )
+        for c in CheckIn.objects.for_gym(gym)
+        .filter(checked_in_on=day, **where)
+        .select_related("member", "admitted_by", "branch")
+    ]
+    events += [
+        DoorEvent(
+            v.checked_in_at,
+            f"{v.employee.full_name} ({v.company.name})",
+            True,
+            v.get_method_display(),
+            v.admitted_by.full_name if v.admitted_by else "",
+            v.branch.name,
+        )
+        for v in CorporateVisit.objects.for_gym(gym)
+        .filter(checked_in_on=day, **where)
+        .select_related("employee__person", "company", "admitted_by", "branch")
+    ]
+    start = timezone.make_aware(datetime.combine(day, datetime.min.time()))
+    events += [
+        DoorEvent(
+            p.created_at,
+            p.member.full_name if p.member else (p.employee.full_name if p.employee else "—"),
+            False,
+            p.get_kind_display() + (f": {p.detail}" if p.detail else ""),
+            "",
+            p.branch.name,
+        )
+        for p in ScanProblem.objects.for_gym(gym)
+        .filter(created_at__gte=start, created_at__lt=start + timedelta(days=1), **where)
+        .select_related("member", "employee__person", "branch")
+    ]
+    return sorted(events, key=lambda e: e.at, reverse=True)
