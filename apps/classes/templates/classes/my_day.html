@@ -8,7 +8,7 @@
     <summary><strong>{% translate "Coach online" %}</strong> <span class="small muted">{% if trainer.online_link %}{% translate "on" %}{% else %}{% translate "off" %}{% endif %}</span></summary>
     <p class="small muted">{% translate "Paste the link of your own Google Meet, Zoom or WhatsApp. Members can then book you online, and both of you press Join at the time." %}</p>
     <form method="post" action="{% url 'classes:my_online_link' %}" class="row">{% csrf_token %}
-      <input name="online_link" value="{{ trainer.online_link }}" placeholder="https://meet.google.com/..." aria-label="{% translate 'Your call link' %}">
+      <input class="input" name="online_link" value="{{ trainer.online_link }}" placeholder="https://meet.google.com/..." aria-label="{% translate 'Your call link' %}">
       <button class="btn btn-small">{% translate "Save" %}</button>
     </form>
   </details>
@@ -87,7 +87,7 @@
     <summary><strong>{% translate "Coach online" %}</strong> <span class="small muted">{% if trainer.online_link %}{% translate "on" %}{% else %}{% translate "off" %}{% endif %}</span></summary>
     <p class="small muted">{% translate "Paste the link of your own Google Meet, Zoom or WhatsApp. Members can then book you online, and both of you press Join at the time." %}</p>
     <form method="post" action="{% url 'classes:my_online_link' %}" class="row">{% csrf_token %}
-      <input name="online_link" value="{{ trainer.online_link }}" placeholder="https://meet.google.com/..." aria-label="{% translate 'Your call link' %}">
+      <input class="input" name="online_link" value="{{ trainer.online_link }}" placeholder="https://meet.google.com/..." aria-label="{% translate 'Your call link' %}">
       <button class="btn btn-small">{% translate "Save" %}</button>
     </form>
   </details>

@@ -41,7 +41,7 @@
               <span class="small muted">{{ lead.get_status_display }} · {{ lead.phone|phone }} · {% translate "asked" %} {{ lead.created_at|date:"j M" }}{% if lead.visit_on %} · {% translate "visit" %} {{ lead.visit_on|date:"j M" }}{% endif %}{% if lead.interest %} · {{ lead.interest }}{% endif %}</span>
               {% if crm %}
                 {% for n in lead.notes.all %}<span class="small">“{{ n.text }}” · {{ n.by.full_name }}, {{ n.created_at|date:"j M" }}</span>{% endfor %}
-                <form method="post" action="{% url 'sales:note' lead.public_id %}" class="row-tight">{% csrf_token %}<input name="text" placeholder="{% translate 'What happened?' %}" maxlength="500" aria-label="{% translate 'Note' %}"><button class="btn btn-small">{% translate "Save" %}</button></form>
+                <form method="post" action="{% url 'sales:note' lead.public_id %}" class="row-tight">{% csrf_token %}<input class="input" name="text" placeholder="{% translate 'What happened?' %}" maxlength="500" aria-label="{% translate 'Note' %}"><button class="btn btn-small">{% translate "Save" %}</button></form>
               {% endif %}
             </div>
             {% if lead.status != "joined" %}

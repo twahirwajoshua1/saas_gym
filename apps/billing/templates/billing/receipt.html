@@ -40,8 +40,8 @@
       <label for="ebm-number"><strong>{% if ebm %}{% translate "EBM receipt number" %}{% else %}{% translate "Add the EBM receipt number" %}{% endif %}</strong></label>
       <p class="small muted">{% translate "The number on the RRA receipt your EBM machine printed for this payment." %}</p>
       <div class="row">
-        <input id="ebm-number" name="number" value="{{ ebm.number }}" maxlength="40" autocomplete="off">
-        {% if ebm %}<input name="reason" placeholder="{% translate 'Why it changes' %}" maxlength="200" aria-label="{% translate 'Why it changes' %}">{% endif %}
+        <input class="input" id="ebm-number" name="number" value="{{ ebm.number }}" maxlength="40" autocomplete="off">
+        {% if ebm %}<input class="input" name="reason" placeholder="{% translate 'Why it changes' %}" maxlength="200" aria-label="{% translate 'Why it changes' %}">{% endif %}
         <button type="submit" class="btn">{% translate "Save" %}</button>
       </div>
     </form>
