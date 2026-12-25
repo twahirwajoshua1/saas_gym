@@ -7,6 +7,7 @@ app_name = "frontdesk"
 urlpatterns = [
     path("gym/desk/", views.desk, name="desk"),
     path("gym/desk/search/", views.desk_search, name="desk_search"),
+    path("gym/desk/reach-out/", views.follow_ups, name="follow_ups"),
     path("gym/members/", views.people, name="people"),
     path("gym/my-shift/", views.my_shift, name="my_shift"),
     path("gym/my-coins/", views_coins.my_coins, name="my_coins"),

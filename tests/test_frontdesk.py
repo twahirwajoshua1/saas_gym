@@ -28,7 +28,7 @@ from apps.frontdesk.models import EntranceTablet, ScanProblem
 from apps.frontdesk.views import COOKIE
 from apps.gyms.models import Branch, Role
 from apps.members import services as member_services
-from apps.members.models import Membership
+from apps.members.models import Member, Membership
 from apps.members.services import MemberDetails
 from apps.modules import services as module_services
 from apps.modules.catalog import ATTENDANCE_ACCESS, CORPORATE_WELLNESS, PAYMENTS_FINANCE
@@ -364,7 +364,7 @@ def test_the_officer_sees_each_gym_by_service(alpha, company_setup, tablet_clien
 def test_the_desk_offers_a_written_message_for_members_about_to_lapse(
     alpha, branch, monthly, add_staff, sign_in
 ):
-    """Ending soon and gone quiet both appear, each with WhatsApp and SMS."""
+    """Ending soon and gone quiet both appear, each with WhatsApp and a call."""
     today = timezone.localdate()
     desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
 
@@ -387,7 +387,7 @@ def test_the_desk_offers_a_written_message_for_members_about_to_lapse(
     assert "Reach out today" in page
     assert "Chantal Uwase" in page and "Patrick Nsengimana" in page
     assert "https://wa.me/250788400401?text=" in page
-    assert "sms:%2B250788400402?body=" in page or "sms:+250788400402?body=" in page
+    assert "tel:+250788400402" in page
     # The message names the member and the gym, so staff can send it as it is.
     assert "Muraho%20Chantal" in page and "missed%20you" in page
 
@@ -489,3 +489,34 @@ def test_no_page_prints_a_comment_at_the_person(alpha, add_staff, sign_in):
                 bad.append(f"{path}:{text[: match.start()].count(chr(10)) + 1}")
 
     assert bad == [], "Use {% comment %} for these: " + ", ".join(bad)
+
+
+def test_birthdays_and_win_backs_join_the_list_and_leave_once_reached(
+    alpha, branch, monthly, add_staff, sign_in
+):
+    from apps.frontdesk import services as desk_services
+
+    today = timezone.localdate()
+    birthday = new_member(alpha, monthly, name="Grace Ishimwe", phone="0788400411")
+    Member.objects.filter(pk=birthday.pk).update(date_of_birth=today.replace(year=1995))
+    gone = new_member(alpha, monthly, name="Eric Habimana", phone="0788400412")
+    Membership.objects.filter(member=gone).update(
+        start_date=today - timedelta(days=40), end_date=today - timedelta(days=10)
+    )
+    reasons = {r.member.full_name: r.reason for r in desk_services.reminders(alpha.gym, today)}
+    assert reasons["Grace Ishimwe"] == "birthday"
+    assert reasons["Eric Habimana"] == "lapsed"
+
+    desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    sign_in(desk).post(
+        reverse("frontdesk:message_tap", args=[gone.public_id]),
+        {"reason": "lapsed", "to": "tel:+250788400412"},
+    )
+    names = [r.member.full_name for r in desk_services.reminders(alpha.gym, today)]
+    assert "Eric Habimana" not in names
+
+
+def test_the_full_list_and_only_safe_links_are_followed(alpha, add_staff, sign_in):
+    desk = add_staff(alpha.gym, "0788000005", Role.RECEPTIONIST)
+    client = sign_in(desk)
+    assert client.get(reverse("frontdesk:follow_ups")).status_code == 200

@@ -36,14 +36,16 @@ from apps.massage.models import MassageType
 from apps.members import portal as member_portal
 from apps.members import services as member_services
 from apps.members.models import Member, SignUp, SignUpKind, SignUpStatus
+from apps.modules import plans as module_plans
 from apps.modules import services as module_services
 from apps.modules.catalog import (
     ATTENDANCE_ACCESS,
     CORPORATE_WELLNESS,
     PAYMENTS_FINANCE,
+    RETENTION_LOYALTY,
     TRAINING_CLASSES,
 )
-from apps.modules.decorators import module_required
+from apps.modules.decorators import module_required, plan_page
 
 COOKIE = "gymos_tablet"
 COOKIE_AGE = 3 * 365 * 24 * 3600
@@ -87,7 +89,10 @@ def desk(request):
             **({"branch": branch} if branch else {})
         ),
         "corporate_on": module_services.is_enabled(request.gym, CORPORATE_WELLNESS),
-        "reminders": services.reminders(request.gym, today),
+        "reminders": services.reminders(request.gym, today)
+        # Part of every plan; it rests only while the gym's plan is unpaid.
+        if module_plans.plan_allows(request.gym, RETENTION_LOYALTY)
+        else [],
         "signups": member_services.waiting_signups(request.gym)
         if module_services.is_enabled(request.gym, PAYMENTS_FINANCE)
         else [],
@@ -726,4 +731,17 @@ def photo_request(request, public_id):
 def segno_svg(text: str) -> str:
     return segno.make(text, error="m").svg_inline(
         scale=8, dark="#000000", light="#ffffff", omitsize=True
+    )
+
+
+@gym_required(*FRONT_DESK_ROLES)
+def follow_ups(request):
+    """Everybody to reach today, not only the first few shown on the desk."""
+    if not module_plans.plan_allows(request.gym, RETENTION_LOYALTY):
+        return plan_page(request, "unpaid")
+    today = timezone.localdate()
+    return render(
+        request,
+        "frontdesk/follow_ups.html",
+        {"reminders": services.reminders(request.gym, today, limit=None), "today": today},
     )

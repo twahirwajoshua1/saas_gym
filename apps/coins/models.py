@@ -154,6 +154,7 @@ class TapReason(models.TextChoices):
     ENDING = "ending", "Membership ending soon"
     LAPSED = "lapsed", "Membership ended"
     QUIET = "quiet", "Not seen for a while"
+    BIRTHDAY = "birthday", "Birthday"
 
 
 class MessageTap(GymOwnedModel):
@@ -165,7 +166,7 @@ class MessageTap(GymOwnedModel):
 
     member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="+")
     by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
-    reason = models.CharField(max_length=6, choices=TapReason.choices)
+    reason = models.CharField(max_length=10, choices=TapReason.choices)
     at = models.DateTimeField(default=timezone.now)
 
     class Meta:

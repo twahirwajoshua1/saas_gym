@@ -4,7 +4,7 @@ desk, and recording a message tap before WhatsApp or SMS opens.
 """
 
 from django.contrib import messages
-from django.http import HttpResponseBadRequest
+from django.http import HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -99,12 +99,18 @@ def reward_hand_over(request):
 @require_POST
 def message_tap(request, public_id):
     """
-    Record that this staff member is about to message a member, then open
-    WhatsApp or SMS. Only those two kinds of address are followed.
+    Record that this staff member is about to message or call a member, then
+    open WhatsApp, SMS or the phone. Only those kinds of address are followed.
     """
     target = request.POST.get("to", "")
-    if not (target.startswith("https://wa.me/") or target.startswith("sms:")):
-        return HttpResponseBadRequest("Only WhatsApp or SMS.")
+    if not target.startswith(("https://wa.me/", "sms:", "tel:")):
+        return HttpResponseBadRequest("Only WhatsApp, SMS or a call.")
     member = get_object_or_404(Member.objects.for_gym(request.gym), public_id=public_id)
     coins.record_tap(by=request.assignment, member=member, reason=request.POST.get("reason", ""))
-    return redirect(target)
+    return _OpenApp(target)
+
+
+class _OpenApp(HttpResponseRedirect):
+    """A redirect that may open WhatsApp, the SMS app or the phone's dialler."""
+
+    allowed_schemes = ["https", "sms", "tel"]

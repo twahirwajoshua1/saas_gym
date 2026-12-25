@@ -1,0 +1,19 @@
+{% load i18n phones %}
+<ul class="item-list">
+  {% for r in reminders %}
+    <li>
+      <div class="item-main">
+        <strong>{{ r.member.full_name }}</strong>
+        <span class="small muted">{% if r.reason == "birthday" %}🎂 {% endif %}{{ r.detail }} · {{ r.phone|phone }}</span>
+      </div>
+      <div class="item-actions">
+        {# Recorded first (who reached whom, when), then WhatsApp or the phone opens. #}
+        <form method="post" action="{% url 'frontdesk:message_tap' r.member.public_id %}" target="_blank" class="row-tight">{% csrf_token %}
+          <input type="hidden" name="reason" value="{{ r.reason }}">
+          <button class="btn btn-small btn-primary" name="to" value="{{ r.whatsapp_url }}">{% translate "WhatsApp" %}</button>
+          <button class="btn btn-small" name="to" value="{{ r.call_url }}">{% translate "Call" %}</button>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
+</ul>

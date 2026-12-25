@@ -1,0 +1,12 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "Reach out today" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'frontdesk:desk' %}">← {% translate "Desk" %}</a>
+  <div class="page-head"><div><h1>{% translate "Reach out today" %}</h1>
+    <p class="sub">{% translate "Memberships ending this week, birthdays, people who stopped this month, and people not seen for a few days." %}</p></div></div>
+  <section class="card">
+    {% if reminders %}{% include "frontdesk/_reach_out.html" %}
+    {% else %}<p class="muted">{% translate "Nobody left to reach today. Well done." %}</p>{% endif %}
+  </section>
+{% endblock %}

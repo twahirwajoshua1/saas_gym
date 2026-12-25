@@ -149,27 +149,10 @@
   <section class="card stack">
     <div class="card-head">
       <div><h2>{% translate "Reach out today" %}</h2>
-        <p class="sub">{% translate "Memberships about to end, and people we have not seen for a few days. The message is written for you; you can change it before sending." %}</p></div>
-      <a class="small strong" href="{% url 'dashboard:renewals' %}">{% translate "All renewals" %}</a>
+        <p class="sub">{% translate "The message is written for you; you can change it before sending. Once you message or call someone, they leave the list for today." %}</p></div>
+      <a class="small strong" href="{% url 'frontdesk:follow_ups' %}">{% translate "See everyone" %}</a>
     </div>
-    <ul class="item-list">
-      {% for r in reminders %}
-        <li>
-          <div class="item-main">
-            <strong>{{ r.member.full_name }}</strong>
-            <span class="small muted">{{ r.detail }} · {{ r.phone|phone }}</span>
-          </div>
-          <div class="item-actions">
-            {# Recorded first (who messaged whom, when), then WhatsApp or SMS opens. #}
-            <form method="post" action="{% url 'frontdesk:message_tap' r.member.public_id %}" target="_blank" class="row-tight">{% csrf_token %}
-              <input type="hidden" name="reason" value="{{ r.reason }}">
-              <button class="btn btn-small btn-primary" name="to" value="{{ r.whatsapp_url }}">{% translate "WhatsApp" %}</button>
-              <button class="btn btn-small" name="to" value="{{ r.sms_url }}">{% translate "SMS" %}</button>
-            </form>
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
+    {% include "frontdesk/_reach_out.html" %}
   </section>
 {% endif %}
 </div>

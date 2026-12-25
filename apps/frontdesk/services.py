@@ -633,6 +633,8 @@ def counts_today(gym: Gym, day: date, branch: Branch | None = None) -> dict:
 REMINDER_DAYS = 7  # a membership ending within a week
 QUIET_AFTER_DAYS = 3  # not seen for three days
 QUIET_BEFORE_DAYS = 7  # but seen within the last week
+WIN_BACK_AFTER_DAYS = 3  # a membership that ended at least three days ago
+WIN_BACK_WITHIN_DAYS = 30  # and not more than a month ago
 
 
 @dataclass(frozen=True)
@@ -641,7 +643,7 @@ class Reminder:
 
     member: Member
     phone: str
-    reason: str  # "ending" or "quiet"
+    reason: str  # "ending", "birthday", "lapsed" or "quiet"
     detail: str  # what the desk sees under the name
     message: str
 
@@ -653,48 +655,96 @@ class Reminder:
     def sms_url(self) -> str:
         return f"sms:{self.phone}?body={quote(self.message)}"
 
+    @property
+    def call_url(self) -> str:
+        return f"tel:{self.phone}"
 
-def reminders(gym: Gym, today: date, limit: int = 6) -> list[Reminder]:
+
+def _contacted_today(gym: Gym, today: date) -> set[int]:
+    """Members somebody already messaged or called today: they leave the list."""
+    from apps.coins.models import MessageTap
+
+    start = timezone.make_aware(datetime.combine(today, datetime.min.time()))
+    return set(
+        MessageTap.objects.for_gym(gym).filter(at__gte=start).values_list("member_id", flat=True)
+    )
+
+
+def birthdays_today(gym: Gym, today: date):
+    """Members with a valid membership whose birthday is today."""
+    return (
+        member_services.members_with_valid_membership(gym, today)
+        .filter(date_of_birth__month=today.month, date_of_birth__day=today.day)
+        .select_related("person")
+        .order_by("full_name")
+    )
+
+
+def reminders(gym: Gym, today: date, limit: int | None = 6) -> list[Reminder]:
     """
-    Who the desk should message now: memberships about to end first, then
-    members who have gone quiet. The text is a starting point; staff can change
-    it in WhatsApp before sending.
+    Who the desk should reach today, in this order: memberships about to end,
+    birthdays, people whose membership ended recently (to win them back), and
+    members who have gone quiet. Somebody already messaged or called today is
+    left out. The text is a starting point; staff change it in WhatsApp.
     """
+    done = _contacted_today(gym, today)
+    seen: set[int] = set()
     out: list[Reminder] = []
-    for membership in member_services.ending_soon(gym, today, REMINDER_DAYS)[:limit]:
+
+    def add(member, reason, detail, message):
+        if member.id in done or member.id in seen:
+            return
+        seen.add(member.id)
+        out.append(Reminder(member, member.person.phone, reason, detail, message))
+
+    for membership in member_services.ending_soon(gym, today, REMINDER_DAYS):
         member = membership.member
         days = (membership.end_date - today).days
         when = "today" if days == 0 else ("tomorrow" if days == 1 else f"in {days} days")
-        out.append(
-            Reminder(
-                member=member,
-                phone=member.person.phone,
-                reason="ending",
-                detail=f"{membership.package_name} ends {when}",
-                message=(
-                    f"Muraho {_first_name(member.full_name)}, your {membership.package_name} at "
-                    f"{gym.name} ends on {membership.end_date:%d/%m}. "
-                    f"Renew at reception and keep your streak going."
-                ),
-            )
+        add(
+            member,
+            "ending",
+            f"{membership.package_name} ends {when}",
+            f"Muraho {_first_name(member.full_name)}, your {membership.package_name} at "
+            f"{gym.name} ends on {membership.end_date:%d/%m}. "
+            f"Renew at reception and keep your streak going.",
         )
-    room = limit - len(out)
-    if room > 0:
-        quiet = attendance.quiet_members(gym, today, QUIET_AFTER_DAYS, QUIET_BEFORE_DAYS)
-        for member in quiet[:room]:
-            out.append(
-                Reminder(
-                    member=member,
-                    phone=member.person.phone,
-                    reason="quiet",
-                    detail="not seen for a few days",
-                    message=(
-                        f"Muraho {_first_name(member.full_name)}, we have missed you at "
-                        f"{gym.name}. Come back this week and keep your streak going."
-                    ),
-                )
-            )
-    return out
+    for member in birthdays_today(gym, today):
+        add(
+            member,
+            "birthday",
+            "birthday today",
+            f"Isabukuru nziza {_first_name(member.full_name)}! Happy birthday from everyone "
+            f"at {gym.name}. Come and celebrate with a workout today.",
+        )
+    win_back = member_services.lapsed(gym, today, WIN_BACK_WITHIN_DAYS).filter(
+        end_date__lte=today - timedelta(days=WIN_BACK_AFTER_DAYS)
+    )
+    for membership in win_back:
+        member = membership.member
+        add(
+            member,
+            "lapsed",
+            f"{membership.package_name} ended on {membership.end_date:%d %b}",
+            f"Muraho {_first_name(member.full_name)}, we miss you at {gym.name}! "
+            f"Come back this week: renew at reception and pick up where you left off.",
+        )
+    quiet = attendance.quiet_members(gym, today, QUIET_AFTER_DAYS, QUIET_BEFORE_DAYS)
+    for member in quiet:
+        add(
+            member,
+            "quiet",
+            "not seen for a few days",
+            f"Muraho {_first_name(member.full_name)}, we have missed you at "
+            f"{gym.name}. Come back this week and keep your streak going.",
+        )
+        if limit is not None and len(out) >= limit * 3:
+            break
+    return out if limit is None else out[:limit]
+
+
+def reminders_count(gym: Gym, today: date) -> int:
+    return len(reminders(gym, today, limit=None))
 
 
 # --- The desk's list of everyone ---------------------------------------------
