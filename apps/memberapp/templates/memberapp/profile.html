@@ -1,5 +1,5 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n icons money %}
+{% load i18n icons money assets %}
 {% block page_title %}{% translate "My profile" %}{% endblock %}
 {% block content %}
   {# "Me", as in the mockup: who you are, then everything about you as a list. #}
@@ -70,8 +70,8 @@
     <form method="post" class="stack-sm">{% csrf_token %}<input type="hidden" name="action" value="details">
       <label class="p-label" for="g">{% translate "Gender" %}</label>
       <select id="g" class="p-input" name="gender"><option value="">–</option>{% for v, l in genders %}<option value="{{ v }}" {% if card.member.gender == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-      <label class="p-label" for="dob">{% translate "Birthday" %}</label>
-      <input id="dob" class="p-input" type="date" name="date_of_birth" value="{{ card.member.date_of_birth|date:'Y-m-d' }}">
+      {# The same birthday fields as joining (decision 0060). #}
+      {% include "members/_join_birth.html" %}
       <label class="p-label" for="en">{% translate "Emergency contact" %}</label>
       <input id="en" class="p-input" name="emergency_name" value="{{ card.member.emergency_contact_name }}" placeholder="{% translate 'Name' %}">
       <input class="p-input" name="emergency_phone" value="{{ card.member.emergency_contact_phone }}" placeholder="{% translate 'Phone' %}" inputmode="tel">
@@ -87,7 +87,7 @@
       <input id="em" class="p-input" type="email" name="email" value="{{ email }}" autocomplete="email" placeholder="name@example.com">
       <button class="p-btn">{% if email and not email_confirmed %}{% translate "Send the link again" %}{% else %}{% translate "Save email" %}{% endif %}</button>
     </form>
-    <p class="small muted">{% if email_on %}{% translate "Optional. We send a link to confirm it. Then, if you lose your card link, you can get it back by email." %}{% else %}{% translate "Optional. This server cannot send emails yet, so it cannot be confirmed for now." %}{% endif %}</p>
+    <p class="small muted">{% if email_on %}{% translate "Optional. We send a link to confirm it. Then, if you lose your card link, you can get it back by email." %}{% else %}{% translate "Optional. Until email is switched on, reception can send your card link on WhatsApp." %}{% endif %}</p>
   </section>
 
   {# The member's own choice; never part of joining. #}
@@ -136,4 +136,5 @@
 
   <form method="post" action="{% url 'memberapp:forget_phone' token %}">{% csrf_token %}
     <button class="p-btn">{% translate "Sign out on this phone" %}</button></form>
+  <script src="{% asset 'js/birth.js' %}" defer></script>
 {% endblock %}

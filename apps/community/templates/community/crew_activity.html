@@ -3,7 +3,7 @@
 {% block content %}
   <a class="back-link" href="{% curl 'crew_detail' group.public_id %}">← {{ group.name }}</a>
   {% if not activity.visible %}
-    <div class="p-card"><p class="muted">{% translate "You have hidden your activity, so you cannot see your crew's either." %}</p></div>
+    <div class="p-card"><p class="muted">{% translate "Your activity is private, so your crew's stays private to you too." %}</p></div>
   {% else %}
     <div class="p-card"><h1>{% blocktranslate with name=group.name %}{{ name }}: activity{% endblocktranslate %}</h1>
       <ul class="p-list">{% for r in activity.rows %}

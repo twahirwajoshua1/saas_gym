@@ -15,7 +15,7 @@
       var form = document.getElementById("go-form"), status = document.getElementById("go-status");
       var needs = {{ need_location|yesno:"true,false" }};
       if (!needs) { form.submit(); return; }
-      if (!navigator.geolocation) { status.textContent = "{% translate 'This phone cannot share its location. Please check in at reception.' %}"; return; }
+      if (!navigator.geolocation) { status.textContent = "{% translate 'This phone cannot share its location. Reception will check you in.' %}"; return; }
       navigator.geolocation.getCurrentPosition(function (pos) {
         document.getElementById("go-lat").value = pos.coords.latitude;
         document.getElementById("go-lon").value = pos.coords.longitude;

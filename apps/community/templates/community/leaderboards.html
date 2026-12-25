@@ -7,7 +7,7 @@
     <p class="c-tabs"><a class="p-chip{% if period == 'week' %} on{% endif %}" href="?period=week">{% translate "This week" %}</a>
       <a class="p-chip{% if period == 'month' %} on{% endif %}" href="?period=month">{% translate "This month" %}</a></p>
     {% if not attendance.visible %}
-      <p class="muted">{% translate "You have hidden your activity, so you cannot see other people's either. You can change this on your profile." %}</p>
+      <p class="muted">{% translate "Your activity is private, so other people's stays private to you too. Share yours again on your profile to see theirs." %}</p>
     {% endif %}
     {% if attendance.mine %}
       <p class="c-mine">{% blocktranslate with rank=attendance.mine.rank of=attendance.mine.of %}You are #{{ rank }} of {{ of }} here{% endblocktranslate %}

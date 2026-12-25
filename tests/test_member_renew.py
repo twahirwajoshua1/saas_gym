@@ -174,7 +174,7 @@ def test_the_confirm_page_says_it_cannot_take_the_money_yet(client, gym, monthly
     ).content.decode()
 
     assert "20,000 RWF" in page
-    assert "has not connected mobile money yet" in page
+    assert "For now, pay at reception" in page
     assert "pay there" in page
 
 

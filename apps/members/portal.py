@@ -861,10 +861,20 @@ def set_own_offers(*, member: Member, wanted: bool) -> Member:
 
 
 def update_own_details(
-    *, member: Member, gender="", date_of_birth=None, emergency_name="", emergency_phone=""
+    *,
+    member: Member,
+    gender="",
+    date_of_birth=None,
+    emergency_name="",
+    emergency_phone="",
+    parent_consent=None,
 ) -> Member:
-    """What a member may change about themselves. Their name and phone are the gym's to change."""
-    from apps.members.services import MemberDetails, _clean_member
+    """
+    What a member may change about themselves. Their name and phone are the gym's to
+    change. parent_consent (the parent's tick, for somebody under 18) is only
+    changed when it is given.
+    """
+    from apps.members.services import MemberDetails, _clean_member, is_under_18
 
     values = _clean_member(
         member.gym,
@@ -879,15 +889,11 @@ def update_own_details(
     )
     for field in ("gender", "date_of_birth", "emergency_contact_name", "emergency_contact_phone"):
         setattr(member, field, values[field])
-    member.save(
-        update_fields=[
-            "gender",
-            "date_of_birth",
-            "emergency_contact_name",
-            "emergency_contact_phone",
-            "updated_at",
-        ]
-    )
+    fields = ["gender", "date_of_birth", "emergency_contact_name", "emergency_contact_phone"]
+    if parent_consent is not None:
+        member.parent_consent = bool(parent_consent) and is_under_18(member.date_of_birth)
+        fields.append("parent_consent")
+    member.save(update_fields=[*fields, "updated_at"])
     audit.record(
         action="member.details_changed_by_member",
         summary=f"{member.full_name} updated their own details",

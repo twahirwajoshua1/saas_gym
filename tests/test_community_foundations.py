@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 from django.core.exceptions import PermissionDenied
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
 from apps.community import services as community
@@ -200,7 +200,7 @@ def test_somebody_who_never_paid_cannot_enter(alpha, client):
 
     page = client.get(url("home", member))
 
-    assert "not open to you" in page.content.decode()
+    assert "almost ready" in page.content.decode()
     assert not Profile.objects.exists()
 
 
@@ -237,36 +237,32 @@ def test_a_card_that_does_not_exist_is_a_404(client):
     assert response.status_code == 404
 
 
-def test_an_existing_member_without_a_date_is_asked_once(alpha, client):
+def test_a_member_without_a_birthday_goes_straight_in(alpha, client):
+    """Decision 0060: the community never asks; a missing birthday waits in the profile."""
     member = member_of(alpha, "0788111111", born=None)
 
-    first = client.get(url("home", member))
-    assert first.url == url("birth", member)
-
-    client.post(url("birth", member), {"dob_day": "3", "dob_month": "4", "dob_year": "1992"})
-    member.refresh_from_db()
-    assert member.date_of_birth == date(1992, 4, 3)
-    assert client.get(url("home", member)).url == url("welcome", member)
-    assert client.get(url("birth", member)).url == url("home", member)  # not asked again
+    assert client.get(url("home", member)).url == url("welcome", member)  # just the name
+    with pytest.raises(NoReverseMatch):
+        url("birth", member)
 
 
-def test_somebody_under_18_asked_for_a_date_can_give_the_parents_tick(alpha, client):
+def test_a_birthday_added_in_the_profile_reaches_the_community_with_the_parents_tick(alpha, client):
     member = member_of(alpha, "0788111111", born=None)
-    client.get(url("home", member))
-
     client.post(
-        url("birth", member),
+        reverse("memberapp:profile", args=[member.card_token]),
         {
+            "action": "details",
             "dob_day": "1",
             "dob_month": "6",
             "dob_year": str(TEEN.year),
             "parent_consent": "on",
         },
     )
-
     member.refresh_from_db()
-    profile = Profile.objects.get()
-    assert member.parent_consent is True and profile.parent_consent is True
+    assert member.date_of_birth == date(TEEN.year, 6, 1) and member.parent_consent is True
+
+    client.get(url("home", member))  # entering the community copies it from the gym's record
+    assert Profile.objects.get().parent_consent is True
 
 
 def test_a_trainer_who_is_also_a_member_has_two_separate_profiles(
@@ -480,7 +476,7 @@ def test_an_employee_of_a_company_with_a_contract_enters_like_a_paying_member(
 
     page = client.get(reverse("community:e_home", args=[employee_at_alpha.card_token]))
 
-    assert page.status_code == 302 and page.url.endswith("/birth/")  # no date of birth yet
+    assert page.status_code == 302 and page.url.endswith("/welcome/")  # never asked a birthday
     profile = Profile.objects.get()
     assert profile.person == employee_at_alpha.person and profile.kind == ProfileKind.MEMBER
     assert set(GymLink.objects.values_list("gym_id", flat=True)) == {alpha.gym.id}
@@ -522,3 +518,22 @@ def test_the_employee_door_works_with_the_restricted_database_role(alpha, employ
         tenant_db.leave_app_role()
 
     assert [g.id for g in gyms] == [alpha.gym.id]
+
+
+def test_reception_is_nudged_to_ask_a_missing_birthday_at_check_in(alpha, sign_in):
+    """Decision 0060: the reminder goes to reception, not to the member."""
+    member = member_of(alpha, "0788111111", born=None)
+    desk = sign_in(alpha)
+    page = desk.post(reverse("attendance:check_in", args=[member.public_id]), follow=True)
+    assert "ask for their birthday" in page.content.decode()
+
+    known = member_of(alpha, "0788111112", name="Eric Mugisha")
+    page = desk.post(reverse("attendance:check_in", args=[known.public_id]), follow=True)
+    assert "ask for their birthday" not in page.content.decode()
+
+
+def test_the_profile_shows_the_same_birthday_fields_as_joining(alpha, client):
+    member = member_of(alpha, "0788111111")
+    page = client.get(reverse("memberapp:profile", args=[member.card_token])).content.decode()
+    assert 'name="dob_day" type="text" inputmode="numeric"' in page
+    assert 'name="date_of_birth"' not in page  # the old calendar box is gone

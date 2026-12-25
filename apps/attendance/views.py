@@ -112,6 +112,13 @@ def check_in(request, public_id):
         else:
             text = _("%(name)s was already checked in today at %(time)s.")
         messages.success(request, text % {"name": member.full_name, "time": time})
+        if member.date_of_birth is None:
+            # A friendly nudge for reception, never shown to the member (decision 0060).
+            messages.info(
+                request,
+                _("While %(name)s is here: ask for their birthday and add it to their page.")
+                % {"name": member.full_name.split()[0]},
+            )
     return redirect(_back(request))
 
 

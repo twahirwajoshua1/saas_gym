@@ -16,7 +16,7 @@
     {% empty %}<li class="muted">{% translate "Say hello." %}</li>{% endfor %}</ul>
     {% if error %}<p class="j-error" role="alert">{{ error }}</p>{% endif %}
     {% if not can_take_part %}
-      <p class="small muted">{% translate "A parent or guardian must agree before you can write to people." %}</p>
+      <p class="small muted">{% translate "Once a parent or guardian agrees, you can write to people too." %}</p>
     {% elif way == "wait" %}
       <p class="small muted">{% translate "You can write again once they accept your message." %}</p>
     {% else %}

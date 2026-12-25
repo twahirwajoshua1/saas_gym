@@ -193,11 +193,6 @@ def enter_as_staff(assignment: StaffAssignment) -> Profile:
 # --- Age and what each age may do -------------------------------------------------
 
 
-def needs_birth_date(profile: Profile) -> bool:
-    """Members and employees are asked for a date of birth the first time if the gym has none."""
-    return profile.kind == ProfileKind.MEMBER and profile.birth_date is None
-
-
 def is_minor(profile: Profile, today: date | None = None) -> bool:
     """Under 18 today. Turns adult on the 18th birthday with no job to run."""
     return is_under_18(profile.birth_date, today)

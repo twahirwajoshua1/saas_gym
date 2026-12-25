@@ -53,7 +53,6 @@ from apps.gyms import tenancy
 from apps.gyms.districts import DISTRICTS
 from apps.gyms.models import Gym
 from apps.members import services as members
-from apps.members.forms import BirthFields
 from apps.members.models import Member
 from apps.members.services import InvalidDetails
 
@@ -124,7 +123,7 @@ def _resolve(request, kind, token) -> Actor:
 def community_page(view):
     """
     Wrap a community page. The page receives (request, actor, ...) and may rely
-    on: the person is allowed in, has a username and has given a date of birth.
+    on: the person is allowed in and has a username.
     `open_page` is for the first-visit screens that come before those.
     """
 
@@ -137,10 +136,9 @@ def community_page(view):
         except community.MayNotEnter as stop:
             return _closed(request, stop.reason)
         request.actor = actor
-        # The screens before the feed: a name, and a date of birth if the gym has none.
+        # The screen before the feed: a name. The community never asks for a birthday;
+        # a missing one waits in the member's profile (decision 0060).
         if getattr(view, "needs_setup", True):
-            if community.needs_birth_date(actor.profile):
-                return redirect(_url(actor, "birth"))
             if not actor.profile.username:
                 return redirect(_url(actor, "welcome"))
         return view(request, actor, **kwargs)
@@ -149,7 +147,7 @@ def community_page(view):
 
 
 def open_page(view):
-    """A page that must work before the setup is finished (the name, the date of birth)."""
+    """A page that must work before the setup is finished (choosing a name)."""
     view.needs_setup = False
     return community_page(view)
 
@@ -264,27 +262,6 @@ def welcome(request, actor):
         else:
             return redirect(_url(actor, "home"))
     return show(request, actor, "community/welcome.html", error=error)
-
-
-@open_page
-@require_http_methods(["GET", "POST"])
-def birth(request, actor):
-    """Somebody whose gym never recorded a date of birth gives it, once."""
-    if not community.needs_birth_date(actor.profile):
-        return redirect(_url(actor, "home"))
-    # The same day box, month list and year box as joining (decision 0059).
-    form = BirthFields(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        cleaned = form.clean_birth(dict(form.cleaned_data))
-        if cleaned["date_of_birth"]:
-            community.set_birth_date(
-                actor.profile,
-                born=cleaned["date_of_birth"],
-                parent_consent=cleaned["parent_consent"],
-                member=actor.member,
-            )
-            return redirect(_url(actor, "home"))
-    return show(request, actor, "community/birth.html", form=form)
 
 
 # --- Home, people, profile -----------------------------------------------------------

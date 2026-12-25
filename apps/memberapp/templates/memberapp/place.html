@@ -15,7 +15,7 @@
         <p><strong>{% translate "Your membership is frozen today." %}</strong></p>
         <p class="small muted">{% translate "It starts again when the freeze ends. Reception can end it early." %}</p>
       {% else %}
-        <p><strong>{% translate "You need a running membership to use this." %}</strong></p>
+        <p><strong>{% translate "This comes with a running membership. Renew and it is yours again." %}</strong></p>
         <a class="p-btn" href="{% url 'memberapp:payments' token %}">{% translate "See your membership" %}</a>
       {% endif %}
     </div>

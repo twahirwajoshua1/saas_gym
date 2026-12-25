@@ -379,11 +379,12 @@ class BirthFields(forms.Form):
         """Does what was typed make this person under 18? (Shows the parent's tick.)"""
         from apps.members.services import is_under_18
 
+        source = self.data if self.is_bound else self.initial  # typed, or already known
         try:
             born = date(
-                int(self.data.get("dob_year")),
-                int(self.data.get("dob_month")),
-                int(self.data.get("dob_day")),
+                int(source.get("dob_year")),
+                int(source.get("dob_month")),
+                int(source.get("dob_day")),
             )
         except (TypeError, ValueError):
             return False

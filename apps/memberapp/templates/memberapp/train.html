@@ -94,6 +94,6 @@
     {% if quiet_label %}
       <p class="small">{% blocktranslate with t=quiet_label %}Usually quietest around {{ t }}.{% endblocktranslate %}</p>
       <a class="p-btn" href="{% url 'memberapp:reminder' token %}?day={{ quiet_day|date:'Y-m-d' }}&at={{ quiet_label }}&title={% translate 'Training' %}">{% translate "Add to my calendar" %}</a>
-    {% else %}<p class="small muted">{% translate "We need a few weeks of visits before we can show this." %}</p>{% endif %}
+    {% else %}<p class="small muted">{% translate "Come a few more weeks and this fills in with your own numbers." %}</p>{% endif %}
   </section>
 {% endblock %}

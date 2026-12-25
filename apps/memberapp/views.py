@@ -38,6 +38,7 @@ from apps.gyms.tenancy import gym_required
 from apps.memberapp import services
 from apps.members import portal as member_portal
 from apps.members import services as members
+from apps.members.forms import BirthFields
 from apps.members.models import (
     Announcement,
     Gender,
@@ -601,6 +602,22 @@ def _achievements(member, *, visits, longest, goals_done, invited):
     return [{"title": t, "earned": e} for t, e in items]
 
 
+def _birthday_from(data):
+    """
+    (date or None, the parent's tick or None, a message if the date is wrong).
+    Read from the day / month / year fields; an older page may still send
+    date_of_birth as one value.
+    """
+    if any(data.get(name) for name in ("dob_day", "dob_month", "dob_year")):
+        form = BirthFields(data)
+        form.is_valid()
+        cleaned = form.clean_birth(dict(form.cleaned_data))
+        if form.errors:
+            return None, None, next(iter(form.errors.values()))[0]
+        return cleaned["date_of_birth"], cleaned["parent_consent"], ""
+    return _date_or_none(data.get("date_of_birth")), None, ""
+
+
 def _date_or_none(text):
     from django.utils.dateparse import parse_date
 
@@ -692,12 +709,18 @@ def profile(request, token):
         action, data = request.POST.get("action", ""), request.POST
         try:
             if action == "details":
+                # The same birthday fields as joining (decision 0060); empty keeps none.
+                born, consent, problem = _birthday_from(data)
+                if problem:
+                    messages.error(request, problem)
+                    return redirect(reverse("memberapp:profile", args=[token]) + "#details")
                 member_portal.update_own_details(
                     member=member,
                     gender=data.get("gender", ""),
-                    date_of_birth=_date_or_none(data.get("date_of_birth")),
+                    date_of_birth=born,
                     emergency_name=data.get("emergency_name", ""),
                     emergency_phone=data.get("emergency_phone", ""),
+                    parent_consent=consent,
                 )
                 messages.success(request, _("Saved."))
             elif action == "offers":
@@ -745,6 +768,14 @@ def profile(request, token):
         rules=rules,
         whatsapp=f"https://wa.me/{digits}" if digits else "",
         genders=Gender.choices,
+        form=BirthFields(
+            initial={
+                "dob_day": member.date_of_birth.day if member.date_of_birth else None,
+                "dob_month": member.date_of_birth.month if member.date_of_birth else None,
+                "dob_year": member.date_of_birth.year if member.date_of_birth else None,
+                "parent_consent": member.parent_consent,
+            }
+        ),
         sessions_on=module_services.is_enabled(member.gym, TRAINING_CLASSES),
         steps=steps,
         steps_done=done,

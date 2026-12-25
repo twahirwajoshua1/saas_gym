@@ -79,7 +79,7 @@ def test_without_a_mailbox_nothing_pretends_to_be_sent(make_gym, client, setting
     page = save_email(client, grace, "grace@example.org").content.decode()
 
     assert mail.outbox == []
-    assert "cannot send emails yet" in page
+    assert "card link on WhatsApp" in page
 
 
 def test_lost_card_link_goes_only_to_a_confirmed_email(make_gym, client):

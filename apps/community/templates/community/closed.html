@@ -2,13 +2,13 @@
 {% load i18n %}
 {% block content %}
   <div class="p-card">
-    <h1>{% translate "The community is not open to you" %}</h1>
+    <h1>{% translate "Your community is almost ready" %}</h1>
     {% if why == "never_paid" %}
-      <p>{% translate "The community is for people who have paid for something at their gym. Once you have, it opens here." %}</p>
+      <p>{% translate "It opens as soon as your first visit or membership at the gym is paid. See you inside!" %}</p>
     {% elif why == "removed" %}
-      <p>{% translate "This profile was removed from the community." %}</p>
+      <p>{% translate "This profile is no longer in the community. If you think that is a mistake, talk to reception." %}</p>
     {% else %}
-      <p>{% translate "You cannot use the community right now." %}</p>
+      <p>{% translate "The community is resting for a moment. Please try again a little later." %}</p>
     {% endif %}
   </div>
 {% endblock %}

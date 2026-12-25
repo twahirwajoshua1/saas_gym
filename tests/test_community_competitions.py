@@ -292,7 +292,7 @@ def test_the_pages_open_and_the_hide_switch_works(alpha, client):
     assert client.get(url("crew_activity", grace, crew.public_id)).status_code == 200
     client.post(url("hide_activity", grace), {"hide": "1"})
     assert P("grace").hide_activity
-    assert "cannot see other people" in client.get(url("leaderboards", grace)).content.decode()
+    assert "stays private to you too" in client.get(url("leaderboards", grace)).content.decode()
     client.post(url("hide_activity", grace), {})
     assert not P("grace").hide_activity
     assert Member.objects.count() == 1

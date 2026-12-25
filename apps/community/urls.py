@@ -18,7 +18,6 @@ app_name = "community"
 PAGES = [
     ("home", "", views.home),
     ("welcome", "welcome/", views.welcome),
-    ("birth", "birth/", views.birth),
     ("me", "me/", views.me),
     ("me_edit", "me/edit/", views.me_edit),
     ("photo", "photo/<str:username>/", views.photo),

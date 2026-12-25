@@ -415,7 +415,7 @@ def profile_steps(member: Member) -> list[ProfileStep]:
             else "Reception takes it at the desk.",
         ),
         ProfileStep("Gender", bool(member.gender), "Choose it below."),
-        ProfileStep("Birthday", member.date_of_birth is not None, "So the gym can greet you."),
+        ProfileStep("Birthday", member.date_of_birth is not None, "We will celebrate it with you."),
         ProfileStep(
             "Emergency contact",
             bool(member.emergency_contact_name and member.emergency_contact_phone),
