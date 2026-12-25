@@ -1,29 +1,47 @@
 {% extends "layouts/gym.html" %}
-{% load i18n money %}
+{% load i18n money shop static %}
 {% block title %}{% translate "Shop" %} · {{ gym.name }}{% endblock %}
 {% block content %}
   <div class="page-head"><div><h1>{% translate "Shop" %}</h1>
-    <p class="sub">{% translate "Water, drinks, protein, clothes. Type how many, choose how they paid, and sell." %}</p></div></div>
+    <p class="sub">{% translate "Tap what they take, then Sell." %}</p></div></div>
 
   {% if shelf %}
-    <form method="post" action="{% url 'shop:sell' %}" class="card stack">{% csrf_token %}
+    <form method="post" action="{% url 'shop:sell' %}" class="shop" id="shop-form">{% csrf_token %}
       <input type="hidden" name="key" value="{{ key }}">
-      <ul class="item-list">
+      <div class="shop-grid">
         {% for row in shelf %}{% if row.product.is_active %}
-          <li>
-            <div class="item-main"><strong>{{ row.product.name }}</strong>
-              <span class="small muted">{{ row.product.price_rwf|rwf }} · {% if row.in_stock <= 0 %}<span class="badge badge-warn">{% translate "count again" %}</span>{% else %}{% blocktranslate with n=row.in_stock %}{{ n }} on the shelf{% endblocktranslate %}{% endif %}</span></div>
-            <input class="input shop-qty" type="number" name="qty-{{ row.product.public_id }}" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="{% blocktranslate with p=row.product.name %}How many {{ p }}{% endblocktranslate %}">
-          </li>
+          <div class="shop-tile" data-price="{{ row.product.price_rwf }}">
+            <button type="button" class="shop-pick" aria-label="{% blocktranslate with p=row.product.name %}Add one {{ p }}{% endblocktranslate %}">
+              <img src="{% product_picture row.product %}" alt="" loading="lazy">
+              {% if row.in_stock <= 0 %}<span class="shop-stock is-out">{% translate "Count again" %}</span>
+              {% elif row.low %}<span class="shop-stock">{% blocktranslate with n=row.in_stock %}{{ n }} left{% endblocktranslate %}</span>{% endif %}
+              <span class="shop-count" aria-hidden="true"></span>
+            </button>
+            <div class="shop-info"><strong>{{ row.product.name }}</strong><span>{{ row.product.price_rwf|rwf }}</span></div>
+            <div class="shop-step">
+              <button type="button" class="shop-minus" aria-label="{% translate 'One less' %}">−</button>
+              <input class="input shop-qty" type="number" name="qty-{{ row.product.public_id }}" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="{% blocktranslate with p=row.product.name %}How many {{ p }}{% endblocktranslate %}">
+              <button type="button" class="shop-plus" aria-label="{% translate 'One more' %}">+</button>
+            </div>
+          </div>
         {% endif %}{% endfor %}
-      </ul>
-      <div class="row">
-        <select class="input" name="method" aria-label="{% translate 'How they paid' %}">{% for code, label in methods %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
-        <button class="btn btn-primary">{% translate "Sell" %}</button>
+      </div>
+
+      <div class="shop-bar">
+        <div class="shop-total"><span class="shop-items">{% translate "Tap a product to start" %}</span><strong class="shop-sum"></strong></div>
+        <div class="shop-pay" role="radiogroup" aria-label="{% translate 'How they paid' %}">
+          {% for code, label in methods %}
+            <label class="shop-method"><input type="radio" name="method" value="{{ code }}" {% if forloop.first %}checked{% endif %}><span>{% if code == "mtn_momo" %}MTN{% elif code == "airtel_money" %}Airtel{% else %}{{ label }}{% endif %}</span></label>
+          {% endfor %}
+        </div>
+        <button class="btn btn-primary shop-sell">{% translate "Sell" %}</button>
       </div>
     </form>
   {% else %}
-    <section class="card"><p class="muted">{% if role_is_manager %}{% translate "Add what you sell below." %}{% else %}{% translate "The owner has not added any products yet." %}{% endif %}</p></section>
+    <section class="card shop-empty stack-sm">
+      <img src="{% static 'img/products/item.svg' %}" alt="" width="96" height="96">
+      <p>{% if role_is_manager %}{% translate "Add what you sell below: water, protein, T-shirts…" %}{% else %}{% translate "The owner has not added any products yet." %}{% endif %}</p>
+    </section>
   {% endif %}
 
   {% if today %}
@@ -32,12 +50,15 @@
       <ul class="item-list">
         {% for sale in today %}
           <li>
-            <div class="item-main"><strong>{{ sale.display_number }} · {{ sale.total_rwf|rwf }}</strong>
-              <span class="small muted">{{ sale.sold_at|time:"H:i" }} · {{ sale.get_method_display }} · {% for l in sale.lines.all %}{{ l.quantity }}× {{ l.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if sale.is_reversed %} · {% translate "reversed" %}{% endif %}</span></div>
+            <div class="shop-thumbs">{% for l in sale.lines.all|slice:":3" %}<img src="{% product_picture l.product %}" alt="">{% endfor %}</div>
+            <div class="item-main"><strong>{{ sale.total_rwf|rwf }}</strong>
+              <span class="small muted">{{ sale.sold_at|time:"H:i" }} · {{ sale.get_method_display }} · {% for l in sale.lines.all %}{{ l.quantity }}× {{ l.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if sale.is_reversed %} · {% translate "undone" %}{% endif %}</span></div>
             {% if role_is_owner and not sale.is_reversed %}
-              <form method="post" action="{% url 'shop:reverse' sale.public_id %}" class="row-tight">{% csrf_token %}
-                <input class="input" name="reason" placeholder="{% translate 'Why?' %}" maxlength="300" aria-label="{% translate 'Why reverse' %}"><button class="btn btn-small">{% translate "Reverse" %}</button>
-              </form>
+              <details class="shop-undo"><summary class="small">{% translate "Undo" %}</summary>
+                <form method="post" action="{% url 'shop:reverse' sale.public_id %}" class="row-tight">{% csrf_token %}
+                  <input class="input" name="reason" placeholder="{% translate 'Why?' %}" maxlength="300" aria-label="{% translate 'Why undo' %}"><button class="btn btn-small">{% translate "Undo sale" %}</button>
+                </form>
+              </details>
             {% endif %}
           </li>
         {% endfor %}
@@ -46,16 +67,22 @@
   {% endif %}
 
   {% if role_is_manager %}
-    <details class="card stack">
-      <summary><strong>{% translate "Products and stock" %}</strong></summary>
-      <form method="post" action="{% url 'shop:product_save' %}" class="row">{% csrf_token %}
-        <input class="input" name="name" placeholder="{% translate 'New product, e.g. Water 500 ml' %}" maxlength="80" aria-label="{% translate 'Name' %}">
-        <input class="input" name="price_rwf" placeholder="{% translate 'Price' %}" inputmode="numeric" aria-label="{% translate 'Price' %}">
-        <button class="btn btn-small btn-primary">{% translate "Add" %}</button>
+    <section class="card stack">
+      <h2>{% translate "Products and stock" %}</h2>
+      <form method="post" action="{% url 'shop:product_save' %}" enctype="multipart/form-data" class="shop-add">{% csrf_token %}
+        <input class="input" name="name" placeholder="{% translate 'New product, e.g. Water 500 ml' %}" maxlength="80" aria-label="{% translate 'Name' %}" required>
+        <input class="input" name="price_rwf" placeholder="{% translate 'Price (RWF)' %}" inputmode="numeric" aria-label="{% translate 'Price' %}" required>
+        <label class="btn shop-photo-btn">{% translate "Add a photo" %}<input type="file" name="picture" accept="image/*" hidden></label>
+        <button class="btn btn-primary">{% translate "Add" %}</button>
       </form>
-      <ul class="item-list">
+      <div class="shop-manage">
         {% for row in shelf %}
-          <li>
+          <div class="shop-line {% if not row.product.is_active %}is-off{% endif %}">
+            <form method="post" action="{% url 'shop:product_save' %}" enctype="multipart/form-data" class="shop-photo">{% csrf_token %}
+              <input type="hidden" name="product" value="{{ row.product.public_id }}">
+              <label title="{% translate 'Change the photo' %}"><img src="{% product_picture row.product %}" alt=""><span>{% translate "Photo" %}</span>
+                <input type="file" name="picture" accept="image/*" hidden class="shop-autosend"></label>
+            </form>
             <div class="item-main"><strong>{{ row.product.name }}</strong>
               <span class="small muted">{{ row.product.price_rwf|rwf }} · {% blocktranslate with n=row.in_stock %}{{ n }} on the shelf{% endblocktranslate %}{% if not row.product.is_active %} · {% translate "not for sale" %}{% endif %}</span></div>
             <form method="post" action="{% url 'shop:stock' row.product.public_id %}" class="row-tight">{% csrf_token %}
@@ -67,9 +94,10 @@
               <input type="hidden" name="product" value="{{ row.product.public_id }}">
               {% if row.product.is_active %}<button class="btn btn-small" name="action" value="off">{% translate "Stop selling" %}</button>{% else %}<button class="btn btn-small" name="action" value="on">{% translate "Sell again" %}</button>{% endif %}
             </form>
-          </li>
+          </div>
         {% endfor %}
-      </ul>
-    </details>
+      </div>
+    </section>
   {% endif %}
+  <script src="{% static 'js/shop.js' %}" defer></script>
 {% endblock %}

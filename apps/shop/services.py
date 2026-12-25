@@ -10,13 +10,15 @@ Selling from the gym's shop and keeping count of the stock. Decision 0068.
 - Owners reverse a sale with a reason; the items go back on the shelf.
 """
 
+import io
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
 from django.db import transaction
-from django.db.models import Max, Sum
+from django.db.models import Max, Q, Sum
 from django.utils import timezone
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.audit import services as audit
 from apps.gyms.models import Gym, StaffAssignment
@@ -94,7 +96,9 @@ class Shelf:
 
 
 def shelf(gym: Gym, active_only: bool = True) -> list[Shelf]:
-    products = Product.objects.for_gym(gym)
+    products = (
+        Product.objects.for_gym(gym).defer("picture").annotate(has_picture=Q(picture__isnull=False))
+    )
     if active_only:
         products = products.filter(is_active=True)
     counts = dict(
@@ -254,3 +258,47 @@ def takings_by_method(gym: Gym, person, since: datetime) -> dict[str, int]:
 
 def today_start():
     return timezone.make_aware(datetime.combine(timezone.localdate(), datetime.min.time()))
+
+
+# --- Photos -------------------------------------------------------------------------
+
+# A drawing for each kind of thing a gym sells, until the gym adds its own photo.
+# First match wins, so the more specific words come first.
+DRAWINGS = (
+    ("shake", ("shake", "smoothie", "shaker")),
+    ("tub", ("whey", "protein", "creatine", "supplement", "bcaa", "vitamin", "powder")),
+    ("bar", ("bar", "snack", "biscuit", "cookie")),
+    ("water", ("water", "amazi", "bottle")),
+    ("can", ("energy", "soda", "fanta", "coke", "cola", "drink", "red bull", "can")),
+    ("juice", ("juice", "jus", "umutobe")),
+    ("coffee", ("coffee", "tea", "icyayi", "ikawa")),
+    ("shirt", ("shirt", "tee", "top", "vest", "jersey", "hoodie", "short", "legging", "cloth")),
+    ("towel", ("towel", "isume")),
+    ("gloves", ("glove", "wrap", "strap", "belt")),
+)
+
+
+def drawing_for(name: str) -> str:
+    text = (name or "").lower()
+    for drawing, words in DRAWINGS:
+        if any(word in text for word in words):
+            return drawing
+    return "item"
+
+
+def save_picture(*, by: StaffAssignment, product: Product, data: bytes) -> Product:
+    """The gym's own photo of a product: made small and square, kept with it."""
+    require_role(by, MANAGER_ROLES)
+    _same_gym(by, product)
+    if not data or data.lstrip()[:5] in (b"<svg ", b"<?xml"):
+        raise InvalidDetails("picture", "not_a_picture")
+    try:
+        image = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        raise InvalidDetails("picture", "not_a_picture") from None
+    image = ImageOps.fit(image, (480, 480))
+    out = io.BytesIO()
+    image.save(out, "JPEG", quality=82)
+    product.picture = out.getvalue()
+    product.save(update_fields=["picture"])
+    return product

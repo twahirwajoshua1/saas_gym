@@ -3,6 +3,7 @@
 import uuid
 
 from django.contrib import messages
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy as _lazy
@@ -24,6 +25,7 @@ PROBLEMS = {
     "price_rwf": _lazy("Write the price in francs."),
     "on_shelf": _lazy("Write how many you counted."),
     "reason": _lazy("Say why the sale is reversed."),
+    "picture": _lazy("That photo cannot be used. Take a JPEG or PNG photo."),
     "sale": _lazy("That sale was already reversed."),
 }
 
@@ -89,12 +91,16 @@ def product_save(request):
                 by=request.assignment, product=product, on=request.POST["action"] == "on"
             )
         else:
-            services.save_product(
-                by=request.assignment,
-                name=request.POST.get("name", ""),
-                price_rwf=request.POST.get("price_rwf", ""),
-                product=product,
-            )
+            if request.POST.get("name") or product is None:
+                product = services.save_product(
+                    by=request.assignment,
+                    name=request.POST.get("name", ""),
+                    price_rwf=request.POST.get("price_rwf", ""),
+                    product=product,
+                )
+            photo = request.FILES.get("picture")
+            if photo:
+                services.save_picture(by=request.assignment, product=product, data=photo.read())
     except InvalidDetails as error:
         _problem(request, error)
     else:
@@ -135,3 +141,16 @@ def reverse(request, public_id):
     else:
         messages.success(request, _("Reversed. The items are back on the shelf."))
     return redirect("shop:home")
+
+
+@gym_required(*FRONT_DESK_ROLES)
+def picture(request, public_id):
+    """A product's own photo. Not personal data."""
+    product = get_object_or_404(
+        Product.objects.for_gym(request.gym).only("picture"), public_id=public_id
+    )
+    if not product.picture:
+        raise Http404("No photo.")
+    response = HttpResponse(bytes(product.picture), content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=3600"
+    return response

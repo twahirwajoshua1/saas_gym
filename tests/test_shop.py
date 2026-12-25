@@ -154,3 +154,26 @@ def test_the_shop_page_sells(owner, water, sign_in):
     )
     page = client.get(reverse("shop:home")).content.decode()
     assert "SHOP-000001" in page and "22 on the shelf" in page
+
+
+def test_each_product_shows_a_picture_and_the_gym_can_use_its_own_photo(owner, water, sign_in):
+    import io
+
+    from PIL import Image
+
+    assert services.drawing_for("Whey protein 1kg") == "tub"
+    assert services.drawing_for("Gym T-shirt") == "shirt"
+    assert services.drawing_for("Something else") == "item"
+    client = sign_in(owner)
+    page = client.get(reverse("shop:home")).content.decode()
+    assert "img/products/water.svg" in page
+    photo = io.BytesIO()
+    Image.new("RGB", (800, 600), "blue").save(photo, "JPEG")
+    photo.seek(0)
+    photo.name = "water.jpg"
+    client.post(reverse("shop:product_save"), {"product": str(water.public_id), "picture": photo})
+    page = client.get(reverse("shop:home")).content.decode()
+    assert reverse("shop:picture", args=[water.public_id]) in page
+    assert (
+        client.get(reverse("shop:picture", args=[water.public_id]))["Content-Type"] == "image/jpeg"
+    )
