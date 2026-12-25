@@ -1,18 +1,21 @@
 {% load i18n %}
 {% comment %}
-  Date of birth (required) as one box: eight numbers on the number keypad, the
-  slashes appear by themselves and the date is read back in words (decision
-  0058). Then, for somebody under 18, the parent's tick. Needs `form` (BirthFields).
+  Date of birth (required): day and year typed on the number keypad, the month
+  picked by name (decision 0059). Then, for somebody under 18, the parent's
+  tick. Needs `form` (BirthFields).
 {% endcomment %}
-<div class="p-field" data-birth-block>
-  <label for="dob">{% translate "Date of birth" %}</label>
-  <input class="p-input j-dob-box" id="dob" name="dob" type="text" inputmode="numeric" autocomplete="bday"
-         placeholder="{% translate 'DD / MM / YYYY' %}" value="{{ form.dob_text }}" maxlength="14" aria-describedby="dob-said">
-  <p class="j-dob-said small" id="dob-said" aria-live="polite"></p>
-  {% for e in form.dob.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
+<fieldset class="p-field j-dob-set" data-birth-block>
+  <legend>{% translate "Date of birth" %}</legend>
+  <div class="j-dob3">
+    <label class="j-dob-part j-dob-day">{% translate "Day" %}
+      <input class="p-input" name="dob_day" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="bday-day" value="{{ form.dob_day.value|default_if_none:'' }}"></label>
+    <label class="j-dob-part j-dob-month">{% translate "Month" %}{{ form.dob_month }}</label>
+    <label class="j-dob-part j-dob-year">{% translate "Year" %}
+      <input class="p-input" name="dob_year" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="bday-year" value="{{ form.dob_year.value|default_if_none:'' }}"></label>
+  </div>
   {% for e in form.dob_day.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
   {% for e in form.dob_year.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
   <label class="j-agree" data-parent-tick {% if not form.under_18 %}hidden{% endif %}>
     <input type="checkbox" name="parent_consent" {% if form.parent_consent.value %}checked{% endif %}>
     <span>{{ form.fields.parent_consent.label }}</span></label>
-</div>
+</fieldset>

@@ -3,7 +3,7 @@
 Date: 2026-12-25
 Status: Built, asked for by Joshua.
 
-- **Date of birth is one box** on the phone sign-ups (joining, booking a class or a
+- **(Replaced by 0059.)** Date of birth was one box on the phone sign-ups (joining, booking a class or a
   massage): eight numbers on the number keypad; the slashes appear by themselves and
   the date is read back in words ("✓ 14 August 1995"), so 08/14 and 14/08 are easy to
   tell apart. 14081995, 14/08/1995 and 14 8 1995 all work; a wrong date is explained.

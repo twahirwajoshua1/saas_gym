@@ -742,10 +742,12 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .jm-arrow { font-size: 0; }
 .jm-arrow::before { content: "›"; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; font-weight: 700; line-height: 1; background: var(--p-surface); color: var(--j-brand); box-shadow: 0 2px 8px rgba(20, 40, 90, .18); border: 1px solid var(--p-line); padding-bottom: 2px; box-sizing: border-box; }
 .jm-arrow-l::before { content: "‹"; }
-/* Date of birth as one typed box (decision 0058) */
-.j-dob-box { font-size: 1.1rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
-.j-dob-said { margin: 4px 0 0; min-height: 1.2em; color: var(--p-ok); font-weight: 600; }
-.j-dob-said.is-bad { color: var(--p-bad); }
+/* Date of birth: day box, month list, year box (decision 0059) */
+.j-dob-set { border: 0; margin: 0; padding: 0; min-width: 0; }
+.j-dob-set legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: .9rem; }
+.j-dob3 { display: grid; grid-template-columns: 4.2rem minmax(0, 1fr) 5.6rem; gap: 8px; }
+.j-dob-part { display: flex; flex-direction: column; gap: 4px; font-size: .78rem; color: var(--p-dim); }
+.j-dob-part .p-input, .j-dob-part select { width: 100%; min-height: 48px; font-size: 1.05rem; text-align: left; }
 
 /* --- "Why join" under the prices (decision 0058) --- */
 .jw { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
