@@ -22,3 +22,9 @@ def nightly_warning():
 def open_experts(context):
     """How many badge requests are waiting."""
     return experts.open_count(context["request"].user)
+
+
+@register.simple_tag
+def restore_warning():
+    """A warning when backups have not been proven to restore lately (decision 0074)."""
+    return jobs.restore_warning()

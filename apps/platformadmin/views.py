@@ -776,7 +776,11 @@ def nightly(request):
     return render(
         request,
         "platformadmin/nightly.html",
-        {"runs": jobs.recent_runs(), "steps": [label for label, _ in jobs.STEPS]},
+        {
+            "runs": jobs.recent_runs(),
+            "steps": [label for label, _ in jobs.STEPS],
+            "restore_tests": jobs.restore_tests(),
+        },
     )
 
 

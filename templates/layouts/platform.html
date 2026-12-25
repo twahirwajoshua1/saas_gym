@@ -45,6 +45,8 @@
       <main class="content stack-lg">
         {% nightly_warning as late %}
         {% if late %}<p class="notice notice-warning" role="alert">{{ late }} <a href="{% url 'platformadmin:nightly' %}">See the runs</a>.</p>{% endif %}
+        {% restore_warning as restore %}
+        {% if restore %}<p class="notice notice-warning" role="alert">{{ restore }}</p>{% endif %}
         {% if not request.user.sign_in_code.confirmed_at and name != 'code_setup' %}<p class="notice notice-warning">Your account has no sign-in code yet. It reaches every gym, so set one up before real gyms join: <a href="{% url 'accounts:code_setup' %}">Set up the code</a>.</p>{% endif %}
         {% include "components/messages.html" %}
         {% block content %}{% endblock %}

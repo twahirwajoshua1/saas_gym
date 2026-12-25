@@ -98,3 +98,34 @@ def late_warning(now=None) -> str:
 
 def recent_runs(limit: int = 30):
     return JobRun.objects.filter(name=NAME)[:limit]
+
+
+# --- The backup restore test (decision 0074) ----------------------------------------
+
+RESTORE_TEST = "restore_test"
+RESTORE_TEST_EVERY = timedelta(days=8)  # weekly, with a day's slack
+
+
+def record_restore_test(*, ok: bool, summary: str) -> JobRun:
+    """Written by scripts/windows/restore-test.ps1 (or restore-test.sh) after each try."""
+    now = timezone.now()
+    return JobRun.objects.create(
+        name=RESTORE_TEST, finished_at=now, ok=ok, summary=(summary or "")[:4000]
+    )
+
+
+def restore_tests(limit: int = 10):
+    return JobRun.objects.filter(name=RESTORE_TEST)[:limit]
+
+
+def restore_warning(now=None) -> str:
+    """Words for the platform pages when backups have not been proven to restore lately."""
+    now = now or timezone.now()
+    last = JobRun.objects.filter(name=RESTORE_TEST).order_by("-finished_at").first()
+    if last is None:
+        return "No backup has been test-restored yet. Schedule scripts\\windows\\restore-test.ps1."
+    if not last.ok:
+        return "The last backup restore test FAILED. See the nightly page."
+    if now - last.finished_at > RESTORE_TEST_EVERY:
+        return f"No backup restore test for {(now - last.finished_at).days} days."
+    return ""

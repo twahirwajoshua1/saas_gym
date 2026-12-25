@@ -13,4 +13,13 @@
         <td>{{ r.summary|linebreaksbr }}</td></tr>
     {% empty %}<tr><td colspan="3" class="muted">It has not run yet.</td></tr>{% endfor %}</tbody>
   </table></div></div>
+
+  <div class="page-head"><div><h2>Backup restore tests</h2>
+    <p class="muted">Once a week the newest backup is restored into a spare database and counted, to prove it works (scripts\windows\restore-test.ps1). A warning shows on every platform page if the last one failed or is over 8 days old.</p></div></div>
+  <div class="card"><div class="table-wrap"><table class="data">
+    <thead><tr><th scope="col">When</th><th scope="col">Result</th><th scope="col">What it found</th></tr></thead>
+    <tbody>{% for r in restore_tests %}
+      <tr><td>{{ r.finished_at|date:"j M Y H:i" }}</td><td>{% if r.ok %}OK{% else %}Failed{% endif %}</td><td>{{ r.summary|linebreaksbr }}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">No restore test yet.</td></tr>{% endfor %}</tbody>
+  </table></div></div>
 {% endblock %}
