@@ -667,3 +667,23 @@ def my_numbers(request):
             "previous": services.my_numbers(profile, last_start, start - timedelta(days=1)),
         },
     )
+
+
+@gym_required(*CHECK_IN_ROLES)
+@module_required(TRAINING_CLASSES)
+@require_POST
+def my_online_link(request):
+    """The coach saves their own Meet, Zoom or WhatsApp link for online one-to-ones."""
+    profile = _my_profile(request)
+    try:
+        services.set_online_link(
+            by=request.assignment, trainer=profile, link=request.POST.get("online_link", "")
+        )
+    except InvalidDetails:
+        messages.error(
+            request,
+            _("Paste the link of your Google Meet, Zoom or WhatsApp. It starts with https://."),
+        )
+    else:
+        messages.success(request, _("Saved."))
+    return redirect("classes:my_day")

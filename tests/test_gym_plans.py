@@ -79,12 +79,16 @@ def test_after_the_free_month_an_unpaid_gym_is_limited(owner):
     assert plans.standing(gym, later).state == plans.LIMITED
 
 
-def test_limited_keeps_check_in_and_payments_and_rests_the_rest(owner, monkeypatch):
+def test_unpaid_members_notice_nothing_and_staff_tools_rest(owner, monkeypatch):
+    from apps.modules.plans import staff_tools_resting
+
     gym = started(owner)
     monkeypatch.setattr(timezone, "localdate", lambda: TODAY + timedelta(days=40))
+    # Everything the plan had stays on for members (coins, classes, community...).
     assert modules.is_enabled(gym, PAYMENTS_FINANCE)
-    assert not modules.is_enabled(gym, RETENTION_LOYALTY)
-    assert not modules.is_enabled(gym, BUSINESS_INTELLIGENCE)
+    assert modules.is_enabled(gym, RETENTION_LOYALTY)
+    # The owner's and staff's extras rest.
+    assert staff_tools_resting(gym)
     assert not has_feature(gym, LEAD_LIST)
 
 

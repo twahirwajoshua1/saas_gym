@@ -4,8 +4,9 @@ Date: 2026-12-25
 Status: Built. Joshua agreed to the button (research item 13); Sales and Growth is
 Standard and up, the full CRM Premium (0061).
 
-- **The gym's public page** gets "Come and see us": name, phone and, if they like, a
-  day within the next month. Nothing else is asked. A hidden field turns robots away.
+- **The gym's public page** gets a small card, "Got a question? Want a look around?"
+  with name, phone and "Message me" (Joshua: not "Book a visit", which feels like a
+  doctor's appointment). Nothing else is asked. A hidden field turns robots away.
   Asking again with the same number updates the first ask.
 - **No new tab for reception:** new asks sit at the top of "Reach out today" (0064)
   with WhatsApp (welcome message written) and Call. Reaching them marks them contacted.

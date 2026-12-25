@@ -24,6 +24,7 @@
         {% if e.picture is not None %}<img class="x-pic" src="{% url 'memberapp:exercise_picture' e.public_id %}" alt="" width="56" height="56" loading="lazy">{% else %}{% muscle_picture e.muscle_group as pic %}{% if pic %}<img class="x-pic" src="{{ pic }}" alt="" width="56" height="56" loading="lazy">{% endif %}{% endif %}
         <span class="x-main"><strong>{{ e.name }}</strong><span class="small muted">{{ e.get_muscle_group_display }}{% if e.equipment %} · {{ e.equipment }}{% endif %}</span></span>
       </summary>
+      {% if e.video_name %}<video class="x-video" src="{% url 'memberapp:exercise_video' e.public_id %}" autoplay loop muted playsinline aria-label="{% blocktranslate with n=e.name %}How to do {{ n }}{% endblocktranslate %}"></video>{% endif %}
       {% if e.how_to %}<p class="small">{{ e.how_to|linebreaksbr }}</p>{% else %}<p class="small muted">{% translate "No instructions yet." %}</p>{% endif %}
     </details>
   {% empty %}

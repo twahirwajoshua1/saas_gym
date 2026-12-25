@@ -376,3 +376,13 @@ GYMOS_PAY_BANK = env("GYMOS_PAY_BANK", default="")
 # tells us at once when a member has paid by calling an address under it; without
 # it, the member's page keeps asking MTN or Airtel instead, which also works.
 PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", default="")
+
+
+# --- Exercise videos (decision 0066) -----------------------------------------
+
+# Short looping clips licensed by Gym OS for the exercise library. Kept on the
+# server's disk, not in the database; back this folder up with the database.
+EXERCISE_VIDEOS_DIR = env.path(
+    "EXERCISE_VIDEOS_DIR", default=BASE_DIR / "media" / "exercise-videos"
+)
+EXERCISE_VIDEO_MAX_BYTES = 20 * 1024 * 1024

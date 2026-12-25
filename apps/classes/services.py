@@ -8,6 +8,7 @@ modules.
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
+from urllib.parse import urlparse
 
 from django.db import transaction
 from django.db.models import Avg, Count, Q
@@ -933,7 +934,13 @@ def free_slots(trainer: TrainerProfile, today: date, days: int = BOOK_AHEAD_DAYS
 
 @transaction.atomic
 def book_trainer(
-    *, member: Member, trainer: TrainerProfile, held_on: date, at: time, note: str = ""
+    *,
+    member: Member,
+    trainer: TrainerProfile,
+    held_on: date,
+    at: time,
+    note: str = "",
+    online: bool = False,
 ) -> PersonalSession:
     """
     Book one hour with a trainer. Raises TooLate if that hour is not free, so
@@ -943,6 +950,8 @@ def book_trainer(
         raise InvalidDetails("trainer", "different_gym")
     if not trainer.takes_personal_sessions or not trainer.is_listed:
         raise InvalidDetails("trainer", "not_available")
+    if online and not trainer.online_link:
+        raise InvalidDetails("online", "no_link")
     today = timezone.localdate()
     free = {(s.held_on, s.starts_at): s for s in free_slots(trainer, today)}
     slot = free.get((held_on, at))
@@ -957,8 +966,42 @@ def book_trainer(
         starts_at=at,
         minutes=slot.minutes,
         note=note.strip()[:200],
+        online=online,
     )
     return session
+
+
+# Where a coach's call link may point: video-call services people already use.
+CALL_HOSTS = (
+    "meet.google.com",
+    "zoom.us",
+    "wa.me",
+    "teams.microsoft.com",
+    "teams.live.com",
+    "meet.jit.si",
+    "whereby.com",
+)
+
+
+def set_online_link(*, by: StaffAssignment, trainer: TrainerProfile, link: str) -> TrainerProfile:
+    """
+    The coach's own video-call link for online one-to-ones (decision 0067). Only
+    known call services are accepted, so members are never sent somewhere odd.
+    Empty switches online sessions off for new bookings.
+    """
+    if by.pk != trainer.staff_id:
+        require_role(by, FRONT_DESK_ROLES)
+    _same_gym(by, trainer)
+    link = (link or "").strip()
+    if link:
+        parsed = urlparse(link)
+        host = (parsed.hostname or "").lower()
+        allowed = any(host == h or host.endswith("." + h) for h in CALL_HOSTS)
+        if parsed.scheme != "https" or not allowed:
+            raise InvalidDetails("online_link", "not_a_call_link")
+    trainer.online_link = link[:300]
+    trainer.save(update_fields=["online_link", "updated_at"])
+    return trainer
 
 
 @transaction.atomic

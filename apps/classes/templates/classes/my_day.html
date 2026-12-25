@@ -4,7 +4,15 @@
   A coach's working day. First-timers are marked, because the person at
   their first class is the one most likely never to come back.
 {% endcomment %}
-{% block title %}{% translate "My day" %} · {{ gym.name }}{% endblock %}
+{% block title %}{% translate "My day" %} · {{ gym.name }}  <details class="card stack-sm">
+    <summary><strong>{% translate "Coach online" %}</strong> <span class="small muted">{% if trainer.online_link %}{% translate "on" %}{% else %}{% translate "off" %}{% endif %}</span></summary>
+    <p class="small muted">{% translate "Paste the link of your own Google Meet, Zoom or WhatsApp. Members can then book you online, and both of you press Join at the time." %}</p>
+    <form method="post" action="{% url 'classes:my_online_link' %}" class="row">{% csrf_token %}
+      <input name="online_link" value="{{ trainer.online_link }}" placeholder="https://meet.google.com/..." aria-label="{% translate 'Your call link' %}">
+      <button class="btn btn-small">{% translate "Save" %}</button>
+    </form>
+  </details>
+{% endblock %}
 {% block content %}
   <div class="page-head">
     <div>
@@ -61,14 +69,26 @@
             <div class="item-main">
               <strong><span class="time-chip">{{ one.starts_at|time:"H:i" }}</span> {{ one.member.full_name }}</strong>
               <span class="muted small">
-                {{ one.minutes }} {% translate "minutes" %} · {{ one.branch.name }}
+                {{ one.minutes }} {% translate "minutes" %} · {% if one.online %}{% translate "online" %}{% else %}{{ one.branch.name }}{% endif %}
                 {% if one.first_time %} · {% translate "first time with you" %}{% endif %}
               </span>
               {% if one.note %}<span class="small">{% translate "Wants to work on:" %} {{ one.note }}</span>{% endif %}
             </div>
+            {% if one.online %}
+              {% if one.join_link %}<a class="btn btn-small btn-primary" href="{{ one.join_link }}" target="_blank" rel="noopener">{% translate "Join the call" %}</a>
+              {% else %}<span class="badge badge-info">{% translate "Online" %}</span>{% endif %}
+            {% endif %}
           </li>
         {% endfor %}
       </ul>
     </div>
   {% endif %}
+  <details class="card stack-sm">
+    <summary><strong>{% translate "Coach online" %}</strong> <span class="small muted">{% if trainer.online_link %}{% translate "on" %}{% else %}{% translate "off" %}{% endif %}</span></summary>
+    <p class="small muted">{% translate "Paste the link of your own Google Meet, Zoom or WhatsApp. Members can then book you online, and both of you press Join at the time." %}</p>
+    <form method="post" action="{% url 'classes:my_online_link' %}" class="row">{% csrf_token %}
+      <input name="online_link" value="{{ trainer.online_link }}" placeholder="https://meet.google.com/..." aria-label="{% translate 'Your call link' %}">
+      <button class="btn btn-small">{% translate "Save" %}</button>
+    </form>
+  </details>
 {% endblock %}

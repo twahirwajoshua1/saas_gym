@@ -8,6 +8,7 @@ urlpatterns = [
     # A coach's own three screens. No id in the URL: a coach reaches their
     # own work and nobody else's.
     path("coach/", views.my_day, name="my_day"),
+    path("coach/online-link/", views.my_online_link, name="my_online_link"),
     path("coach/people/", views.my_people, name="my_people"),
     path("coach/numbers/", views.my_numbers, name="my_numbers"),
     path("classes/", views.timetable, name="timetable"),

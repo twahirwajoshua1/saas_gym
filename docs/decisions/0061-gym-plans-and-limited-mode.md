@@ -38,12 +38,14 @@ Status: Built. Joshua decided the plans, prices, trial, annual price and the unp
 ## When a gym has not paid ("limited")
 
 Like a Claude subscription: nothing is deleted and paying opens everything again at
-once. Kept: check-in, members, **payments and receipts** (Joshua: so cash is never
-unrecorded), plus classes, companies and community so members and company employees
-are not stuck at the door because of the gym's bill. Rests: the dashboards, reports,
-renewals list, sales and growth, shop and stock, Premium features. Each closed page
-says what still works and, for the owner, "Renew the plan". (The extra three kept
-applications are a default; see open question 43.)
+once. **Members notice nothing** (Joshua, question 43: "our members are VIPs; they
+can't get stuck on any stage"): every application the plan had stays on for them.
+What rests are the owner's and staff's own tools: dashboards and reports, the list of
+people who asked, the desk's follow-up list, and the Standard and Premium extras.
+Check-in, members, payments and receipts keep working. Each resting page says what
+still works and, for the owner, "Renew the plan". Taking everything away happens only
+when the platform suspends a gym (for example after lies or tricks), never because a
+payment was missed.
 
 ## How it is built
 

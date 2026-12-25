@@ -1,8 +1,8 @@
 """
 People who asked about the gym. Decision 0065.
 
-- Anybody can press "Book a visit" on the gym's page and leave a name, a phone
-  number and, if they like, a day. That is all; nothing else is asked.
+- Anybody can leave a name and a phone number on the gym's page ("Got a
+  question? Want a look around?"). That is all; nothing else is asked.
 - They appear at the top of the desk's "Reach out today" list with WhatsApp and
   Call, like everybody else the desk follows up.
 - Somebody who later joins with the same phone number is marked "Joined" by
@@ -153,15 +153,17 @@ def to_reach(gym: Gym, today: date) -> list[LeadToReach]:
     for lead in Lead.objects.for_gym(gym).filter(status=LeadStatus.NEW).order_by("created_at"):
         first = lead.full_name.split()[0]
         when = f" on {lead.visit_on:%a %d %b}" if lead.visit_on else ""
-        detail = f"asked to visit{when}" + (f" · {lead.interest}" if lead.interest else "")
+        detail = (f"coming{when}" if lead.visit_on else "left their number") + (
+            f" · {lead.interest}" if lead.interest else ""
+        )
         message = (
-            f"Muraho {first}, thank you for asking about {gym.name}! "
+            f"Muraho {first}, thank you for your interest in {gym.name}! "
             + (
                 f"We look forward to seeing you{when}. "
                 if lead.visit_on
-                else "When would you like to come for a visit? "
+                else "Come and walk around with us whenever it suits you. "
             )
-            + "Your first look around is on us."
+            + "Any question, just reply here."
         )
         out.append(LeadToReach(lead, detail, message))
     return out

@@ -772,3 +772,4 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .jw-tile span { grid-area: x; }
 /* In a form whose other labels are small capitals (the profile), the birthday matches them. */
 .stack-sm .j-dob-set legend { font-size: .7rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--p-dim); margin-bottom: 4px; }
+.portal .x-video { width: 100%; max-width: 360px; aspect-ratio: 1; object-fit: contain; border-radius: 12px; background: #fff; display: block; margin: 8px 0; }

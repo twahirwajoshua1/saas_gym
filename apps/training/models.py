@@ -41,6 +41,9 @@ class Exercise(models.Model):
     equipment = models.CharField(max_length=60, blank=True)  # "Barbell", "None", ...
     how_to = models.TextField(max_length=800, blank=True)
     picture = models.BinaryField(null=True, blank=True)
+    # A short looping clip of the movement (decision 0066), kept as a file in
+    # EXERCISE_VIDEOS_DIR, named after the exercise's public_id. Empty: none yet.
+    video_name = models.CharField(max_length=80, blank=True)
     is_active = models.BooleanField(default=True)
     created_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
     created_at = models.DateTimeField(auto_now_add=True)

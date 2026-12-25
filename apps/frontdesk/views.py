@@ -42,7 +42,6 @@ from apps.modules.catalog import (
     ATTENDANCE_ACCESS,
     CORPORATE_WELLNESS,
     PAYMENTS_FINANCE,
-    RETENTION_LOYALTY,
     TRAINING_CLASSES,
 )
 from apps.modules.decorators import module_required, plan_page
@@ -92,8 +91,8 @@ def desk(request):
         "corporate_on": module_services.is_enabled(request.gym, CORPORATE_WELLNESS),
         "lead_reminders": sales.to_reach(request.gym, today),
         "reminders": services.reminders(request.gym, today)
-        # Part of every plan; it rests only while the gym's plan is unpaid.
-        if module_plans.plan_allows(request.gym, RETENTION_LOYALTY)
+        # A staff tool: it rests while the gym's plan is unpaid (0061).
+        if not module_plans.staff_tools_resting(request.gym)
         else [],
         "signups": member_services.waiting_signups(request.gym)
         if module_services.is_enabled(request.gym, PAYMENTS_FINANCE)
@@ -739,7 +738,7 @@ def segno_svg(text: str) -> str:
 @gym_required(*FRONT_DESK_ROLES)
 def follow_ups(request):
     """Everybody to reach today, not only the first few shown on the desk."""
-    if not module_plans.plan_allows(request.gym, RETENTION_LOYALTY):
+    if module_plans.staff_tools_resting(request.gym):
         return plan_page(request, "unpaid")
     today = timezone.localdate()
     return render(

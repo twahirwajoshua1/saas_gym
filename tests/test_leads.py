@@ -31,15 +31,14 @@ def owner(make_gym):
 
 def test_book_a_visit_from_the_gyms_page(owner, client):
     page = client.get(reverse("memberapp:site", args=["alpha"])).content.decode()
-    assert "Book a visit" in page
-    day = timezone.localdate() + timedelta(days=2)
+    assert "Message me" in page and "Book a visit" not in page
     response = client.post(
         reverse("memberapp:book_visit", args=["alpha"]),
-        {"full_name": "Divine Uwera", "phone": "0788555111", "visit_on": day.isoformat()},
+        {"full_name": "Divine Uwera", "phone": "0788555111"},
     )
     assert "asked=1" in response["Location"]
     lead = Lead.objects.for_gym(owner.gym).get()
-    assert lead.full_name == "Divine Uwera" and lead.visit_on == day
+    assert lead.full_name == "Divine Uwera"
     assert lead.status == LeadStatus.NEW
 
 
@@ -79,7 +78,7 @@ def test_basic_gyms_do_not_take_leads(owner, client):
     )
     assert gym_plans.standing(owner.gym).plan.code == Plan.BASIC
     page = client.get(reverse("memberapp:site", args=["alpha"])).content.decode()
-    assert "Book a visit" not in page
+    assert "Message me" not in page
     with pytest.raises(InvalidDetails):
         services.ask_for_visit(gym=owner.gym, full_name="Divine", phone="0788555111")
 
@@ -90,7 +89,7 @@ def test_new_asks_are_first_on_reach_out_today_and_leave_once_reached(owner, add
     reception = add_staff(owner.gym, "0788000005", Role.RECEPTIONIST)
     client = sign_in(reception)
     page = client.get(reverse("frontdesk:desk")).content.decode()
-    assert "Divine Uwera" in page and "asked to visit" in page
+    assert "Divine Uwera" in page and "left their number" in page
     client.post(reverse("sales:reach", args=[lead.public_id]), {"to": "tel:+250788555111"})
     assert services.to_reach(owner.gym, timezone.localdate()) == []
     assert Lead.objects.get(pk=lead.pk).status == LeadStatus.CONTACTED

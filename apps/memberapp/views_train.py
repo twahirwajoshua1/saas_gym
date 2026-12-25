@@ -10,7 +10,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.contrib import messages
-from django.http import Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -793,5 +793,17 @@ def exercise_picture(request, public_id):
     if found is None or not found.picture:
         raise Http404("No picture.")
     response = HttpResponse(bytes(found.picture), content_type="image/jpeg")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
+@require_GET
+def exercise_video(request, public_id):
+    """An exercise's short clip (decision 0066). Not personal data: the same for everybody."""
+    found = Exercise.objects.filter(public_id=public_id, is_active=True).first()
+    path = training.video_path(found) if found is not None else None
+    if path is None:
+        raise Http404("No video.")
+    response = FileResponse(path.open("rb"), content_type="video/mp4")
     response["Cache-Control"] = "public, max-age=86400"
     return response

@@ -9,10 +9,13 @@ community (which belongs to the members, not the gym).
 Standard adds sales and growth (the lead list) and the shop and stock.
 Premium adds the advanced dashboard, the full CRM and class analytics.
 
-When a gym has not paid, it keeps only what keeps people moving through the
-door and money recorded: check-in, members, payments and receipts. Members'
-own pages keep working, so a gym's customers are never punished for the
-gym's bill.
+When a gym has not paid, its members notice nothing: every application the
+plan had stays on, because members are never stuck at any step because of the
+gym's bill (Joshua, 2026-12-25). What rests are the owner's and staff's own
+tools: the dashboards and reports, the list of people who asked, the desk's
+follow-up list and every Standard or Premium extra. Check-in, members,
+payments and receipts keep working. Taking everything away is a decision the
+platform makes by suspending a gym, never something a missed payment does.
 """
 
 from apps.gyms import plans as gym_plans
@@ -37,17 +40,6 @@ MODULES = {
     Plan.PREMIUM: STANDARD_UP,
 }
 
-# Kept while unpaid. Classes, companies and community stay so members, and
-# company employees at the door, are not stuck because of the gym's bill.
-WHILE_UNPAID = {
-    c.GYM_OPERATIONS,
-    c.ATTENDANCE_ACCESS,
-    c.PAYMENTS_FINANCE,
-    c.TRAINING_CLASSES,
-    c.CORPORATE_WELLNESS,
-    c.COMMUNITY,
-}
-
 # Features inside an application that come with a higher plan.
 LEAD_LIST = "lead_list"
 CRM = "crm"
@@ -69,9 +61,9 @@ def plan_allows(gym: Gym, code: str) -> bool:
     s = gym_plans.standing(gym)
     if s.state == gym_plans.NO_PLAN:
         return True
-    if s.is_limited:
-        return code in WHILE_UNPAID
-    return code in MODULES[s.working_plan.code]
+    # Unpaid: everything the plan had stays on for the members.
+    plan = s.plan if s.is_limited else s.working_plan
+    return code in MODULES[plan.code]
 
 
 def why_off(gym: Gym, code: str) -> str | None:
@@ -79,11 +71,13 @@ def why_off(gym: Gym, code: str) -> str | None:
     s = gym_plans.standing(gym)
     if s.state == gym_plans.NO_PLAN:
         return None
-    if s.is_limited and code not in WHILE_UNPAID:
-        return "unpaid"
-    if not s.is_limited and code not in MODULES[s.working_plan.code]:
-        return "plan"
-    return None
+    plan = s.plan if s.is_limited else s.working_plan
+    return None if code in MODULES[plan.code] else "plan"
+
+
+def staff_tools_resting(gym: Gym) -> bool:
+    """While the plan is unpaid, the owner's and staff's own tools rest; members' never do."""
+    return gym_plans.standing(gym).is_limited
 
 
 def has_feature(gym: Gym, feature: str) -> bool:

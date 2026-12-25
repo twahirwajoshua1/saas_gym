@@ -15,13 +15,16 @@
     </div>
     <div class="field"><label for="how_to">How to do it</label><textarea id="how_to" name="how_to" rows="4" maxlength="800">{{ editing.how_to }}</textarea></div>
     <div class="field"><label for="picture">Picture <span class="optional">(optional, JPEG or PNG)</span></label><input id="picture" type="file" name="picture" accept="image/jpeg,image/png"></div>
+    <div class="field"><label for="video">Video <span class="optional">(optional, MP4, at most 20 MB; only clips we licensed)</span></label><input id="video" type="file" name="video" accept="video/mp4">
+      {% if editing.video_name %}<p class="help">Has a video. A new file replaces it. <label><input type="checkbox" name="remove_video" value="yes"> Remove it</label></p>{% endif %}
+      <p class="help">Many at once: put the files in a folder on the server, each named like its exercise, and run <code>python manage.py attach_exercise_videos &lt;folder&gt;</code>.</p></div>
     <div class="form-actions"><button class="btn btn-primary">Save</button>{% if editing %} <a class="btn" href="{% url 'platformadmin:exercises' %}">Cancel</a>{% endif %}</div>
   </form>
 
   <section class="card stack"><h2>In the library</h2>
     {% for e in items %}
       {% ifchanged e.muscle_group %}<h3>{{ e.get_muscle_group_display }}</h3>{% endifchanged %}
-      <div class="row-line"><div><strong>{{ e.name }}</strong> <span class="small muted">{% if e.equipment %}{{ e.equipment }}{% endif %}{% if not e.is_active %} · switched off{% endif %}</span></div>
+      <div class="row-line"><div><strong>{{ e.name }}</strong> <span class="small muted">{% if e.equipment %}{{ e.equipment }}{% endif %}{% if e.video_name %} · video{% endif %}{% if not e.is_active %} · switched off{% endif %}</span></div>
         <form method="post" class="row">{% csrf_token %}<input type="hidden" name="exercise" value="{{ e.public_id }}">
           <a class="btn btn-small" href="?edit={{ e.public_id }}">Change</a>
           {% if e.is_active %}<button class="btn btn-small" name="action" value="off">Switch off</button>{% else %}<button class="btn btn-small" name="action" value="on">Switch on</button>{% endif %}</form></div>

@@ -4,6 +4,7 @@ from datetime import date
 from functools import wraps
 from urllib.parse import quote
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -288,12 +289,23 @@ def exercises(request):
                     picture=upload.read() if upload else None,
                     exercise=found,
                 )
+                video = request.FILES.get("video")
+                if video:
+                    if video.size > settings.EXERCISE_VIDEO_MAX_BYTES:
+                        raise InvalidDetails("video", "too_big")
+                    training.save_exercise_video(
+                        user=request.user, exercise=saved, data=video.read()
+                    )
+                elif request.POST.get("remove_video") == "yes":
+                    training.remove_exercise_video(user=request.user, exercise=saved)
                 messages.success(request, f"Saved: {saved.name}.")
         except InvalidDetails as problem:
             texts = {
                 ("name", "taken"): "Another exercise already has that name.",
                 ("picture", "not_a_picture"): "That picture cannot be used (JPEG or PNG).",
                 ("muscle_group", "invalid"): "Choose a muscle group.",
+                ("video", "not_mp4"): "The exercise was saved, but the video must be an MP4 file.",
+                ("video", "too_big"): "The exercise was saved, but the video is over 20 MB.",
             }
             messages.error(request, texts.get((problem.field, problem.reason), "Give it a name."))
         return redirect("platformadmin:exercises")

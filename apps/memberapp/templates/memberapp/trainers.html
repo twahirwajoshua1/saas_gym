@@ -15,9 +15,10 @@
               <li>
                 <div class="item-main">
                   <strong>{{ s.trainer.full_name }}</strong>
-                  <span class="small muted">{{ s.held_on|date:"D j M" }} · {{ s.starts_at|time:"H:i" }} · {{ s.branch.name }}</span>
+                  <span class="small muted">{{ s.held_on|date:"D j M" }} · {{ s.starts_at|time:"H:i" }} · {% if s.online %}{% translate "Online" %}{% else %}{{ s.branch.name }}{% endif %}</span>
                 </div>
                 <div class="item-actions">
+                  {% if s.join_link %}<a class="p-btn p-btn-main" href="{{ s.join_link }}" target="_blank" rel="noopener">{% translate "Join the call" %}</a>{% elif s.online %}<span class="small muted">{% translate "Join opens 15 minutes before" %}</span>{% endif %}
                   <form method="post" action="{% url 'memberapp:card_cancel_trainer' token s.public_id %}" class="inline-form">
                     {% csrf_token %}<button type="submit" class="p-btn">{% translate "Cancel" %}</button>
                   </form>
@@ -49,6 +50,12 @@
               </select>
               <label class="visually-hidden" for="note{{ forloop.counter }}">{% translate "What do you want to work on?" %}</label>
               <input id="note{{ forloop.counter }}" name="note" type="text" placeholder="{% translate 'What do you want to work on? (optional)' %}">
+              {% if row.trainer.online_link %}
+                <div class="row small">
+                  <label><input type="radio" name="where" value="gym" checked> {% translate "At the gym" %}</label>
+                  <label><input type="radio" name="where" value="online"> {% translate "Online (video call)" %}</label>
+                </div>
+              {% endif %}
               <button type="submit" class="p-btn p-btn-main">{% translate "Book this trainer" %}</button>
             </form>
           {% elif row.trainer.takes_personal_sessions %}

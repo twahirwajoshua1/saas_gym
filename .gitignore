@@ -9,3 +9,6 @@ staticfiles/
 
 # Error logs, if LOG_DIR points inside the project.
 logs/
+
+# Uploaded files (exercise videos) live on the server, not in git.
+media/

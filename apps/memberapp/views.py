@@ -491,6 +491,7 @@ def card_book_trainer(request, token, public_id):
             held_on=day,
             at=hour,
             note=request.POST.get("note", ""),
+            online=request.POST.get("where") == "online",
         )
     except classes.TooLate:
         messages.error(request, _("Somebody else took that hour. Please pick another."))

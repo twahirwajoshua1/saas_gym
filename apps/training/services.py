@@ -9,7 +9,9 @@ import io
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Max
@@ -729,3 +731,76 @@ def switch_exercise(*, user, exercise: Exercise, on: bool) -> None:
     _require_platform(user)
     exercise.is_active = on
     exercise.save(update_fields=["is_active"])
+
+
+# --- Exercise videos (decision 0066) -----------------------------------------------
+
+
+def _video_dir() -> Path:
+    folder = Path(settings.EXERCISE_VIDEOS_DIR)
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def video_path(exercise: Exercise) -> Path | None:
+    if not exercise.video_name:
+        return None
+    path = _video_dir() / exercise.video_name
+    return path if path.is_file() else None
+
+
+def _is_mp4(data: bytes) -> bool:
+    """An MP4 file says "ftyp" in bytes 4 to 8."""
+    return len(data) > 12 and data[4:8] == b"ftyp"
+
+
+def save_exercise_video(*, user, exercise: Exercise, data: bytes) -> Exercise:
+    """Attach a short MP4 clip to an exercise, replacing any earlier one. Platform only."""
+    _require_platform(user)
+    if not _is_mp4(data):
+        raise InvalidDetails("video", "not_mp4")
+    if len(data) > settings.EXERCISE_VIDEO_MAX_BYTES:
+        raise InvalidDetails("video", "too_big")
+    name = f"{exercise.public_id}.mp4"
+    temporary = _video_dir() / (name + ".part")
+    temporary.write_bytes(data)
+    temporary.replace(_video_dir() / name)
+    exercise.video_name = name
+    exercise.save(update_fields=["video_name"])
+    return exercise
+
+
+def remove_exercise_video(*, user, exercise: Exercise) -> None:
+    _require_platform(user)
+    path = video_path(exercise)
+    if path is not None:
+        path.unlink()
+    exercise.video_name = ""
+    exercise.save(update_fields=["video_name"])
+
+
+def _plain(text: str) -> str:
+    return "".join(ch for ch in text.lower() if ch.isalnum())
+
+
+def attach_videos_from(*, user, folder: Path) -> tuple[list[str], list[str]]:
+    """
+    Attach every .mp4 in a folder to the library exercise with the same name
+    ("Barbell Squat.mp4", "barbell-squat.mp4" and "barbell_squat.mp4" all match
+    "Barbell squat"). Returns (attached, not matched) file names.
+    """
+    _require_platform(user)
+    by_name = {_plain(e.name): e for e in Exercise.objects.all()}
+    attached, unmatched = [], []
+    for path in sorted(Path(folder).glob("*.mp4")):
+        exercise = by_name.get(_plain(path.stem))
+        if exercise is None:
+            unmatched.append(path.name)
+            continue
+        try:
+            save_exercise_video(user=user, exercise=exercise, data=path.read_bytes())
+        except InvalidDetails:
+            unmatched.append(path.name)
+        else:
+            attached.append(path.name)
+    return attached, unmatched

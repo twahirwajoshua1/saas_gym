@@ -42,6 +42,9 @@ class TrainerProfile(GymOwnedModel):
     # Masseuses are staff with a profile too: this says they give massages.
     gives_massages = models.BooleanField(default=False)
     is_listed = models.BooleanField(default=True)
+    # The coach's own video-call link (Google Meet, Zoom, WhatsApp...), for
+    # one-to-ones held online (decision 0067). Empty: in person only.
+    online_link = models.URLField(max_length=300, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -246,12 +249,26 @@ class PersonalSession(GymOwnedModel):
     minutes = models.PositiveSmallIntegerField(default=60)
 
     note = models.CharField(max_length=200, blank=True)  # what the member wants to work on
+    # Held on a video call through the coach's own link, not at the gym (0067).
+    online = models.BooleanField(default=False)
     cancelled_at = models.DateTimeField(null=True, blank=True)
     # Whoever called it off, so a coach's reliable weeks can be counted (0053).
     cancelled_by = models.ForeignKey(
         "people.Person", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
     booked_at = models.DateTimeField(default=timezone.now)
+
+    @property
+    def join_link(self) -> str:
+        """The coach's call link, from 15 minutes before the start until the end; else ''."""
+        if not self.online or self.cancelled_at or not self.trainer.online_link:
+            return ""
+        start = timezone.make_aware(datetime.datetime.combine(self.held_on, self.starts_at))
+        now = timezone.now()
+        early = datetime.timedelta(minutes=15)
+        if start - early <= now <= start + datetime.timedelta(minutes=self.minutes):
+            return self.trainer.online_link
+        return ""
 
     class Meta:
         ordering = ["held_on", "starts_at", "id"]

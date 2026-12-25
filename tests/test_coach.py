@@ -374,3 +374,67 @@ def test_the_day_marks_who_is_coming_for_the_first_time(
 
     assert "First time with you" in page
     assert "First Timer" in page
+
+
+# --- Coaching online (decision 0067) -------------------------------------------
+
+
+def _bookable(alpha, branch, coach):
+    services.set_trainer_hours(
+        by=alpha.assignment,
+        trainer=coach,
+        windows=[(day, time(6, 0), time(22, 0), branch) for day in range(7)],
+    )
+    return services.free_slots(coach, today())[0]
+
+
+def test_a_coach_saves_a_call_link_and_is_booked_online(alpha, branch, coach, coach_staff, monthly):
+    member = a_member(alpha, "Solange Keza", "0788111010", monthly)
+    slot = _bookable(alpha, branch, coach)
+    with pytest.raises(members.InvalidDetails):
+        services.book_trainer(
+            member=member, trainer=coach, held_on=slot.held_on, at=slot.starts_at, online=True
+        )
+    services.set_online_link(
+        by=coach_staff.assignment, trainer=coach, link="https://meet.google.com/abc-defg-hij"
+    )
+    session = services.book_trainer(
+        member=member, trainer=coach, held_on=slot.held_on, at=slot.starts_at, online=True
+    )
+    assert session.online and session.join_link == ""  # not time yet
+
+
+def test_only_real_call_services_are_accepted(coach, coach_staff):
+    for bad in ("http://meet.google.com/x", "https://evil.example/zoom.us", "javascript:alert(1)"):
+        with pytest.raises(members.InvalidDetails):
+            services.set_online_link(by=coach_staff.assignment, trainer=coach, link=bad)
+    services.set_online_link(
+        by=coach_staff.assignment, trainer=coach, link="https://us02web.zoom.us/j/1"
+    )
+
+
+def test_join_opens_fifteen_minutes_before_and_closes_at_the_end(
+    alpha, branch, coach, coach_staff, monthly, monkeypatch
+):
+    from datetime import datetime
+
+    member = a_member(alpha, "Solange Keza", "0788111010", monthly)
+    slot = _bookable(alpha, branch, coach)
+    services.set_online_link(
+        by=coach_staff.assignment, trainer=coach, link="https://wa.me/250788000070"
+    )
+    session = services.book_trainer(
+        member=member, trainer=coach, held_on=slot.held_on, at=slot.starts_at, online=True
+    )
+    start = timezone.make_aware(datetime.combine(slot.held_on, slot.starts_at))
+    for minutes, open_ in ((-20, False), (-10, True), (30, True), (session.minutes + 5, False)):
+        monkeypatch.setattr(timezone, "now", lambda m=minutes: start + timedelta(minutes=m))
+        assert bool(session.join_link) is open_
+
+
+def test_the_coach_saves_the_link_from_their_day(coach_staff, coach, sign_in):
+    client = sign_in(coach_staff)
+    client.post(reverse("classes:my_online_link"), {"online_link": "https://meet.google.com/a"})
+    coach.refresh_from_db()
+    assert coach.online_link == "https://meet.google.com/a"
+    assert "Coach online" in client.get(reverse("classes:my_day")).content.decode()

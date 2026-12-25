@@ -33,19 +33,17 @@
 
     {% if takes_visits %}
       <section class="p-card" id="visit">
-        <h2>{% translate "Come and see us" %}</h2>
         {% if asked %}
-          <p class="p-note" role="status">{% translate "Thank you! We will message you to welcome you in." %}</p>
+          <p class="p-note" role="status">{% translate "Thank you! We will message you soon." %}</p>
         {% else %}
-          <p class="small muted">{% translate "Leave your name and number, and we will welcome you for a look around." %}</p>
+          <h2>{% translate "Got a question? Want a look around?" %}</h2>
+          <p class="small muted">{% translate "Leave your number and we will message you." %}</p>
           {% include "components/messages.html" %}
           <form method="post" action="{% url 'memberapp:book_visit' gym.site_slug %}" class="stack-sm">{% csrf_token %}
             <input class="p-input" name="full_name" placeholder="{% translate 'Your name' %}" aria-label="{% translate 'Your name' %}" maxlength="150" required>
             <input class="p-input" name="phone" placeholder="{% translate 'Your phone number' %}" aria-label="{% translate 'Your phone number' %}" inputmode="tel" required>
-            <label class="small" for="visit-day">{% translate "When would you like to come? (you can leave it empty)" %}</label>
-            <input class="p-input" id="visit-day" name="visit_on" type="date">
             <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
-            <button class="p-btn p-btn-main">{% translate "Book a visit" %}</button>
+            <button class="p-btn p-btn-main">{% translate "Message me" %}</button>
           </form>
         {% endif %}
       </section>
