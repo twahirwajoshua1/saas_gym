@@ -17,11 +17,14 @@ from apps.api.models import ApiKey
 from apps.gyms.permissions import OWNER_ONLY
 from apps.gyms.tenancy import gym_required
 from apps.members.services import InvalidDetails
+from apps.modules import plans
+from apps.modules.decorators import feature_required
 
 MAX_DAYS = 366
 
 
 @gym_required(*OWNER_ONLY)
+@feature_required(plans.CONNECTIONS)
 def keys_page(request):
     made = None
     if request.method == "POST":
@@ -60,6 +63,11 @@ def _api(view):
         key = services.key_for(request.headers.get("Authorization", ""))
         if key is None:
             return JsonResponse({"error": "A valid key is needed."}, status=401)
+        if not plans.has_feature(key.gym, plans.CONNECTIONS):
+            # Standard and Premium only (decision 0073); an unpaid plan rests it too.
+            return JsonResponse(
+                {"error": "This gym's plan does not include connections."}, status=403
+            )
         try:
             offset = max(0, int(request.GET.get("offset", 0)))
         except ValueError:

@@ -37,7 +37,7 @@
     <a class="card card-link" href="{% url 'modules:list' %}">{% icon "settings" 22 %}<strong>{% translate "Applications" %}</strong><span class="small muted">{% translate "Switch parts of the system on or off." %}</span></a>
     <a class="card card-link" href="{% url 'spreadsheets:home' %}">{% icon "upload" 22 %}<strong>{% translate "Import & export" %}</strong><span class="small muted">{% translate "Bring in members from Excel, or take your data out." %}</span></a>
     {% if role_is_owner %}
-      <a class="card card-link" href="{% url 'api:keys' %}">{% icon "settings" 22 %}<strong>{% translate "Connections" %}</strong><span class="small muted">{% translate "Let your accounting or other software read this gym's data." %}</span></a>
+      <a class="card card-link" href="{% url 'api:keys' %}">{% comment %}Standard and Premium; Basic sees what the plan adds.{% endcomment %}{% icon "settings" 22 %}<strong>{% translate "Connections" %}</strong><span class="small muted">{% translate "Let your accounting or other software read this gym's data." %}</span></a>
       <a class="card card-link" href="{% url 'gyms:activity' %}">{% icon "clock" 22 %}<strong>{% translate "Activity log" %}</strong><span class="small muted">{% translate "Everything that happened, who did it and when." %}</span></a>
     {% endif %}
   </div>

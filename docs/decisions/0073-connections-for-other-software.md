@@ -13,4 +13,6 @@ Status: Built. Joshua: "connection for other software, that needs to be built".
 - The page warns that a key reads members' names and phones; giving one out is the
   owner's choice (and, under the data law, the owner's responsibility).
 - Not built: pushing events to other software (webhooks), and writing through the API.
-  Added when a real program needs them. Which plans include it: open question 43.
+  Added when a real program needs them.
+- **Standard and Premium only** (Joshua, question 43). A Basic gym sees what the plan
+  adds; keys stop answering while a plan is unpaid or on Basic.

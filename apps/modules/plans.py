@@ -46,10 +46,12 @@ CRM = "crm"
 ADVANCED_DASHBOARD = "advanced_dashboard"
 CLASS_ANALYTICS = "class_analytics"
 SHOP = "shop"
+CONNECTIONS = "connections"
 
 FEATURES = {
     LEAD_LIST: Plan.STANDARD,
     SHOP: Plan.STANDARD,
+    CONNECTIONS: Plan.STANDARD,
     CRM: Plan.PREMIUM,
     ADVANCED_DASHBOARD: Plan.PREMIUM,
     CLASS_ANALYTICS: Plan.PREMIUM,

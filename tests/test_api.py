@@ -71,3 +71,26 @@ def test_only_the_owner_makes_keys(owner, add_staff, sign_in):
         services.make_key(by=desk.assignment, name="X")
     page = sign_in(owner).post(reverse("api:keys"), {"name": "Accounting"}).content.decode()
     assert "gymos_" in page and "will not be shown again" in page
+
+
+def test_basic_gyms_have_no_connections(owner, client, sign_in):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.gyms import plans as gym_plans
+
+    key = made(owner)
+    gym_plans.start(
+        gym=owner.gym,
+        members=10,
+        actor=owner.person,
+        today=timezone.localdate() - timedelta(days=40),
+    )
+    gym_plans.record_payment(
+        gym=owner.gym, months=1, method="momo", reference="x", actor=owner.person
+    )
+    response = client.get(reverse("api:members"), HTTP_AUTHORIZATION=f"Bearer {key.secret}")
+    assert response.status_code == 403
+    page = sign_in(owner).get(reverse("api:keys"))
+    assert "This comes with the Standard plan" in page.content.decode()
