@@ -31,8 +31,21 @@
     <dl>
       <dt>{% translate "Still to pay on this invoice (today)" %}</dt><dd class="amount"><strong>{{ still_owed|rwf }}</strong></dd>
       {% if payment.received_by %}<dt>{% translate "Received by" %}</dt><dd>{{ payment.received_by.full_name }}</dd>{% endif %}
+      {% if ebm %}<dt>{% translate "EBM receipt" %}</dt><dd>{{ ebm.number }}</dd>{% endif %}
     </dl>
   </div>
+
+  {% if not payment.is_reversed %}
+    <form method="post" action="{% url 'billing:ebm_number' payment.public_id %}" class="card stack-sm no-print">{% csrf_token %}
+      <label for="ebm-number"><strong>{% if ebm %}{% translate "EBM receipt number" %}{% else %}{% translate "Add the EBM receipt number" %}{% endif %}</strong></label>
+      <p class="small muted">{% translate "The number on the RRA receipt your EBM machine printed for this payment." %}</p>
+      <div class="row">
+        <input id="ebm-number" name="number" value="{{ ebm.number }}" maxlength="40" autocomplete="off">
+        {% if ebm %}<input name="reason" placeholder="{% translate 'Why it changes' %}" maxlength="200" aria-label="{% translate 'Why it changes' %}">{% endif %}
+        <button type="submit" class="btn">{% translate "Save" %}</button>
+      </div>
+    </form>
+  {% endif %}
 
   {% comment %}
     Less paper: the receipt goes to the member's phone from the gym's own

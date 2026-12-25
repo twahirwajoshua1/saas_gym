@@ -18,6 +18,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 from apps.billing.models import (
     Allocation,
+    EbmNumber,
     Invoice,
     InvoiceCancellation,
     InvoiceLine,
@@ -1067,4 +1068,57 @@ def receipt_message(*, gym: Gym, payment: Payment, invoice: Invoice) -> ReceiptM
         text=text,
         whatsapp_url=messaging.whatsapp_url(phone, text),
         sms_url=messaging.sms_url(phone, text),
+    )
+
+
+# --- EBM receipt numbers (decision 0063) --------------------------------------------
+
+
+def ebm_number_for(payment: Payment) -> EbmNumber | None:
+    """The newest EBM number typed for this payment, or None."""
+    return EbmNumber.objects.for_gym(payment.gym).filter(payment=payment).first()
+
+
+@transaction.atomic
+def record_ebm_number(
+    *, by: StaffAssignment, payment: Payment, number: str, reason: str = ""
+) -> EbmNumber:
+    """
+    Note the RRA receipt (EBM) number the gym printed for this payment. A newer
+    number replaces an older one only with a reason; nothing is ever erased.
+    """
+    require_role(by, FRONT_DESK_ROLES)
+    _same_gym(by, payment)
+    number = " ".join((number or "").split()).upper()
+    if not number or len(number) > 40:
+        raise InvalidDetails("ebm_number", "required")
+    reason = " ".join((reason or "").split())
+    current = ebm_number_for(payment)
+    if current is not None:
+        if current.number == number:
+            return current
+        if not reason:
+            raise InvalidDetails("ebm_reason", "required")
+    saved = EbmNumber.objects.create(
+        gym=by.gym, payment=payment, number=number, reason=reason[:200], recorded_by=by.person
+    )
+    audit.record(
+        action="payment.ebm_number",
+        summary=f"EBM number {number} noted for {payment.display_number}"
+        + (f" (was {current.number}: {reason[:80]})" if current else ""),
+        gym=by.gym,
+        actor=by.person,
+        target=payment,
+        details={"number": number, "replaces": current.number if current else None},
+    )
+    return saved
+
+
+def payments_without_ebm(gym: Gym, since: date):
+    """Payments from `since` with no EBM number yet and not reversed, oldest first."""
+    return (
+        Payment.objects.for_gym(gym)
+        .filter(received_on__gte=since, reversal__isnull=True, ebm_numbers__isnull=True)
+        .select_related("member__person")
+        .order_by("number")
     )

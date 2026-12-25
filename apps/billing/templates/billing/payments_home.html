@@ -40,6 +40,18 @@
     </div>
   {% endif %}
 
+  {% if without_ebm %}
+    <details class="card stack-sm">
+      <summary><strong>{% blocktranslate count n=without_ebm|length %}{{ n }} payment this week has no EBM number yet{% plural %}{{ n }} payments this week have no EBM number yet{% endblocktranslate %}</strong></summary>
+      <ul class="item-list">
+        {% for p in without_ebm %}
+          <li><div class="item-main"><a href="{% url 'billing:receipt' p.public_id %}"><strong>{{ p.display_number }}</strong></a>
+            <span class="muted small">{{ p.member.full_name }} · {{ p.received_on|date:"j M" }} · {{ p.amount_rwf|rwf }}</span></div></li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+
   <div class="card stack">
     <h2>{% translate "Recent payments" %}</h2>
     {% if payments %}

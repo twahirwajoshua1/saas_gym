@@ -261,3 +261,26 @@ class ShiftClose(GymOwnedModel):
     @property
     def left_open(self) -> int:
         return self.left_signups + self.left_massages + self.left_part_paid
+
+
+class EbmNumber(GymOwnedModel):
+    """
+    The number on the RRA receipt (EBM) the gym printed for a payment (decision 0063).
+
+    Gym OS does not talk to the EBM: reception types the number from the gym's
+    own EBM machine or app, so the two can be matched. Permanent like all money
+    records; a typing mistake is corrected by a newer number with a reason, and
+    the newest one counts.
+    """
+
+    payment = models.ForeignKey(Payment, on_delete=models.PROTECT, related_name="ebm_numbers")
+    number = models.CharField(max_length=40)
+    reason = models.CharField(max_length=200, blank=True)  # why a newer number replaces one
+    recorded_by = models.ForeignKey(Person, on_delete=models.PROTECT, related_name="+")
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-recorded_at", "-id"]
+
+    def __str__(self):
+        return self.number

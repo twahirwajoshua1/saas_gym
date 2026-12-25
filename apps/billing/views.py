@@ -4,10 +4,13 @@ Screens for selling memberships, taking payments and showing receipts.
 Each screen collects input, calls a function in services.py and shows the result.
 """
 
+from datetime import timedelta
+
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
 
 from apps.billing import services
 from apps.billing.forms import (
@@ -221,8 +224,32 @@ def receipt(request, public_id):
             "invoice": invoice,
             "still_owed": services.outstanding_on(invoice),
             "message": services.receipt_message(gym=request.gym, payment=payment, invoice=invoice),
+            "ebm": services.ebm_number_for(payment),
         },
     )
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(PAYMENTS_FINANCE)
+@require_POST
+def ebm_number(request, public_id):
+    """Note the number of the RRA (EBM) receipt the gym printed for this payment."""
+    payment = _get_payment(request, public_id)
+    try:
+        services.record_ebm_number(
+            by=request.assignment,
+            payment=payment,
+            number=request.POST.get("number", ""),
+            reason=request.POST.get("reason", ""),
+        )
+    except services.InvalidDetails as problem:
+        if problem.field == "ebm_reason":
+            messages.error(request, _("Say why the number changes, for example: typing mistake."))
+        else:
+            messages.error(request, _("Type the number printed on the EBM receipt."))
+    else:
+        messages.success(request, _("EBM number saved."))
+    return redirect("billing:receipt", public_id=payment.public_id)
 
 
 @gym_required(*OWNER_ONLY)
@@ -290,5 +317,8 @@ def payments_home(request):
             "total_outstanding": services.total_outstanding(request.gym),
             "payments": services.recent_payments(request.gym),
             "unpaid_invoices": services.unpaid_invoices(request.gym),
+            "without_ebm": list(
+                services.payments_without_ebm(request.gym, today - timedelta(days=7))[:50]
+            ),
         },
     )
