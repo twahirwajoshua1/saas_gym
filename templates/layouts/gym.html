@@ -36,6 +36,9 @@
           {% if 'payments_finance' in modules_on %}
             <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>
           {% endif %}
+          {% if 'inventory_maintenance' in modules_on %}
+            <a href="{% url 'shop:home' %}" {% if nav_section == 'shop' %}class="is-current" aria-current="page"{% endif %}>{% icon "tag" %}{% translate "Shop" %}</a>
+          {% endif %}
         </nav>
         <nav class="nav" aria-label="{% translate 'Insights' %}">
           <span class="nav-label">{% translate "Insights" %}</span>
@@ -93,6 +96,9 @@
             {% if 'payments_finance' in modules_on %}
               <a href="{% url 'billing:payments_home' %}" {% if nav_section == 'payment' %}class="is-current" aria-current="page"{% endif %}>{% icon "wallet" %}{% translate "Money" %}</a>
               <a href="{% url 'frontdesk:my_shift' %}" {% if nav_section == 'shift' %}class="is-current" aria-current="page"{% endif %}>{% icon "clock" %}{% translate "My shift" %}</a>
+            {% endif %}
+            {% if 'inventory_maintenance' in modules_on %}
+              <a href="{% url 'shop:home' %}" {% if nav_section == 'shop' %}class="is-current" aria-current="page"{% endif %}>{% icon "tag" %}{% translate "Shop" %}</a>
             {% endif %}
             {# Every gym has a report to read, with or without company contracts. #}
             <a href="{% url 'dashboard:reports' %}" {% if nav_section == 'reports' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Reports" %}</a>

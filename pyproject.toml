@@ -40,6 +40,7 @@ layers = [
     "apps.places | apps.training",
     "apps.attendance | apps.mobilemoney",
     "apps.billing | apps.sales",
+    "apps.shop",
     "apps.members | apps.team",
     "apps.modules",
     "apps.gyms | apps.accounts",

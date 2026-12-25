@@ -46,6 +46,7 @@ from apps.members.models import (
 from apps.members.services import InvalidDetails
 from apps.modules import services as module_services
 from apps.modules.catalog import PAYMENTS_FINANCE
+from apps.shop import services as shop
 
 MOBILE_MONEY = (PaymentMethod.MTN_MOMO, PaymentMethod.AIRTEL_MONEY)
 
@@ -928,6 +929,9 @@ def shift_summary(gym: Gym, person, since=None) -> ShiftSummary:
     by_method = dict(
         payments.values("method").annotate(total=Sum("amount_rwf")).values_list("method", "total")
     )
+    # Shop sales are money in the same drawer (decision 0068).
+    for method, total in shop.takings_by_method(gym, person, since).items():
+        by_method[method] = (by_method.get(method) or 0) + total
     mtn = by_method.pop(PaymentMethod.MTN_MOMO, 0) or 0
     airtel = by_method.pop(PaymentMethod.AIRTEL_MONEY, 0) or 0
     cash = by_method.pop(PaymentMethod.CASH, 0) or 0

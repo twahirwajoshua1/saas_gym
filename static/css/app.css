@@ -939,3 +939,4 @@ table.data thead th { background: var(--sunken); }
 .mm-keys[open] > summary { margin-bottom: 12px; }
 .mm-check { display: flex; gap: 8px; align-items: flex-start; }
 .mm-check input { margin-top: 3px; flex: none; }
+.shop-qty { width: 72px; text-align: center; }

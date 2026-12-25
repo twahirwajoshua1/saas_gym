@@ -1,0 +1,75 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money %}
+{% block title %}{% translate "Shop" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "Shop" %}</h1>
+    <p class="sub">{% translate "Water, drinks, protein, clothes. Type how many, choose how they paid, and sell." %}</p></div></div>
+
+  {% if shelf %}
+    <form method="post" action="{% url 'shop:sell' %}" class="card stack">{% csrf_token %}
+      <input type="hidden" name="key" value="{{ key }}">
+      <ul class="item-list">
+        {% for row in shelf %}{% if row.product.is_active %}
+          <li>
+            <div class="item-main"><strong>{{ row.product.name }}</strong>
+              <span class="small muted">{{ row.product.price_rwf|rwf }} · {% if row.in_stock <= 0 %}<span class="badge badge-warn">{% translate "count again" %}</span>{% else %}{% blocktranslate with n=row.in_stock %}{{ n }} on the shelf{% endblocktranslate %}{% endif %}</span></div>
+            <input class="shop-qty" type="number" name="qty-{{ row.product.public_id }}" min="0" max="999" inputmode="numeric" placeholder="0" aria-label="{% blocktranslate with p=row.product.name %}How many {{ p }}{% endblocktranslate %}">
+          </li>
+        {% endif %}{% endfor %}
+      </ul>
+      <div class="row">
+        <select name="method" aria-label="{% translate 'How they paid' %}">{% for code, label in methods %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select>
+        <button class="btn btn-primary">{% translate "Sell" %}</button>
+      </div>
+    </form>
+  {% else %}
+    <section class="card"><p class="muted">{% if role_is_manager %}{% translate "Add what you sell below." %}{% else %}{% translate "The owner has not added any products yet." %}{% endif %}</p></section>
+  {% endif %}
+
+  {% if today %}
+    <section class="card stack-sm">
+      <h2>{% translate "Sold today" %}</h2>
+      <ul class="item-list">
+        {% for sale in today %}
+          <li>
+            <div class="item-main"><strong>{{ sale.display_number }} · {{ sale.total_rwf|rwf }}</strong>
+              <span class="small muted">{{ sale.sold_at|time:"H:i" }} · {{ sale.get_method_display }} · {% for l in sale.lines.all %}{{ l.quantity }}× {{ l.product.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if sale.is_reversed %} · {% translate "reversed" %}{% endif %}</span></div>
+            {% if role_is_owner and not sale.is_reversed %}
+              <form method="post" action="{% url 'shop:reverse' sale.public_id %}" class="row-tight">{% csrf_token %}
+                <input name="reason" placeholder="{% translate 'Why?' %}" maxlength="300" aria-label="{% translate 'Why reverse' %}"><button class="btn btn-small">{% translate "Reverse" %}</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  {% if role_is_manager %}
+    <details class="card stack">
+      <summary><strong>{% translate "Products and stock" %}</strong></summary>
+      <form method="post" action="{% url 'shop:product_save' %}" class="row">{% csrf_token %}
+        <input name="name" placeholder="{% translate 'New product, e.g. Water 500 ml' %}" maxlength="80" aria-label="{% translate 'Name' %}">
+        <input name="price_rwf" placeholder="{% translate 'Price' %}" inputmode="numeric" aria-label="{% translate 'Price' %}">
+        <button class="btn btn-small btn-primary">{% translate "Add" %}</button>
+      </form>
+      <ul class="item-list">
+        {% for row in shelf %}
+          <li>
+            <div class="item-main"><strong>{{ row.product.name }}</strong>
+              <span class="small muted">{{ row.product.price_rwf|rwf }} · {% blocktranslate with n=row.in_stock %}{{ n }} on the shelf{% endblocktranslate %}{% if not row.product.is_active %} · {% translate "not for sale" %}{% endif %}</span></div>
+            <form method="post" action="{% url 'shop:stock' row.product.public_id %}" class="row-tight">{% csrf_token %}
+              <input class="shop-qty" name="quantity" inputmode="numeric" placeholder="0" aria-label="{% translate 'How many' %}">
+              <button class="btn btn-small" name="action" value="received">{% translate "Arrived" %}</button>
+              <button class="btn btn-small" name="action" value="counted">{% translate "Counted" %}</button>
+            </form>
+            <form method="post" action="{% url 'shop:product_save' %}" class="row-tight">{% csrf_token %}
+              <input type="hidden" name="product" value="{{ row.product.public_id }}">
+              {% if row.product.is_active %}<button class="btn btn-small" name="action" value="off">{% translate "Stop selling" %}</button>{% else %}<button class="btn btn-small" name="action" value="on">{% translate "Sell again" %}</button>{% endif %}
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </details>
+  {% endif %}
+{% endblock %}
