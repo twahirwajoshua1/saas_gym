@@ -6,6 +6,7 @@ The business rules (is the name already used? is this phone already a member?)
 live in services.py.
 """
 
+import re
 from datetime import date
 
 from django import forms
@@ -323,12 +324,18 @@ MONTHS = [
 
 class BirthFields(forms.Form):
     """
-    Date of birth as three lists (day, month, year), which a phone shows as
-    scroll wheels, plus the parent's tick for somebody under 18.
+    Date of birth, plus the parent's tick for somebody under 18.
+
+    On the pages it is one box where a person types eight numbers (14081995 or
+    14/08/1995) on the number keypad (decision 0058). The three old fields (day,
+    month, year) are still read when they are sent, by pages that fill them in
+    for somebody the gym already knows.
 
     The date is required: the community needs to know who is under 18. The tick
     is shown only to somebody under 18 and is ignored for anybody else.
     """
+
+    dob = forms.CharField(label=_("Date of birth"), required=False, max_length=20)
 
     dob_day = forms.TypedChoiceField(label=_("Day"), coerce=int, required=False, empty_value=None)
     dob_month = forms.TypedChoiceField(
@@ -357,6 +364,9 @@ class BirthFields(forms.Form):
 
         parts = [cleaned.get("dob_day"), cleaned.get("dob_month"), cleaned.get("dob_year")]
         cleaned["date_of_birth"] = None
+        typed = (cleaned.get("dob") or "").strip()
+        if typed:
+            return self._clean_typed_birth(cleaned, typed)
         if not all(parts):
             self.add_error("dob_year", _("Choose the day, the month and the year."))
         else:
@@ -372,6 +382,46 @@ class BirthFields(forms.Form):
             cleaned["date_of_birth"]
         )
         return cleaned
+
+    def _clean_typed_birth(self, cleaned, typed):
+        """Read the one box: 14081995, 14/08/1995 or 14 8 1995 (day, month, year)."""
+        from apps.members.services import is_under_18
+
+        pieces = [p for p in re.split(r"\D+", typed) if p]
+        if len(pieces) == 1 and len(pieces[0]) in (6, 8):  # 140895 -> the year is too short
+            pieces = [pieces[0][:2], pieces[0][2:4], pieces[0][4:]]
+        if len(pieces) != 3:
+            self.add_error("dob", _("Type the day, month and year, for example 14 08 1995."))
+        elif len(pieces[2]) != 4:
+            self.add_error("dob", _("Write the year in full, for example 1995."))
+        else:
+            try:
+                born = date(int(pieces[2]), int(pieces[1]), int(pieces[0]))
+            except ValueError:
+                self.add_error("dob", _("That date does not exist. Check the day and the month."))
+            else:
+                if born > timezone.localdate():
+                    self.add_error("dob", _("The date of birth cannot be in the future."))
+                elif born.year < timezone.localdate().year - 110:
+                    self.add_error("dob", _("Check the year."))
+                else:
+                    cleaned["date_of_birth"] = born
+        cleaned["parent_consent"] = bool(cleaned.get("parent_consent")) and is_under_18(
+            cleaned["date_of_birth"]
+        )
+        return cleaned
+
+    @property
+    def dob_text(self) -> str:
+        """What the box shows: what was typed, or the date already known, as 14 / 08 / 1995."""
+        if self.is_bound and self.data.get("dob"):
+            return self.data.get("dob")
+        d = self.data.get("dob_day") if self.is_bound else None
+        m = self.data.get("dob_month") if self.is_bound else None
+        y = self.data.get("dob_year") if self.is_bound else None
+        if d and m and y:
+            return f"{int(d):02d} / {int(m):02d} / {y}"
+        return ""
 
     @property
     def under_18(self) -> bool:

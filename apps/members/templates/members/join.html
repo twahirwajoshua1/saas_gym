@@ -24,19 +24,8 @@
     {# --- Prices: a menu by length, with search (decision 0057) ------------- #}
     {% include "members/_join_menu.html" %}
 
-    {# --- Why join ---------------------------------------------------------- #}
-    <section class="j-perks" aria-labelledby="perks-title">
-      <h2 id="perks-title">{% translate "What members get" %}</h2>
-      <div class="j-perk-grid">
-        {% for perk in perks %}
-          <div class="j-perk">
-            {% include "members/_join_icon.html" with name=perk.icon %}
-            <strong>{{ perk.title }}</strong>
-            <span>{{ perk.text }}</span>
-          </div>
-        {% endfor %}
-      </div>
-    </section>
+    {# --- Why join: the best real offer, three promises, the gym's own words (0058) --- #}
+    {% include "members/_join_why.html" %}
 
     {% if brand.photos|length > 1 %}
       <section class="j-gallery" aria-label="{% blocktranslate with g=gym.name %}Inside {{ g }}{% endblocktranslate %}">

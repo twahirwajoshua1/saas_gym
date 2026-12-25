@@ -43,8 +43,39 @@
       show(next.getAttribute("data-tab"), true);
     });
   });
+  // One line of tabs that scrolls sideways. The arrows show only when there is
+  // more on that side; on opening, the row slides a little and back, once a
+  // visit, so people see that it moves.
+  var strip = menu.querySelector(".jm-tabs");
+  var left = menu.querySelector(".jm-arrow-l");
+  var right = menu.querySelector(".jm-arrow-r");
+  function arrows() {
+    var more = strip.scrollWidth - strip.clientWidth;
+    left.hidden = strip.scrollLeft <= 4;
+    right.hidden = strip.scrollLeft >= more - 4;
+  }
+  [left, right].forEach(function (arrow) {
+    arrow.addEventListener("click", function () {
+      strip.scrollBy({ left: Number(arrow.getAttribute("data-scroll")) * strip.clientWidth * 0.6, behavior: "smooth" });
+    });
+  });
+  strip.addEventListener("scroll", arrows, { passive: true });
+  window.addEventListener("resize", arrows);
+  function nudge() {
+    if (strip.scrollWidth - strip.clientWidth < 8 || strip.scrollLeft > 4) return;
+    try { if (sessionStorage.getItem("jm-nudged")) return; sessionStorage.setItem("jm-nudged", "1"); } catch (e) { /* private mode */ }
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setTimeout(function () {
+      strip.scrollTo({ left: 72, behavior: "smooth" });
+      setTimeout(function () { strip.scrollTo({ left: 0, behavior: "smooth" }); }, 650);
+    }, 700);
+  }
+
   var start = menu.getAttribute("data-start") || (tabs[0] && tabs[0].getAttribute("data-tab"));
   if (start) show(start);
+  strip.scrollLeft = 0;
+  arrows();
+  nudge();
 
   function plain(text) {
     return (text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");

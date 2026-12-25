@@ -1,0 +1,22 @@
+{% load i18n %}
+{% comment %}
+  "Why join", under the prices (decision 0058). Built by services.why_join, so
+  every line is true for this gym: no offer card without a real offer.
+{% endcomment %}
+<section class="jw" aria-labelledby="why-title">
+  <h2 id="why-title">{% blocktranslate with g=gym.name %}Why join {{ g }}{% endblocktranslate %}</h2>
+  {% if why.offer %}
+    <div class="jw-offer">
+      {% include "members/_join_icon.html" with name="gift" %}
+      <strong>{{ why.offer.big }}</strong>
+      <span>{{ why.offer.line }}</span>
+      {% if why.offer.small %}<small>{{ why.offer.small }}</small>{% endif %}
+    </div>
+  {% endif %}
+  <div class="jw-tiles">
+    {% for tile in why.tiles %}
+      <div class="jw-tile">{% include "members/_join_icon.html" with name=tile.icon %}<strong>{{ tile.title }}</strong><span>{{ tile.text }}</span></div>
+    {% endfor %}
+  </div>
+  {% if why.about %}<blockquote class="jw-about">“{{ why.about }}”<cite>{{ gym.name }}</cite></blockquote>{% endif %}
+</section>

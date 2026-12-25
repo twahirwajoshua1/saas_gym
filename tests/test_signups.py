@@ -81,7 +81,7 @@ def test_the_sign_up_page_is_open_to_anybody_and_lists_what_is_on_sale(gym, mont
     assert "50,000" in page and "Monthly" in page
     assert "Sign up" in page and "How will you pay?" in page
     assert "Step 1 of 2" not in page  # one short form, no separate "what would you like" step
-    assert "Become a member" in page and "What members get" in page
+    assert "Become a member" in page and "Why join" in page
     # One agreement, no offers box, no branch question.
     assert "terms and privacy notice" in page
     assert "wants_messages" not in page and "Which one will you use?" not in page
@@ -466,20 +466,24 @@ def test_most_popular_needs_real_sales(gym, monthly, monkeypatch):
     assert popular() == [False, True, False, False]
 
 
-def test_what_members_get_lists_only_what_the_gym_has(gym, monthly, client):
+def test_why_join_promises_only_what_the_gym_has(gym, monthly, client):
+    """Decision 0058: no offer card without a real offer; no promise the gym cannot keep."""
     from apps.members import portal
 
     rules = portal.settings_for(gym.gym)
-    rules.referral_percent = 0
+    rules.referral_percent = rules.friend_percent = rules.streak_reward_percent = 0
     rules.save()
     page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
-    assert "Your card on your phone" in page and "Your weekly streak" in page
-    assert "Bring a friend" not in page and "Book classes" not in page
+    assert "Why join" in page and "Walk straight in" in page
+    assert 'class="jw-offer"' not in page and "Bring a friend" not in page
+    assert "Your place is kept" not in page  # this gym has no classes
 
     rules.referral_percent = 10
+    rules.friend_percent = 15
     rules.save()
     page = client.get(reverse("members:join", args=[gym.gym.public_id])).content.decode()
-    assert "Bring a friend" in page and "10% off a month" in page
+    assert 'class="jw-offer"' in page and "Bring a friend" in page
+    assert "saves 15%" in page and "save 10%" in page
 
 
 def test_joining_needs_a_name_a_phone_and_a_date_of_birth(gym, monthly, client):

@@ -50,8 +50,6 @@ from apps.members.models import (
     SignUpPay,
     TicketUse,
 )
-from apps.modules import services as module_services
-from apps.modules.catalog import TRAINING_CLASSES
 
 PAGE_SIZE = 25
 
@@ -876,7 +874,7 @@ def join(request, public_id):
             "form": form,
             "offer": offer,
             "menu": services.join_menu(offer),
-            "perks": _member_perks(gym, rules),
+            "why": services.why_join(gym, rules),
             "brand": member_portal.brand_for(gym),
             "already": already,
             "invite": invite,
@@ -890,58 +888,6 @@ def join(request, public_id):
             "greeting": services.greeting_for(known) if known else None,
         },
     )
-
-
-def _member_perks(gym, rules) -> list[dict]:
-    """
-    What members of this gym really get, for the joining page. Only things the
-    app does today and the gym has switched on: nothing is promised that is
-    not there.
-    """
-    perks = [
-        {
-            "icon": "card",
-            "title": _("Your card on your phone"),
-            "text": _("Show it at the entrance. No paper, nothing to lose."),
-        },
-        {
-            "icon": "flame",
-            "title": _("Your weekly streak"),
-            "text": ngettext(
-                "Come once a week and watch it grow.",
-                "Come %(n)s times a week and watch it grow.",
-                rules.streak_visits_per_week,
-            )
-            % {"n": rules.streak_visits_per_week},
-        },
-    ]
-    if module_services.is_enabled(gym, TRAINING_CLASSES):
-        perks.append(
-            {
-                "icon": "calendar",
-                "title": _("Book classes"),
-                "text": _("See the timetable and keep your place from your phone."),
-            }
-        )
-    if rules.referral_percent:
-        perks.append(
-            {
-                "icon": "gift",
-                "title": _("Bring a friend"),
-                "text": _("%(p)s%% off a month for you when a friend you invite joins.")
-                % {"p": rules.referral_percent},
-            }
-        )
-    if rules.streak_reward_percent:
-        perks.append(
-            {
-                "icon": "star",
-                "title": _("Rewards for showing up"),
-                "text": _("%(p)s%% off a month after %(w)s weeks in a row.")
-                % {"p": rules.streak_reward_percent, "w": rules.streak_reward_weeks},
-            }
-        )
-    return perks
 
 
 def joined(request, gym_id, public_id):

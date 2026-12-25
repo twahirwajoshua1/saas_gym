@@ -1,8 +1,15 @@
 {% load i18n %}
-{# Date of birth (required) and, for somebody under 18, the parent's tick. Needs `form` (BirthFields). #}
+{% comment %}
+  Date of birth (required) as one box: eight numbers on the number keypad, the
+  slashes appear by themselves and the date is read back in words (decision
+  0058). Then, for somebody under 18, the parent's tick. Needs `form` (BirthFields).
+{% endcomment %}
 <div class="p-field" data-birth-block>
-  <label>{% translate "Date of birth" %}</label>
-  <div class="j-dob">{{ form.dob_day }}{{ form.dob_month }}{{ form.dob_year }}</div>
+  <label for="dob">{% translate "Date of birth" %}</label>
+  <input class="p-input j-dob-box" id="dob" name="dob" type="text" inputmode="numeric" autocomplete="bday"
+         placeholder="{% translate 'DD / MM / YYYY' %}" value="{{ form.dob_text }}" maxlength="14" aria-describedby="dob-said">
+  <p class="j-dob-said small" id="dob-said" aria-live="polite"></p>
+  {% for e in form.dob.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
   {% for e in form.dob_day.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
   {% for e in form.dob_year.errors %}<p class="j-error" role="alert">{{ e }}</p>{% endfor %}
   <label class="j-agree" data-parent-tick {% if not form.under_18 %}hidden{% endif %}>

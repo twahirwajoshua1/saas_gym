@@ -181,3 +181,5 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 45. **Staff phone tabs (0056).** Which four places each role gets along the bottom of a
     phone (owner: Today, Members, Sessions, Money; desk: Home, Members, Sessions, My shift;
     coach: My day, My people, Sessions, My numbers; therapist: My day, My people, My numbers).
+46. **Community birthday page (0058).** It still asks with three lists (day, month, year);
+    the sign-ups now use one typed box. Change it to match?

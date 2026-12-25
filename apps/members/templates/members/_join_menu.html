@@ -7,8 +7,13 @@
 {% endcomment %}
 <section class="jm" id="prices" data-start="{{ menu.start }}" aria-label="{% translate 'Prices' %}">
   <div class="jm-bar">
-    <div class="jm-tabs" role="tablist">
-      {% for tab in menu.tabs %}<button type="button" role="tab" class="jm-tab" data-tab="{{ tab.key }}" aria-controls="jm-{{ tab.key }}">{% translate tab.label %}</button>{% endfor %}
+    {# One line that scrolls sideways; the arrows and a nudge on opening say so (0057). #}
+    <div class="jm-tabs-wrap">
+      <button type="button" class="jm-arrow jm-arrow-l" data-scroll="-1" aria-label="{% translate 'Earlier tabs' %}" hidden>‹</button>
+      <div class="jm-tabs" role="tablist">
+        {% for tab in menu.tabs %}<button type="button" role="tab" class="jm-tab" data-tab="{{ tab.key }}" aria-controls="jm-{{ tab.key }}">{% translate tab.label %}<span class="jm-count" aria-label="{% blocktranslate count n=tab.count %}{{ n }} price{% plural %}{{ n }} prices{% endblocktranslate %}">{{ tab.count }}</span></button>{% endfor %}
+      </div>
+      <button type="button" class="jm-arrow jm-arrow-r" data-scroll="1" aria-label="{% translate 'More tabs' %}" hidden>›</button>
     </div>
     <button type="button" class="jm-find" data-find aria-label="{% translate 'Search' %}" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button>

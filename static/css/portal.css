@@ -723,7 +723,48 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 @media (max-width: 380px) { .jm-row .j-pic { width: 44px; height: 44px; } .jm-price { padding: 8px 10px; } }
 .jm.is-searching .jm-tab[aria-selected="true"] { background: var(--p-raised); color: var(--p-dim); box-shadow: none; }
 .jm-search .jm-q, .jm-search .jm-q:focus { border: 0 !important; box-shadow: none !important; outline: none; padding: 0; background: none; }
-/* Every tab in sight: on a phone they wrap onto a second line instead of hiding off the edge (0057). */
-.jm-tabs { flex-wrap: wrap; overflow: visible; row-gap: 8px; }
-.jm.is-tabbed .jm-bar { align-items: flex-start; }
-@media (max-width: 420px) { .jm-tab { padding: 8px 13px; font-size: .84rem; } }
+/* One line of tabs that scrolls; arrows over a fade say there is more (0057). */
+.jm-tabs-wrap { position: relative; flex: 1; min-width: 0; }
+.jm-tabs { scroll-behavior: smooth; }
+.jm-tab { display: inline-flex; align-items: center; gap: 6px; }
+.jm-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 99px; display: inline-grid; place-items: center; font-size: .7rem; font-weight: 700; background: var(--p-surface); color: var(--p-dim); }
+.jm-tab[aria-selected="true"] .jm-count { background: rgba(255, 255, 255, .25); color: #fff; }
+.jm-arrow { position: absolute; top: 0; bottom: 0; z-index: 2; width: 44px; border: 0; padding: 0; font: inherit; font-size: 1.6rem; font-weight: 700; line-height: 1; color: var(--j-brand); cursor: pointer; }
+.jm-arrow[hidden] { display: none; }
+.jm-arrow-r { right: 0; text-align: right; padding-right: 4px; background: linear-gradient(90deg, transparent, var(--p-bg) 55%); animation: jm-hint 1.4s ease-in-out 3; }
+.jm-arrow-l { left: 0; text-align: left; padding-left: 4px; background: linear-gradient(270deg, transparent, var(--p-bg) 55%); }
+@keyframes jm-hint { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .jm-arrow-r { animation: none; } }
+.jm-arrow { width: 52px; display: flex; align-items: center; }
+.jm-arrow-r { justify-content: flex-end; }
+.jm-arrow-l { justify-content: flex-start; }
+.jm-arrow::after { content: ""; }
+.jm-arrow { font-size: 0; }
+.jm-arrow::before { content: "›"; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3rem; font-weight: 700; line-height: 1; background: var(--p-surface); color: var(--j-brand); box-shadow: 0 2px 8px rgba(20, 40, 90, .18); border: 1px solid var(--p-line); padding-bottom: 2px; box-sizing: border-box; }
+.jm-arrow-l::before { content: "‹"; }
+/* Date of birth as one typed box (decision 0058) */
+.j-dob-box { font-size: 1.1rem; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.j-dob-said { margin: 4px 0 0; min-height: 1.2em; color: var(--p-ok); font-weight: 600; }
+.j-dob-said.is-bad { color: var(--p-bad); }
+
+/* --- "Why join" under the prices (decision 0058) --- */
+.jw { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.jw h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+.jw-offer { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 18px 18px 16px 18px; border-radius: 18px; color: #fff; background: radial-gradient(140% 120% at 100% 0%, var(--j-brand-2) 0%, var(--j-brand) 65%); box-shadow: 0 10px 24px color-mix(in srgb, var(--j-brand) 28%, transparent); }
+.jw-offer .j-icon { position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; opacity: .9; }
+.jw-offer strong { font-size: 1.6rem; font-weight: 800; line-height: 1.1; padding-right: 44px; }
+.jw-offer span { font-size: .98rem; font-weight: 600; }
+.jw-offer small { opacity: .85; font-size: .8rem; margin-top: 4px; }
+.jw-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.jw-tile { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 16px; background: var(--p-surface); border: 1px solid var(--p-line); box-shadow: var(--p-shadow); }
+.jw-tile .j-icon { width: 38px; height: 38px; padding: 8px; box-sizing: border-box; border-radius: 12px; color: var(--j-brand); background: color-mix(in srgb, var(--j-brand) 11%, transparent); margin-bottom: 4px; }
+.jw-tile strong { font-size: .95rem; }
+.jw-tile span { font-size: .82rem; color: var(--p-dim); }
+.jw-about { margin: 0; padding: 14px 16px; border-left: 3px solid var(--j-brand); border-radius: 0 14px 14px 0; background: var(--p-surface); font-style: italic; color: var(--p-text); }
+.jw-about cite { display: block; margin-top: 6px; font-style: normal; font-size: .8rem; color: var(--p-dim); }
+.jw-tiles { grid-template-columns: 1fr; gap: 0; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 16px; box-shadow: var(--p-shadow); overflow: hidden; }
+.jw-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ic t" "ic x"; column-gap: 12px; align-items: center; border: 0; border-top: 1px solid var(--p-line); border-radius: 0; box-shadow: none; }
+.jw-tile:first-child { border-top: 0; }
+.jw-tile .j-icon { grid-area: ic; margin: 0; }
+.jw-tile strong { grid-area: t; }
+.jw-tile span { grid-area: x; }

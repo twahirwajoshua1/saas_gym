@@ -15,7 +15,8 @@ from datetime import date, timedelta
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
 from django.db.models import Count, Exists, OuterRef, Q
-from django.utils import timezone
+from django.utils import formats, timezone
+from django.utils.translation import gettext as _
 
 from apps.audit import services as audit
 from apps.gyms.models import Branch, Gym, StaffAssignment
@@ -46,6 +47,8 @@ from apps.members.models import (
     TicketbookService,
     TicketUse,
 )
+from apps.modules import catalog
+from apps.modules import services as module_services
 from apps.people import services as people_services
 from apps.people.phones import InvalidPhoneNumber, normalize_phone
 
@@ -1949,10 +1952,87 @@ def join_menu(offer: dict) -> dict:
         shown.append({"key": "packages", "label": "Packages", "cards": cards, "other": other})
     if tickets:
         shown.append({"key": "tickets", "label": "Tickets", "tickets": tickets})
+    for tab in shown:  # how many prices sit behind each tab, shown on the tab
+        tab["count"] = (
+            sum(len(section["rows"]) for section in tab.get("sections", []))
+            + len(tab.get("cards", []))
+            + len(tab.get("other", []))
+            + len(tab.get("tickets", []))
+        )
     keys = [tab["key"] for tab in shown]
     # Open on Monthly, the main product for most gyms; else the first tab there is.
     start = "month" if "month" in keys else (keys[0] if keys else "")
     return {"tabs": shown, "start": start}
+
+
+def why_join(gym: Gym, rules) -> dict:
+    """
+    "Why join", under the prices (decision 0058): the gym's best real offer in a
+    highlighted card, three short promises, and the gym's own words. Every line
+    is true for this gym: an offer only if one is set, a promise only if the
+    gym uses that part of the app. Nothing is made up.
+    """
+    offer = None
+    running = running_promotions(gym)
+    if running:
+        promotion = running[0][0]
+        offer = {
+            "big": promotion.value_label,
+            "line": promotion.name,
+            "small": _("Until %(day)s") % {"day": formats.date_format(promotion.ends_on, "j F")},
+        }
+    elif rules.friend_percent or rules.referral_percent:
+        if rules.friend_percent and rules.referral_percent:
+            line = _(
+                "Your friend saves %(f)s%% on their first month, and you save %(r)s%% on a month."
+            )
+        elif rules.friend_percent:
+            line = _("Your friend saves %(f)s%% on their first month.")
+        else:
+            line = _("You save %(r)s%% on a month for each friend who joins.")
+        offer = {
+            "big": _("Bring a friend"),
+            "line": line % {"f": rules.friend_percent, "r": rules.referral_percent},
+            "small": _("Once you are a member, invite them from your phone."),
+        }
+    elif rules.streak_reward_percent:
+        offer = {
+            "big": _("%(p)s%% off") % {"p": rules.streak_reward_percent},
+            "line": _("a month, after %(w)s weeks in a row.") % {"w": rules.streak_reward_weeks},
+            "small": _("Come every week and it is yours."),
+        }
+
+    tiles = [
+        {
+            "icon": "card",
+            "title": _("Walk straight in"),
+            "text": _("Your card is on your phone. Show it at the door."),
+        },
+    ]
+    if module_services.is_enabled(gym, catalog.TRAINING_CLASSES):
+        tiles.append(
+            {
+                "icon": "calendar",
+                "title": _("Your place is kept"),
+                "text": _("Book classes from your phone, any time."),
+            }
+        )
+    elif module_services.is_enabled(gym, catalog.COMMUNITY):
+        tiles.append(
+            {
+                "icon": "users",
+                "title": _("Never train alone"),
+                "text": _("Find training partners from your gym."),
+            }
+        )
+    tiles.append(
+        {
+            "icon": "trend",
+            "title": _("See yourself improve"),
+            "text": _("Your weight, your records and your weekly streak, in one place."),
+        }
+    )
+    return {"offer": offer, "tiles": tiles, "about": rules.about_text}
 
 
 def _most_popular(gym: Gym) -> int | None:
