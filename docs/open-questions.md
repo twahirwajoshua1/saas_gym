@@ -171,15 +171,3 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 42. **A class with more than one coach (0053).** **BUILT 2026-12-24.** The rule "each coach 10 + 2 per person"
     needs classes to record several coaches; today a class has one. Until then the one
     coach gets 10 + 5 per person.
-43. **Design refresh defaults (0054).** Taken while Joshua was away, to be checked: same five
-    member tabs inside Community; labelled example cover photo; the three-step bar on joining;
-    the owner's membership ring; the platform's four figures; the coach's two figures; the
-    member dark mode kept, with lighter blue buttons; "Refer" on Home; "Take payment" and
-    "Book a class" on the desk; public pages one column on a computer.
-44. **Member app mockup defaults (0055).** The Offers banner uses the example class photo;
-    the member's name stays small on the card under the plan name.
-45. **Staff phone tabs (0056).** Which four places each role gets along the bottom of a
-    phone (owner: Today, Members, Sessions, Money; desk: Home, Members, Sessions, My shift;
-    coach: My day, My people, Sessions, My numbers; therapist: My day, My people, My numbers).
-46. **Community birthday page (0058).** It still asks with three lists (day, month, year);
-    the sign-ups now use one typed box. Change it to match?

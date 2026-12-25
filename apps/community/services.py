@@ -278,27 +278,6 @@ def set_photo(profile: Profile, jpeg: bytes | None) -> Profile:
     return profile
 
 
-MONTH_NAMES = [
-    (1, "January"), (2, "February"), (3, "March"), (4, "April"), (5, "May"), (6, "June"),
-    (7, "July"), (8, "August"), (9, "September"), (10, "October"), (11, "November"),
-    (12, "December"),
-]  # fmt: skip
-
-
-def birth_years() -> list[int]:
-    """Newest first, from about ten years old."""
-    year = timezone.localdate().year
-    return list(range(year - 10, year - 100, -1))
-
-
-def parse_birth(day, month, year) -> date:
-    """A date from the three lists, or InvalidDetails("birth_date", "invalid")."""
-    try:
-        return date(int(year), int(month), int(day))
-    except (TypeError, ValueError):
-        raise InvalidDetails("birth_date", "invalid") from None
-
-
 @transaction.atomic
 def set_about(profile: Profile, about: str) -> Profile:
     text = " ".join((about or "").split())

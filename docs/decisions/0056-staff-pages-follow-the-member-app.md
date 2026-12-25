@@ -15,4 +15,4 @@ every part of the system."
 - **Phone tabs along the bottom for staff (default):** owner: Today, Members, Sessions,
   Money; desk: Home, Members, Sessions, My shift; coach: My day, My people, Sessions,
   My numbers; therapist: My day, My people, My numbers. The last tab, Menu, opens
-  everything else. Open question 45.
+  everything else. Confirmed by Joshua on 2026-12-25: every default below is accepted ("ok to all"). (Was open question 45.)

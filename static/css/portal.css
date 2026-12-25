@@ -770,3 +770,4 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .jw-tile .j-icon { grid-area: ic; margin: 0; }
 .jw-tile strong { grid-area: t; }
 .jw-tile span { grid-area: x; }
+.portal .j-dob-set .j-dob-part input, .portal .j-dob-set .j-dob-part select { background: var(--p-surface); border: 1px solid var(--p-line); }

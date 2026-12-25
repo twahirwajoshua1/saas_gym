@@ -34,7 +34,7 @@ have the data to support what they have."
 - **Sign-in with a password:** members open their card link (decision 0052).
 - Card / bank payment and "Membership activated" before reception confirms (0054).
 
-## Defaults (Joshua to check, open question 44)
+## Defaults (Confirmed by Joshua on 2026-12-25: every default below is accepted ("ok to all"). They were open question 44.)
 
 - The banner photo is the example class photo; it advertises, it does not claim to be the gym.
 - The member's name stays small at the bottom of the card, for reception.

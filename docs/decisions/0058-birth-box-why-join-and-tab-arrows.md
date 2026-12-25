@@ -10,7 +10,6 @@ Status: Built, asked for by Joshua.
   It is still required (decision 0048: the community must know who is under 18), and
   the parent's tick still shows for somebody under 18. The three old fields are still
   read when a page fills them in for somebody the gym already knows.
-  The community's own birthday page still uses three lists: open question 46.
 - **"What members get" became "Why join <gym>"**, under the prices
   (`services.why_join`). First the gym's best **real** offer in a blue card: a running
   promotion, else the friend discount, else the streak reward; none if the gym has

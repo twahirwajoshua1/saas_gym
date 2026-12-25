@@ -1,8 +1,7 @@
 # 0054: The design refresh from Joshua's mockups
 
 Date: 2026-12-25
-Status: Built. Joshua approved the plan and asked for defaults where a choice was open;
-each default below is marked **(default)** and listed in open question 43 for his check.
+Status: Built. Confirmed by Joshua on 2026-12-25: every default below is accepted ("ok to all"). (They were open question 43.)
 
 The mockups are the visual reference; the app stays the source of truth for what it does.
 No data, rule, permission or money logic changed.

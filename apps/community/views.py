@@ -53,6 +53,7 @@ from apps.gyms import tenancy
 from apps.gyms.districts import DISTRICTS
 from apps.gyms.models import Gym
 from apps.members import services as members
+from apps.members.forms import BirthFields
 from apps.members.models import Member
 from apps.members.services import InvalidDetails
 
@@ -271,33 +272,19 @@ def birth(request, actor):
     """Somebody whose gym never recorded a date of birth gives it, once."""
     if not community.needs_birth_date(actor.profile):
         return redirect(_url(actor, "home"))
-    error = ""
-    if request.method == "POST":
-        try:
-            born = community.parse_birth(
-                request.POST.get("dob_day"),
-                request.POST.get("dob_month"),
-                request.POST.get("dob_year"),
-            )
+    # The same day box, month list and year box as joining (decision 0059).
+    form = BirthFields(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        cleaned = form.clean_birth(dict(form.cleaned_data))
+        if cleaned["date_of_birth"]:
             community.set_birth_date(
                 actor.profile,
-                born=born,
-                parent_consent=request.POST.get("parent_consent") == "on",
+                born=cleaned["date_of_birth"],
+                parent_consent=cleaned["parent_consent"],
                 member=actor.member,
             )
-        except InvalidDetails as problem:
-            error = _problem(problem)
-        else:
             return redirect(_url(actor, "home"))
-    return show(
-        request,
-        actor,
-        "community/birth.html",
-        error=error,
-        days=range(1, 32),
-        years=community.birth_years(),
-        months=community.MONTH_NAMES,
-    )
+    return show(request, actor, "community/birth.html", form=form)
 
 
 # --- Home, people, profile -----------------------------------------------------------
