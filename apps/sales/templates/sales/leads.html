@@ -1,0 +1,59 @@
+{% extends "layouts/gym.html" %}
+{% load i18n phones %}
+{% block title %}{% translate "People who asked" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "People who asked" %}</h1>
+    <p class="sub">{% translate "From the gym's page and the desk. New ones are also at the top of Reach out today. They move to Joined by themselves when they become members." %}</p></div></div>
+
+  {% if funnel %}
+    <div class="tiles">
+      <div class="tile"><span class="stat-label">{% translate "Asked this month" %}</span><span class="stat-value">{{ funnel.asked }}</span></div>
+      <div class="tile"><span class="stat-label">{% translate "Reached" %}</span><span class="stat-value">{{ funnel.reached }}</span></div>
+      <div class="tile"><span class="stat-label">{% translate "Came to visit" %}</span><span class="stat-value">{{ funnel.visited }}</span></div>
+      <div class="tile"><span class="stat-label">{% translate "Joined" %}</span><span class="stat-value">{{ funnel.joined }}</span><span class="stat-foot">{{ funnel.joined_percent }}%</span></div>
+    </div>
+  {% endif %}
+
+  <details class="card">
+    <summary><strong>{% translate "Somebody asked at the desk or on the phone" %}</strong></summary>
+    <form method="post" action="{% url 'sales:lead_add' %}" class="form">{% csrf_token %}
+      <div class="field"><label for="l-name">{% translate "Name" %}</label><input id="l-name" name="full_name" maxlength="150"></div>
+      <div class="field"><label for="l-phone">{% translate "Phone" %}</label><input id="l-phone" name="phone" inputmode="tel"></div>
+      <div class="field"><label for="l-day">{% translate "Day they will come (optional)" %}</label><input id="l-day" name="visit_on" type="date"></div>
+      <div class="field"><label for="l-int">{% translate "What they want (optional)" %}</label><input id="l-int" name="interest" maxlength="200"></div>
+      <div class="form-actions"><button class="btn btn-primary">{% translate "Add" %}</button></div>
+    </form>
+  </details>
+
+  <div class="chip-row">
+    <a class="chip {% if show == 'open' %}is-current{% endif %}" href="?show=open">{% translate "Still open" %}</a>
+    <a class="chip {% if show == 'joined' %}is-current{% endif %}" href="?show=joined">{% translate "Joined" %}</a>
+    <a class="chip {% if show == 'lost' %}is-current{% endif %}" href="?show=lost">{% translate "Not interested" %}</a>
+  </div>
+
+  <section class="card">
+    {% if leads %}
+      <ul class="item-list">
+        {% for lead in leads %}
+          <li>
+            <div class="item-main">
+              <strong>{{ lead.full_name }}</strong>
+              <span class="small muted">{{ lead.get_status_display }} · {{ lead.phone|phone }} · {% translate "asked" %} {{ lead.created_at|date:"j M" }}{% if lead.visit_on %} · {% translate "visit" %} {{ lead.visit_on|date:"j M" }}{% endif %}{% if lead.interest %} · {{ lead.interest }}{% endif %}</span>
+              {% if crm %}
+                {% for n in lead.notes.all %}<span class="small">“{{ n.text }}” · {{ n.by.full_name }}, {{ n.created_at|date:"j M" }}</span>{% endfor %}
+                <form method="post" action="{% url 'sales:note' lead.public_id %}" class="row-tight">{% csrf_token %}<input name="text" placeholder="{% translate 'What happened?' %}" maxlength="500" aria-label="{% translate 'Note' %}"><button class="btn btn-small">{% translate "Save" %}</button></form>
+              {% endif %}
+            </div>
+            {% if lead.status != "joined" %}
+              <form method="post" action="{% url 'sales:status' lead.public_id %}" class="row-tight">{% csrf_token %}
+                <input type="hidden" name="back" value="{{ request.get_full_path }}">
+                {% if lead.status != "visited" %}<button class="btn btn-small" name="status" value="visited">{% translate "Came" %}</button>{% endif %}
+                {% if lead.status != "lost" %}<button class="btn btn-small" name="status" value="lost">{% translate "Not interested" %}</button>{% endif %}
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}<p class="muted">{% translate "Nobody here yet." %}</p>{% endif %}
+  </section>
+{% endblock %}

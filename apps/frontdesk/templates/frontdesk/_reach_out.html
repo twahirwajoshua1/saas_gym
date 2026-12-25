@@ -1,5 +1,19 @@
 {% load i18n phones %}
 <ul class="item-list">
+  {% for r in lead_reminders %}
+    <li>
+      <div class="item-main">
+        <strong>{{ r.lead.full_name }} <span class="badge badge-info">{% translate "New" %}</span></strong>
+        <span class="small muted">{{ r.detail }} · {{ r.lead.phone|phone }}</span>
+      </div>
+      <div class="item-actions">
+        <form method="post" action="{% url 'sales:reach' r.lead.public_id %}" target="_blank" class="row-tight">{% csrf_token %}
+          <button class="btn btn-small btn-primary" name="to" value="{{ r.whatsapp_url }}">{% translate "WhatsApp" %}</button>
+          <button class="btn btn-small" name="to" value="{{ r.call_url }}">{% translate "Call" %}</button>
+        </form>
+      </div>
+    </li>
+  {% endfor %}
   {% for r in reminders %}
     <li>
       <div class="item-main">

@@ -145,14 +145,14 @@
       </section>
       {% endif %}
     </div>
-{% if reminders and not role_is_trainer %}
+{% if reminders or lead_reminders %}{% if not role_is_trainer %}
   <section class="card stack">
     <div class="card-head">
       <div><h2>{% translate "Reach out today" %}</h2>
-        <p class="sub">{% translate "The message is written for you; you can change it before sending. Once you message or call someone, they leave the list for today." %}</p></div>
+        <p class="sub">{% translate "People who asked about the gym, then members. The message is written for you; you can change it before sending. Once you message or call someone, they leave the list for today." %}</p></div>
       <a class="small strong" href="{% url 'frontdesk:follow_ups' %}">{% translate "See everyone" %}</a>
     </div>
     {% include "frontdesk/_reach_out.html" %}
   </section>
-{% endif %}
+{% endif %}{% endif %}
 </div>

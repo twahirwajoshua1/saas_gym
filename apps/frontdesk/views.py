@@ -46,6 +46,7 @@ from apps.modules.catalog import (
     TRAINING_CLASSES,
 )
 from apps.modules.decorators import module_required, plan_page
+from apps.sales import services as sales
 
 COOKIE = "gymos_tablet"
 COOKIE_AGE = 3 * 365 * 24 * 3600
@@ -89,6 +90,7 @@ def desk(request):
             **({"branch": branch} if branch else {})
         ),
         "corporate_on": module_services.is_enabled(request.gym, CORPORATE_WELLNESS),
+        "lead_reminders": sales.to_reach(request.gym, today),
         "reminders": services.reminders(request.gym, today)
         # Part of every plan; it rests only while the gym's plan is unpaid.
         if module_plans.plan_allows(request.gym, RETENTION_LOYALTY)
@@ -743,5 +745,10 @@ def follow_ups(request):
     return render(
         request,
         "frontdesk/follow_ups.html",
-        {"reminders": services.reminders(request.gym, today, limit=None), "today": today},
+        {
+            "reminders": services.reminders(request.gym, today, limit=None),
+            "lead_reminders": sales.to_reach(request.gym, today),
+            "takes_leads": sales.takes_leads(request.gym),
+            "today": today,
+        },
     )

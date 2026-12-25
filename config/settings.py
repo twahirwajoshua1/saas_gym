@@ -118,6 +118,7 @@ LOCAL_APPS = [
     "apps.massage",
     "apps.attendance",
     "apps.mobilemoney",
+    "apps.sales",
     "apps.corporate",
     "apps.frontdesk",
     "apps.dashboard",

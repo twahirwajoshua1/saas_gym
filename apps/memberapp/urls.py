@@ -10,6 +10,7 @@ members_only = views.for_active_members
 
 urlpatterns = [
     path("g/<slug:slug>/", views_site.site, name="site"),
+    path("g/<slug:slug>/visit/", views_site.book_visit, name="book_visit"),
     path(
         "gym/join/<uuid:gym_id>/massage/<uuid:type_id>/",
         views_join.join_massage,
