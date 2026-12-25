@@ -13,6 +13,10 @@
       </form>
     </section>
   {% endif %}
+  <section class="card pick-row">
+    <div><strong>{% translate "Language" %}</strong><p class="small muted">{% translate "For you on this computer or phone." %}</p></div>
+    {% include "components/language.html" %}
+  </section>
   <div class="card-grid">
     <a class="card card-link" href="{% url 'dashboard:plan' %}">{% icon "wallet" 22 %}<strong>{% translate "Your plan" %}</strong><span class="small muted">{% translate "What you have with Gym OS, until when, and how to pay." %}</span></a>
     {% if role_is_owner and 'payments_finance' in modules_on %}

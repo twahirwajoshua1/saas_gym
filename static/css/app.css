@@ -1030,3 +1030,7 @@ table.data thead th { background: var(--sunken); }
 .offline-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .offline-search { font-size: 1.05rem; min-height: 48px; }
 .offline-desk li.is-refused { background: var(--danger-bg); }
+/* Language choice (decision 0075) */
+.lang-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.lang-pick button { min-height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); font: inherit; font-size: .85rem; font-weight: 500; cursor: pointer; }
+.lang-pick button.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }

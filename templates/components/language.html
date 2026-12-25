@@ -1,0 +1,12 @@
+{% load i18n %}
+{% comment %}
+  English, Kinyarwanda or French, kept on this phone (decision 0075). Three buttons,
+  the chosen one filled; nothing to open or work out.
+{% endcomment %}
+{% get_current_language as here %}
+<form method="post" action="{% url 'set_language' %}" class="lang-pick" aria-label="{% translate 'Language' %}">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <button name="language" value="en" class="{% if here == 'en' %}is-on{% endif %}" lang="en">English</button>
+  <button name="language" value="rw" class="{% if here == 'rw' %}is-on{% endif %}" lang="rw">Kinyarwanda</button>
+  <button name="language" value="fr" class="{% if here == 'fr' %}is-on{% endif %}" lang="fr">Français</button>
+</form>

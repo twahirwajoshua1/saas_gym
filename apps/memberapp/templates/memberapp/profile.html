@@ -36,6 +36,10 @@
 
 
   {# Light or dark: kept on this phone only. Without a script the phone's own setting decides. #}
+  <section class="p-card" id="language">
+    <h2>{% translate "Language" %}</h2>
+    {% include "components/language.html" %}
+  </section>
   <section class="p-card" id="settings">
     <h2>{% translate "Look" %}</h2>
     <div class="p-theme" role="group" aria-label="{% translate 'Look' %}" data-look>

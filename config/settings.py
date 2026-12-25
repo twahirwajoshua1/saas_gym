@@ -140,6 +140,8 @@ MIDDLEWARE = [
     # Serves CSS, JavaScript and fonts when DEBUG is off (see Static files).
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    # The language each person chose (English, Kinyarwanda, French; decision 0075).
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -244,6 +246,11 @@ AUTH_PASSWORD_VALIDATORS = [
 # --- Language and time ------------------------------------------------------
 
 LANGUAGE_CODE = "en"
+
+# English first; Kinyarwanda and French translated by us and checked by Joshua
+# before release (decision 0075).
+LANGUAGES = [("en", "English"), ("rw", "Kinyarwanda"), ("fr", "Français")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 
 # Times are stored in the database in UTC and shown to users in Kigali time.
 TIME_ZONE = "Africa/Kigali"
