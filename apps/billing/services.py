@@ -192,6 +192,17 @@ def _create_payment(
     *, by: StaffAssignment, invoice: Invoice, payment: PaymentInput, idempotency_key
 ) -> Payment:
     """Validate and save a payment towards an invoice. The caller holds the lock."""
+    return _save_payment(
+        gym=by.gym,
+        person=by.person,
+        invoice=invoice,
+        payment=payment,
+        idempotency_key=idempotency_key,
+    )
+
+
+def _save_payment(*, gym, person, invoice: Invoice, payment: PaymentInput, idempotency_key):
+    """Save a payment; `person` is who received it, or None when the provider confirmed it."""
     if payment.method not in PaymentMethod.values:
         raise InvalidDetails("method", "invalid")
 
@@ -204,29 +215,28 @@ def _create_payment(
 
     # The transaction reference is no longer typed in at the desk: the number is
     # long, nobody reads it off a phone correctly, and a wrong one is worse than
-    # none. The field is kept so that payments recorded before this change keep
-    # theirs, and so a provider can fill it in when mobile money is connected.
-    reference = " ".join((payment.reference or "").split())
+    # none. A provider fills it in when mobile money is connected (decision 0062).
+    reference = " ".join((payment.reference or "").split())[:60]
 
     saved = Payment.objects.create(
-        gym=by.gym,
-        number=_lock_and_next_number(by.gym, "receipt"),
+        gym=gym,
+        number=_lock_and_next_number(gym, "receipt"),
         member=invoice.member,
         amount_rwf=amount,
         method=payment.method,
         reference=reference,
-        received_by=by.person,
+        received_by=person,
         idempotency_key=idempotency_key,
     )
-    Allocation.objects.create(gym=by.gym, payment=saved, invoice=invoice, amount_rwf=amount)
+    Allocation.objects.create(gym=gym, payment=saved, invoice=invoice, amount_rwf=amount)
     LedgerEntry.objects.create(
-        gym=by.gym,
+        gym=gym,
         member=invoice.member,
         kind=LedgerKind.PAYMENT_RECEIVED,
         amount_rwf=-amount,
         invoice=invoice,
         payment=saved,
-        created_by=by.person,
+        created_by=person,
     )
     audit.record(
         action="payment.recorded",
@@ -234,13 +244,37 @@ def _create_payment(
             f"{amount:,} RWF received from {invoice.member.full_name} "
             f"by {saved.get_method_display()} ({saved.display_number})"
         ),
-        gym=by.gym,
-        actor=by.person,
+        gym=gym,
+        actor=person,
         target=saved,
         details={"invoice": invoice.display_number, "amount_rwf": amount, "method": saved.method},
     )
     _earn_invite_reward_if_a_full_month_is_paid(invoice)
     return saved
+
+
+@transaction.atomic
+def record_provider_payment(
+    *, invoice: Invoice, amount_rwf: int, method: str, reference: str, idempotency_key
+) -> Payment:
+    """
+    Record money that MTN or Airtel confirmed was paid into the gym's own
+    account (decision 0062). Nobody at the desk received it, so it has no
+    receiver. The same key twice returns the first payment.
+    """
+    gym = invoice.gym
+    _require_payments(gym)
+    _lock_billing(gym)
+    earlier = Payment.objects.for_gym(gym).filter(idempotency_key=idempotency_key).first()
+    if earlier is not None:
+        return earlier
+    return _save_payment(
+        gym=gym,
+        person=None,
+        invoice=invoice,
+        payment=PaymentInput(method=method, amount_rwf=amount_rwf, reference=reference),
+        idempotency_key=idempotency_key,
+    )
 
 
 def _months_of(membership) -> int:

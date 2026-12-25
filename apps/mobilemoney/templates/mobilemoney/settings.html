@@ -1,0 +1,57 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons money %}
+{% block title %}{% translate "Mobile money" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "Mobile money" %}</h1>
+    <p class="sub">{% translate "Let members pay from their phone, straight into your own MTN or Airtel merchant account. The money never passes through Gym OS." %}</p></div></div>
+
+  {% for code, name in providers %}
+    {% with c=connections|dictitem:code %}
+    <section class="card stack" id="{{ code }}">
+      <div class="card-head"><h2>{{ name }}</h2>
+        {% if c.ready %}<span class="badge badge-on">{% translate "Members can pay" %}</span>
+        {% elif c.tested_ok_at %}<span class="badge badge-info">{% translate "Tested, not switched on" %}</span>
+        {% elif c %}<span class="badge badge-warn">{% translate "Not working yet" %}</span>
+        {% else %}<span class="badge badge-off">{% translate "Not connected" %}</span>{% endif %}
+      </div>
+      {% if c.last_error %}<p class="notice notice-error">{{ c.last_error }}</p>{% endif %}
+      {% if c.tested_ok_at %}
+        <form method="post" action="{% url 'mobilemoney:switch' code %}" class="row">{% csrf_token %}
+          {% if c.is_on %}<input type="hidden" name="on" value="no"><button class="btn">{% translate "Stop members paying this way" %}</button>
+          {% else %}<input type="hidden" name="on" value="yes"><button class="btn btn-primary">{% translate "Let members pay this way" %}</button>{% endif %}
+        </form>
+      {% endif %}
+      <details class="mm-keys">
+        <summary>{% if c %}{% translate "Change the keys" %}{% else %}{% translate "Connect" %}{% endif %}</summary>
+        <form method="post" action="{% url 'mobilemoney:save' code %}" class="form" autocomplete="off">{% csrf_token %}
+          <div class="field"><label for="{{ code }}-url">{% translate "Address" %}</label><input id="{{ code }}-url" name="base_url" value="{{ c.base_url }}" placeholder="https://"></div>
+          {% if code == "mtn" %}
+            <div class="field"><label for="mtn-env">{% translate "Environment name" %}</label><input id="mtn-env" name="target_environment" value="{{ c.target_environment }}" placeholder="mtnrwanda"></div>
+            <div class="field"><label for="mtn-user">{% translate "API user" %}</label><input id="mtn-user" name="username" value="{{ c.username }}"></div>
+            <div class="field"><label for="mtn-sub">{% translate "Subscription key" %}</label><input id="mtn-sub" name="subscription_key" type="password" placeholder="{% if c %}{% translate 'Saved; leave empty to keep' %}{% endif %}"></div>
+            <div class="field"><label for="mtn-key">{% translate "API key" %}</label><input id="mtn-key" name="secret" type="password" placeholder="{% if c %}{% translate 'Saved; leave empty to keep' %}{% endif %}"></div>
+          {% else %}
+            <div class="field"><label for="airtel-id">{% translate "Client ID" %}</label><input id="airtel-id" name="username" value="{{ c.username }}"></div>
+            <div class="field"><label for="airtel-secret">{% translate "Client secret" %}</label><input id="airtel-secret" name="secret" type="password" placeholder="{% if c %}{% translate 'Saved; leave empty to keep' %}{% endif %}"></div>
+          {% endif %}
+          <label class="mm-check small"><input type="checkbox" name="is_live" value="yes" {% if c.is_live %}checked{% endif %}><span>{% translate "Real money (leave unticked while testing with the provider's test keys)" %}</span></label>
+          <div class="form-actions"><button type="submit" class="btn btn-primary">{% translate "Save and test" %}</button></div>
+        </form>
+      </details>
+    </section>
+    {% endwith %}
+  {% endfor %}
+
+  {% if recent %}
+    <section class="card stack-sm">
+      <h2>{% translate "Recent payments from phones" %}</h2>
+      <ul class="item-list">
+        {% for r in recent %}
+          <li><div class="item-main"><strong>{{ r.member.full_name }} · {{ r.amount_rwf|rwf }}</strong>
+            <span class="small muted">{{ r.created_at|date:"j M, H:i" }} · {{ r.get_provider_display }} · {{ r.invoice.display_number }}{% if r.reason %} · {{ r.reason }}{% endif %}</span></div>
+            <span class="badge {% if r.status == 'paid' %}badge-on{% elif r.status == 'waiting' %}badge-info{% elif r.status == 'check' %}badge-warn{% else %}badge-off{% endif %}">{{ r.get_status_display }}</span></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

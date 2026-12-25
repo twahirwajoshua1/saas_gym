@@ -51,6 +51,7 @@ from apps.members.models import (
     SupportKind,
     SupportMessage,
 )
+from apps.mobilemoney import services as mobile_money
 from apps.modules import services as module_services
 from apps.modules.catalog import TRAINING_CLASSES
 from apps.people import email as people_email
@@ -886,6 +887,51 @@ def payments(request, token):
         waiting=list(
             PaymentNotice.objects.filter(gym=member.gym, member=member, handled_at__isnull=True)
         ),
+        # Paying from the phone into the gym's own account, once the gym connected it.
+        pay_now=bool(mobile_money.ready_providers(member.gym)) and bool(invoices),
+        pay_waiting=mobile_money.waiting_for(member).first(),
+        phone=member.person.phone,
+    )
+
+
+PAY_PROBLEMS = {
+    "provider_not_connected": "This gym does not take payments from that network yet. Pay at "
+    "reception, or use the other number.",
+    "provider_refused": "The payment could not start. Please try again in a minute.",
+    "already_waiting": "Your phone already has a payment waiting: check it.",
+    "nothing_owed": "That bill is already paid.",
+    "invalid": "Check the phone number.",
+}
+
+
+@require_POST
+def pay_now(request, token):
+    """Send MTN's or Airtel's payment prompt to the member's phone for their oldest bill."""
+    member = _member_for_token(token)
+    owed = [i for i in billing.invoices_for(member) if i.owed_rwf > 0]
+    if not owed:
+        return redirect("memberapp:payments", token=token)
+    try:
+        mobile_money.ask_member_to_pay(
+            member=member, invoice=owed[-1], phone=request.POST.get("phone", "")
+        )
+    except members.InvalidDetails as problem:
+        messages.error(request, _(PAY_PROBLEMS.get(problem.reason, PAY_PROBLEMS["invalid"])))
+    return redirect("memberapp:payments", token=token)
+
+
+@require_GET
+def pay_status(request, token):
+    """Asked every few seconds by the payments page while a prompt waits on the phone."""
+    member = _member_for_token(token)
+    pay_request = (
+        mobile_money.waiting_for(member).first()
+        or member.pay_requests.filter(gym=member.gym).order_by("-created_at").first()
+    )
+    if pay_request is not None:
+        pay_request = mobile_money.check(pay_request)
+    return render(
+        request, "memberapp/_pay_status.html", {"token": token, "pay_request": pay_request}
     )
 
 

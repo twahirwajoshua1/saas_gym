@@ -117,6 +117,7 @@ LOCAL_APPS = [
     "apps.training",
     "apps.massage",
     "apps.attendance",
+    "apps.mobilemoney",
     "apps.corporate",
     "apps.frontdesk",
     "apps.dashboard",
@@ -366,3 +367,11 @@ PASSWORD_RESET_TIMEOUT = 60 * 60
 GYMOS_PAY_MOMO_NUMBER = env("GYMOS_PAY_MOMO_NUMBER", default="")
 GYMOS_PAY_MOMO_NAME = env("GYMOS_PAY_MOMO_NAME", default="")
 GYMOS_PAY_BANK = env("GYMOS_PAY_BANK", default="")
+
+
+# --- Mobile money from the member's phone (decision 0062) -----------------------
+
+# The address people reach this installation at, such as https://gymos.rw. MTN
+# tells us at once when a member has paid by calling an address under it; without
+# it, the member's page keeps asking MTN or Airtel instead, which also works.
+PUBLIC_BASE_URL = env("PUBLIC_BASE_URL", default="")

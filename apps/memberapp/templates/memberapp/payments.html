@@ -1,5 +1,5 @@
 {% extends "memberapp/portal_base.html" %}
-{% load i18n money %}
+{% load i18n money static %}
 {% block page_title %}{% translate "Payments" %}{% endblock %}
 {% block content %}
   <h1>{% translate "Payments" %}</h1>
@@ -8,7 +8,15 @@
     <div class="p-label">{% translate "You owe" %}</div>
     <p class="p-name" style="text-align:left;font-size:1.6rem">{{ owes|rwf }}</p>
     {% for i in invoices %}<p class="small muted">{{ i.display_number }} · {{ i.owed_rwf|rwf }}</p>{% endfor %}
-    {% if owes > 0 %}
+    {% if pay_waiting %}{% include "memberapp/_pay_status.html" with pay_request=pay_waiting %}<script src="{% static 'js/pay-status.js' %}" defer></script>{% endif %}
+    {% if owes > 0 and pay_now and not pay_waiting %}
+      <form method="post" action="{% url 'memberapp:pay_now' token %}" class="stack-sm">{% csrf_token %}
+        <label class="small" for="pay-phone">{% translate "Pay from this phone number" %}</label>
+        <input class="p-input" id="pay-phone" name="phone" value="{{ phone }}" inputmode="tel">
+        <button class="p-btn p-btn-main">{% with inv=invoices|last %}{% blocktranslate with a=inv.owed_rwf|rwf %}Pay {{ a }} now{% endblocktranslate %}{% endwith %}</button>
+        <p class="small muted">{% translate "Your phone will ask for your PIN. The money goes straight to the gym." %}</p>
+      </form>
+    {% elif owes > 0 %}
       {% if rules.momo_code %}<p class="p-note">{% blocktranslate with c=rules.momo_code %}Pay to: {{ c }}{% endblocktranslate %}</p>{% endif %}
       {% if dial %}<a class="p-btn p-btn-main" href="{{ dial }}">{% blocktranslate with a=owes|rwf %}Pay {{ a }}{% endblocktranslate %}</a>
       {% elif not rules.momo_code %}<p class="small muted">{% translate "Pay at reception." %}</p>{% endif %}
@@ -22,7 +30,8 @@
           </form>
         {% endif %}
       {% endif %}
-    {% else %}<p class="muted">{% translate "You are all paid up." %}</p>{% endif %}
+    {% endif %}
+    {% if owes <= 0 %}<p class="muted">{% translate "You are all paid up." %}</p>{% endif %}
     {% if renew_on %}<a class="p-btn" href="{% url 'memberapp:card_renew' token %}">{% translate "Renew your membership" %}</a>{% endif %}
   </section>
 

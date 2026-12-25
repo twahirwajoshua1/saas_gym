@@ -15,6 +15,9 @@
   {% endif %}
   <div class="card-grid">
     <a class="card card-link" href="{% url 'dashboard:plan' %}">{% icon "wallet" 22 %}<strong>{% translate "Your plan" %}</strong><span class="small muted">{% translate "What you have with Gym OS, until when, and how to pay." %}</span></a>
+    {% if role_is_owner and 'payments_finance' in modules_on %}
+      <a class="card card-link" href="{% url 'mobilemoney:settings' %}">{% icon "wallet" 22 %}<strong>{% translate "Mobile money" %}</strong><span class="small muted">{% translate "Members pay from their phone into your own MTN or Airtel account." %}</span></a>
+    {% endif %}
     <a class="card card-link" href="{% url 'members:package_list' %}">{% icon "tag" 22 %}<strong>{% translate "Packages and services" %}</strong><span class="small muted">{% translate "What you sell: what each package includes, its rule and its price." %}</span></a>
     {% if 'training_classes' in modules_on %}
     {% endif %}

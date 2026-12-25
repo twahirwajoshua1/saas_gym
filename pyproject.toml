@@ -38,7 +38,7 @@ layers = [
     "apps.corporate",
     "apps.classes",
     "apps.places | apps.training",
-    "apps.attendance",
+    "apps.attendance | apps.mobilemoney",
     "apps.billing",
     "apps.members | apps.team",
     "apps.modules",

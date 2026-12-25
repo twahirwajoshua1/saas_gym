@@ -1,0 +1,15 @@
+{% load i18n money %}
+{% if pay_request %}
+  <div id="pay-status" class="p-note" data-url="{% url 'memberapp:pay_status' token %}" {% if pay_request.status != "waiting" %}data-done="1"{% endif %} role="status" aria-live="polite">
+    {% if pay_request.status == "waiting" %}
+      {% blocktranslate with a=pay_request.amount_rwf|rwf %}Check your phone: type your PIN to pay {{ a }}.{% endblocktranslate %}
+    {% elif pay_request.status == "paid" %}
+      {% translate "Paid. Thank you! Your receipt is below." %}
+      {% if pay_request.payment %}<a href="{% url 'memberapp:receipt' token pay_request.payment.public_id %}">{% translate "See the receipt" %}</a>{% endif %}
+    {% elif pay_request.status == "check" %}
+      {% translate "Your payment arrived. Reception will check it and send your receipt." %}
+    {% else %}
+      {% translate "The payment did not go through. You can try again." %}
+    {% endif %}
+  </div>
+{% endif %}

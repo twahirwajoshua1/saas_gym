@@ -13,6 +13,7 @@ urlpatterns = [
     path("platform/", include("apps.platformadmin.urls")),
     path("accounts/", include("apps.accounts.urls")),
     path("gym/modules/", include("apps.modules.urls")),
+    path("", include("apps.mobilemoney.urls")),
     path("", include("apps.memberapp.urls")),
     path("", include("apps.community.urls")),
     path("", include("apps.corporate.urls")),

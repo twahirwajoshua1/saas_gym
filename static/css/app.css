@@ -932,3 +932,10 @@ table.data thead th { background: var(--sunken); }
 @media (max-width: 600px) { .s-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .s-actions a { font-size: 0.74rem; padding: 10px 4px 8px; } .s-actions a span { width: 38px; height: 38px; } }
 .plan-banner { display: block; text-decoration: none; }
 .plan-banner:hover { text-decoration: underline; }
+
+/* Mobile money keys (decision 0062): closed until the owner presses Connect. */
+.mm-keys > summary { display: inline-flex; cursor: pointer; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-weight: 500; list-style: none; }
+.mm-keys > summary::-webkit-details-marker { display: none; }
+.mm-keys[open] > summary { margin-bottom: 12px; }
+.mm-check { display: flex; gap: 8px; align-items: flex-start; }
+.mm-check input { margin-top: 3px; flex: none; }
