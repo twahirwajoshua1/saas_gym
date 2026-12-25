@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
@@ -14,14 +15,21 @@ from apps.corporate import services as corporate
 from apps.dashboard import reportfiles, services
 from apps.dashboard.forms import ReportFilterForm
 from apps.dashboard.services import PREVIEW_ROWS, RenewalView
+from apps.gyms import plans as gym_plans
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES
 from apps.gyms.tenancy import gym_required
 from apps.modules import services as modules
 from apps.modules.catalog import COMMUNITY, CORPORATE_WELLNESS
+from apps.modules.decorators import paid_required
 
 
 @gym_required(*MANAGER_ROLES)
 def figures(request):
+    if gym_plans.standing(request.gym).is_limited:
+        # The figures rest while the plan is unpaid; say so where they would be.
+        if request.headers.get("HX-Request"):
+            return render(request, "modules/_plan_note.html", {"reason": "unpaid"})
+        return render(request, "modules/plan_closed.html", {"reason": "unpaid"}, status=402)
     context = {"figures": services.overview(request.gym, timezone.localdate())}
     # The Overview page asks for this part on its own (via HTMX) and places it inline.
     if request.headers.get("HX-Request"):
@@ -30,6 +38,7 @@ def figures(request):
 
 
 @gym_required(*FRONT_DESK_ROLES)
+@paid_required
 def renewals(request):
     view = request.GET.get("show", RenewalView.SOON)
     if view not in (RenewalView.SOON, RenewalView.LATER, RenewalView.LAPSED):
@@ -56,6 +65,7 @@ def _recent_months(today, how_many: int) -> list:
 
 
 @gym_required(*MANAGER_ROLES)
+@paid_required
 def growth(request):
     """
     Whether the gym is getting bigger or smaller, and why.
@@ -87,6 +97,7 @@ def growth(request):
 
 
 @gym_required(*FRONT_DESK_ROLES)
+@paid_required
 def trials(request):
     """
     Everyone on a trial pass: how long they have left, whether they came
@@ -139,6 +150,7 @@ def _read_filters(request):
 
 
 @gym_required(*FRONT_DESK_ROLES)
+@paid_required
 def reports(request):
     """
     What happened between two days: money in, subscriptions sold, who came.
@@ -181,6 +193,7 @@ def reports(request):
 
 
 @gym_required(*FRONT_DESK_ROLES)
+@paid_required
 def report_download(request, suffix):
     """The report as a file, holding whatever the filters are showing."""
     if suffix not in ("pdf", "xlsx"):
@@ -209,6 +222,7 @@ def report_download(request, suffix):
 
 
 @gym_required(*MANAGER_ROLES)
+@paid_required
 def community(request):
     """How the community posts of this gym's coaches are doing. Counts only, never names."""
     if not modules.is_enabled(request.gym, COMMUNITY):
@@ -217,4 +231,26 @@ def community(request):
         request,
         "dashboard/community.html",
         {"rows": community_figures.gym_trainer_figures(request.assignment)},
+    )
+
+
+@gym_required(*MANAGER_ROLES)
+def plan(request):
+    """The gym's own plan with Gym OS: where it stands, what each plan gives, how to pay."""
+    usage = services.plan_usage(request.gym)
+    return render(
+        request,
+        "dashboard/plan.html",
+        {
+            "usage": usage,
+            "s": usage.standing,
+            "plans": gym_plans.ORDER,
+            "payments": list(gym_plans.payments(request.gym)[:12]),
+            "momo_number": settings.GYMOS_PAY_MOMO_NUMBER,
+            "momo_name": settings.GYMOS_PAY_MOMO_NAME,
+            "bank": settings.GYMOS_PAY_BANK,
+            "reference": services.plan_reference(request.gym),
+            "under_settings": True,
+            "nav_section": "settings",
+        },
     )

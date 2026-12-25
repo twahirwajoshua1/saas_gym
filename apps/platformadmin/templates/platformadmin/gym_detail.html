@@ -1,4 +1,5 @@
 {% extends "layouts/platform.html" %}
+{% load money %}
 {% block title %}{{ gym.name }} · Platform{% endblock %}
 {% block content %}
   <a class="back-link" href="{% url 'platformadmin:gym_list' %}">← Gyms</a>
@@ -8,6 +9,49 @@
       <p class="muted">Registered {{ gym.created_at|date:"j M Y" }} · {{ branches|length }} branch{{ branches|length|pluralize:"es" }}: {% for b in branches %}{{ b.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
     </div>
     {% if gym.is_active %}<span class="badge badge-on">Active</span>{% else %}<span class="badge badge-danger">Suspended</span>{% endif %}
+  </div>
+
+  <div class="card stack" id="plan">
+    <h2>Plan</h2>
+    <p>{% include "platformadmin/_plan_state.html" with s=standing %}</p>
+    {% if standing.state == "no_plan" %}
+      <form method="post" action="{% url 'platformadmin:gym_plan' gym.public_id %}" class="inline-form">{% csrf_token %}
+        <input type="hidden" name="action" value="start"><button type="submit" class="btn btn-primary">Start the free month</button>
+      </form>
+    {% else %}
+      <form method="post" action="{% url 'platformadmin:gym_plan' gym.public_id %}" class="inline-form">{% csrf_token %}
+        <input type="hidden" name="action" value="plan">
+        <label for="plan-choice" class="small">Plan</label>
+        <select id="plan-choice" name="plan">{% for p in plans %}<option value="{{ p.code }}" {% if p.code == standing.plan.code %}selected{% endif %}>{{ p.name }} · {{ p.monthly_price|thousands }} RWF</option>{% endfor %}</select>
+        <button type="submit" class="btn btn-small">Change plan</button>
+      </form>
+      <form method="post" action="{% url 'platformadmin:gym_plan' gym.public_id %}" class="form">{% csrf_token %}
+        <input type="hidden" name="action" value="pay">
+        <h3>Record a payment</h3>
+        <div class="field"><label for="months">Months</label><select id="months" name="months"><option value="1">1 month</option><option value="3">3 months</option><option value="6">6 months</option><option value="12">A year (pays 10 months)</option></select></div>
+        <div class="field"><label for="method">How</label><select id="method" name="method"><option value="momo">Mobile money</option><option value="bank">Bank transfer</option></select></div>
+        <div class="field"><label for="reference">Reference</label><input id="reference" name="reference" maxlength="80"><p class="help">The mobile money transaction ID or the bank reference.</p></div>
+        <div class="field"><label for="amount">Amount received (RWF)</label><input id="amount" name="amount" inputmode="numeric"><p class="help">Leave empty for the plan's price.</p></div>
+        <div class="form-actions"><button type="submit" class="btn btn-primary">Record payment</button></div>
+      </form>
+    {% endif %}
+    {% if plan_payments %}
+      <h3>Payments</h3>
+      <ul class="item-list">
+        {% for p in plan_payments %}
+          <li>
+            <div class="item-main"><strong>{{ p.amount|thousands }} RWF · {{ p.get_plan_display }} · {{ p.months }} month{{ p.months|pluralize }}</strong>
+              <span class="small muted">{{ p.covers_from|date:"j M Y" }} – {{ p.covers_to|date:"j M Y" }} · {{ p.get_method_display }} {{ p.reference }}{% if p.reversal %} · reversed: {{ p.reversal.reason }}{% endif %}</span></div>
+            {% if not p.reversal %}
+              <form method="post" action="{% url 'platformadmin:gym_plan' gym.public_id %}" class="inline-form">{% csrf_token %}
+                <input type="hidden" name="action" value="reverse"><input type="hidden" name="payment" value="{{ p.public_id }}">
+                <input name="reason" placeholder="Why reverse?" maxlength="300" aria-label="Reason"><button type="submit" class="btn btn-small">Reverse</button>
+              </form>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   </div>
 
   <div class="card stack">
@@ -25,8 +69,8 @@
             <form method="post" action="{% url 'platformadmin:gym_module' gym.public_id %}" class="inline-form">
               {% csrf_token %}
               <input type="hidden" name="module" value="{{ status.module.code }}">
-              {% if status.enabled %}
-                <span class="badge badge-on">On</span>
+              {% if status.enabled or status.plan_closed %}
+                {% if status.plan_closed %}<span class="badge badge-warn">Closed by plan</span>{% else %}<span class="badge badge-on">On</span>{% endif %}
                 <input type="hidden" name="on" value="no"><button type="submit" class="btn btn-small">Switch off</button>
               {% else %}
                 <input type="hidden" name="on" value="yes"><button type="submit" class="btn btn-small btn-primary">Switch on</button>
@@ -43,7 +87,7 @@
     <form method="post" action="{% url 'platformadmin:gym_active' gym.public_id %}" class="form">
       {% csrf_token %}
       {% if gym.is_active %}
-        <p class="muted small">Nobody can open the gym while it is suspended, for example for an unpaid subscription. Nothing is deleted.</p>
+        <p class="muted small">Nobody can open the gym while it is suspended. Nothing is deleted. An unpaid plan does not need this: the gym drops to limited by itself.</p>
         <input type="hidden" name="active" value="no">
         <div class="field"><label for="reason">Reason</label><input id="reason" name="reason" maxlength="300"></div>
         <div class="form-actions"><button type="submit" class="btn">Suspend</button></div>

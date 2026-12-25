@@ -37,6 +37,13 @@ never settle it in code. Add a line there when a new undecided thing comes up.
 Do not write long guide documents. Work through setup and server steps one at a
 time in chat, discussing the trade-offs. Keep decision records short.
 
+## Simple before clever
+
+He abandons any app that gets complicated, and so do gym members. Before suggesting
+or building anything: everyday words, no extra tabs, nothing a person has to stop and
+work out. What reception already does face to face is not rebuilt as screens. If an
+idea cannot be made simple, say so and suggest dropping it. (Decision 0061.)
+
 ## How he wants to be talked to
 
 - Plain language. He asked for "beginner-friendly explanations" and means it.

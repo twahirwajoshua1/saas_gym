@@ -1,0 +1,6 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons %}
+{% block title %}{% if reason == "unpaid" %}{% translate "Renew to open this page" %}{% else %}{% translate "Comes with a bigger plan" %}{% endif %}{% endblock %}
+{% block content %}
+  {% include "modules/_plan_note.html" %}
+{% endblock %}

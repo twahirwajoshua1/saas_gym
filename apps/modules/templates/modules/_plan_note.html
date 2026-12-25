@@ -1,0 +1,23 @@
+{% load i18n icons %}
+{% comment %}
+  Said in place of a page the gym's plan does not open today. It says what still
+  works and what to do, never "you are blocked". Decision 0061.
+{% endcomment %}
+<section class="card stack plan-note">
+  {% if reason == "unpaid" %}
+    <h1>{% translate "This page opens again when the plan is renewed" %}</h1>
+    <p>{% translate "Check-in, members, payments and receipts keep working, and nothing has been lost." %}</p>
+    {% if role_is_manager %}
+      <p><a class="btn btn-primary" href="{% url 'dashboard:plan' %}">{% icon "wallet" 16 %}{% translate "Renew the plan" %}</a></p>
+    {% else %}
+      <p class="muted">{% translate "The owner can renew it in a minute." %}</p>
+    {% endif %}
+  {% else %}
+    <h1>{% if wanted %}{% blocktranslate with plan=wanted.name %}This comes with the {{ plan }} plan{% endblocktranslate %}{% else %}{% translate "This comes with a bigger plan" %}{% endif %}</h1>
+    {% if role_is_manager %}
+      <p><a class="btn btn-primary" href="{% url 'dashboard:plan' %}">{% translate "See the plans" %}</a></p>
+    {% else %}
+      <p class="muted">{% translate "Ask the owner if you would like it." %}</p>
+    {% endif %}
+  {% endif %}
+</section>

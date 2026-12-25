@@ -9,6 +9,7 @@ the platform person as the actor.
 """
 
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -18,6 +19,7 @@ from django.utils import timezone
 from apps.accounts import services as accounts
 from apps.accounts.models import User
 from apps.audit import services as audit
+from apps.gyms import plans as gym_plans
 from apps.gyms import services as gyms
 from apps.gyms.models import Gym, Role, StaffAssignment
 from apps.members.models import Member, Membership
@@ -74,18 +76,27 @@ def gyms_with_counts() -> list[dict]:
             "active": active_counts.get(gym.id, 0),
             "owners": owners.get(gym.id, []),
             "modules": len(modules.enabled_codes(gym)),
+            "standing": gym_plans.standing(gym),
         }
         for gym in Gym.objects.order_by("name")
     ]
 
 
 @transaction.atomic
-def register_gym(*, user, gym_name: str, owner_name: str, owner_phone: str) -> NewGym:
+def register_gym(
+    *, user, gym_name: str, owner_name: str, owner_phone: str, members: str = ""
+) -> NewGym:
     """
-    Register a gym with its main branch and its owner. If the owner has no login
-    yet, one is made with a temporary password, returned to be shown once.
+    Register a gym with its main branch and its owner, and start its free
+    month. How many members the gym says it has picks the plan it moves to
+    afterwards (decision 0061). If the owner has no login yet, one is made with
+    a temporary password, returned to be shown once.
     """
     require_platform_staff(user)
+    members = (members or "").strip().replace(",", "")
+    if members and not members.isdigit():
+        raise PlatformProblem("members_invalid")
+    member_count = int(members) if members else None
     try:
         phone = normalize_phone(owner_phone)
     except InvalidPhoneNumber:
@@ -100,6 +111,8 @@ def register_gym(*, user, gym_name: str, owner_name: str, owner_phone: str) -> N
         gym = gyms.create_gym(name=gym_name, owner=owner, actor=user.person)
     except gyms.InvalidGymDetails:
         raise PlatformProblem("gym_name_required") from None
+    gym_plans.start(gym=gym, members=member_count, actor=user.person)
+    modules.apply_plan(gym=gym, actor=user.person)
 
     password = None
     if not User.objects.filter(person=owner).exists():
@@ -328,3 +341,98 @@ def reset_password(*, by, account) -> str:
     if account.pk == by.pk:
         raise PlatformProblem("reset_self")
     return accounts.set_temporary_password(user=account, actor=by.person, gym=None)
+
+
+# --- Plans (decision 0061) ---------------------------------------------------------
+
+
+def set_plan(*, user, gym: Gym, plan: str):
+    require_platform_staff(user)
+    try:
+        sub = gym_plans.change_plan(gym=gym, plan=plan, actor=user.person)
+    except gym_plans.PlanProblem as problem:
+        raise PlatformProblem(str(problem)) from None
+    modules.apply_plan(gym=gym, actor=user.person)
+    return sub
+
+
+def start_trial(*, user, gym: Gym):
+    require_platform_staff(user)
+    try:
+        gym_plans.start(gym=gym, members=None, actor=user.person)
+    except gym_plans.PlanProblem as problem:
+        raise PlatformProblem(str(problem)) from None
+    modules.apply_plan(gym=gym, actor=user.person)
+
+
+def record_plan_payment(*, user, gym: Gym, months: str, method: str, reference: str, amount: str):
+    require_platform_staff(user)
+    try:
+        months_n = int(months)
+        amount_n = int(amount.replace(",", "").strip()) if (amount or "").strip() else None
+    except ValueError:
+        raise PlatformProblem("Write the months and the amount as numbers.") from None
+    try:
+        payment = gym_plans.record_payment(
+            gym=gym,
+            months=months_n,
+            method=method,
+            reference=reference,
+            amount=amount_n,
+            actor=user.person,
+        )
+    except gym_plans.PlanProblem as problem:
+        raise PlatformProblem(str(problem)) from None
+    modules.apply_plan(gym=gym, actor=user.person)
+    return payment
+
+
+def reverse_plan_payment(*, user, gym: Gym, payment_id, reason: str):
+    require_platform_staff(user)
+    payment = gym_plans.payments(gym).filter(public_id=payment_id).first()
+    if payment is None:
+        raise PlatformProblem("That payment is not this gym's.")
+    try:
+        return gym_plans.reverse_payment(payment=payment, reason=reason, actor=user.person)
+    except gym_plans.PlanProblem as problem:
+        raise PlatformProblem(str(problem)) from None
+
+
+def plan_reminders(today=None) -> list[dict]:
+    """
+    Gyms whose time ends in 7, 3 or 1 days (or today), with a WhatsApp message
+    ready for each owner. Staff press send; nothing is sent by itself.
+    """
+    today = today or timezone.localdate()
+    rows = []
+    owners = {}
+    for a in StaffAssignment.objects.filter(role=Role.OWNER, is_active=True).select_related(
+        "person"
+    ):
+        owners.setdefault(a.gym_id, a.person)
+    for gym in Gym.objects.filter(is_active=True).order_by("name"):
+        s = gym_plans.standing(gym, today)
+        if s.days_left is None or s.days_left not in (*gym_plans.REMIND_DAYS, 0):
+            continue
+        owner = owners.get(gym.id)
+        when = (
+            "today"
+            if s.days_left == 0
+            else ("tomorrow" if s.days_left == 1 else f"in {s.days_left} days")
+        )
+        text = (
+            f"Hello{(' ' + owner.full_name.split()[0]) if owner else ''}! "
+            f"Your Gym OS plan for {gym.name} ends {when}. "
+            f"Renew to keep everything open: {s.plan.monthly_price:,} RWF a month, "
+            f"or {s.plan.yearly_price:,} RWF for a year (two months free)."
+        )
+        digits = "".join(ch for ch in (owner.phone if owner else "") if ch.isdigit())
+        rows.append(
+            {
+                "gym": gym,
+                "standing": s,
+                "owner": owner,
+                "whatsapp": f"https://wa.me/{digits}?text={quote(text)}" if digits else "",
+            }
+        )
+    return rows

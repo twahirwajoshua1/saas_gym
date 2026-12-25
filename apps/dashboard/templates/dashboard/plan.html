@@ -1,0 +1,78 @@
+{% extends "layouts/gym.html" %}
+{% load i18n icons money %}
+{% block title %}{% translate "Your plan" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "Your plan" %}</h1>
+    <p class="sub">
+      {% if s.state == "trial" %}
+        {% blocktranslate with day=s.ends_on|date:"j F" %}You have everything free until {{ day }}.{% endblocktranslate %}
+        {% blocktranslate with plan=s.plan.name %}Afterwards: {{ plan }}.{% endblocktranslate %}
+      {% elif s.state == "paid" %}
+        {% blocktranslate with plan=s.plan.name day=s.ends_on|date:"j F Y" %}{{ plan }}, paid until {{ day }}.{% endblocktranslate %}
+      {% elif s.state == "limited" %}
+        {% translate "Check-in, members, payments and receipts keep working. Renew to open everything again; nothing has been lost." %}
+      {% else %}
+        {% translate "You have every part of Gym OS. We will agree your plan with you." %}
+      {% endif %}
+    </p></div></div>
+
+  {% if usage.over_limit and usage.next_plan %}
+    <div class="notice notice-info">
+      {% blocktranslate with n=usage.active_members limit=s.plan.member_limit plan=s.plan.name next=usage.next_plan.name %}Well done: {{ n }} members today, more than {{ plan }}'s {{ limit }}. {{ next }} gives you room to keep growing.{% endblocktranslate %}
+    </div>
+  {% endif %}
+
+  {% if s.plan %}
+    <section class="card stack" id="pay">
+      <h2>{% if s.state == "limited" %}{% translate "Renew" %}{% else %}{% translate "How to pay" %}{% endif %}</h2>
+      <p>
+        {% blocktranslate with plan=s.plan.name month=s.plan.monthly_price|thousands year=s.plan.yearly_price|thousands %}{{ plan }}: {{ month }} RWF a month, or {{ year }} RWF for a whole year (two months free).{% endblocktranslate %}
+      </p>
+      {% if momo_number or bank %}
+        {% if momo_number %}<p>{% icon "wallet" 16 %} <strong>{% translate "Mobile money" %}:</strong> {{ momo_number }}{% if momo_name %} ({{ momo_name }}){% endif %}</p>{% endif %}
+        {% if bank %}<p>{% icon "building" 16 %} <strong>{% translate "Bank" %}:</strong> {{ bank }}</p>{% endif %}
+        <p>{% blocktranslate %}Write <strong>{{ reference }}</strong> as the reason for the payment, so we know it is you.{% endblocktranslate %}</p>
+        <p class="small muted">{% translate "Your new time starts the day your current time ends, so paying early never loses a day." %}</p>
+      {% else %}
+        <p class="muted">{% blocktranslate %}Call or message Gym OS to pay, and give the code <strong>{{ reference }}</strong>.{% endblocktranslate %}</p>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <section class="stack">
+    <h2>{% translate "The plans" %}</h2>
+    <div class="card-grid">
+      {% for p in plans %}
+        <div class="card stack-sm {% if s.plan and p.code == s.plan.code %}card-attention{% endif %}">
+          <div class="card-head"><strong>{{ p.name }}</strong>{% if s.plan and p.code == s.plan.code %}<span class="badge badge-info">{% translate "Yours" %}</span>{% endif %}</div>
+          <p><strong>{{ p.monthly_price|thousands }} RWF</strong> <span class="muted small">{% translate "a month" %}</span></p>
+          <p class="small">
+            {% if p.code == "basic" %}{% translate "Check-in, members, bookings, payments and receipts, reminders, coins, companies, the community and the daily figures." %}
+            {% elif p.code == "standard" %}{% translate "Everything in Basic, plus your list of people who asked about the gym, the shop and stock, and more than one branch." %}
+            {% else %}{% translate "Everything in Standard, plus the deep figures, full follow-up of every customer, and how full each class is." %}{% endif %}
+          </p>
+          <p class="small muted">{% if p.member_limit %}{% blocktranslate with n=p.member_limit %}Up to {{ n }} members{% endblocktranslate %}{% else %}{% translate "No member limit" %}{% endif %} · {% if p.several_branches %}{% translate "several branches" %}{% else %}{% translate "one branch" %}{% endif %}</p>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="small muted">{% blocktranslate count n=usage.active_members %}Today: {{ n }} member with a valid membership.{% plural %}Today: {{ n }} members with a valid membership.{% endblocktranslate %} {% translate "To change plan, pay for the new one or tell us: it starts the same day." %}</p>
+  </section>
+
+  {% if payments %}
+    <section class="card stack-sm">
+      <h2>{% translate "What you have paid" %}</h2>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>{% translate "Paid" %}</th><th>{% translate "Amount" %}</th><th>{% translate "Covers" %}</th></tr></thead>
+        <tbody>
+          {% for p in payments %}
+            <tr>
+              <td>{{ p.recorded_at|date:"j M Y" }}</td>
+              <td>{{ p.amount|thousands }} RWF{% if p.reversal %} <span class="badge badge-off">{% translate "Reversed" %}</span>{% endif %}</td>
+              <td>{{ p.covers_from|date:"j M" }} – {{ p.covers_to|date:"j M Y" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    </section>
+  {% endif %}
+{% endblock %}

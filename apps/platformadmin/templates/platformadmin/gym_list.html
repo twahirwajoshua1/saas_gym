@@ -13,11 +13,25 @@
     <a class="tile" href="{% url 'platformadmin:company_list' %}"><span class="stat-icon">{% icon "building" 18 %}</span><span class="stat-label">Companies</span><span class="stat-value">{{ totals.companies }}</span><span class="stat-foot">On the platform</span></a>
     <a class="tile" href="{% url 'platformadmin:contract_list' %}"><span class="stat-icon">{% icon "receipt" 18 %}</span><span class="stat-label">Contracts</span><span class="stat-value">{{ totals.contracts }}</span><span class="stat-foot">Approved and listed</span></a>
   </div>
+  {% if reminders %}
+    <div class="card stack-sm">
+      <h2>Plans ending soon</h2>
+      <p class="small muted">Owners whose time ends in 7, 3 or 1 days, or today. Press to open WhatsApp with the reminder written.</p>
+      <ul class="item-list">
+        {% for r in reminders %}
+          <li>
+            <div class="item-main"><strong>{{ r.gym.name }}</strong><span class="small muted">{% if r.standing.days_left == 0 %}ends today{% else %}{{ r.standing.days_left }} day{{ r.standing.days_left|pluralize }} left{% endif %}{% if r.owner %} · {{ r.owner.full_name }}{% endif %}</span></div>
+            {% if r.whatsapp %}<a class="btn btn-small" href="{{ r.whatsapp }}" target="_blank" rel="noopener">WhatsApp</a>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
   <div class="card">
     {% if rows %}
       <div class="table-wrap">
         <table class="data">
-          <thead><tr><th scope="col">Gym</th><th scope="col">Owner</th><th scope="col" class="num">Active members</th><th scope="col" class="num">Ever joined</th><th scope="col">Applications</th><th scope="col">Status</th></tr></thead>
+          <thead><tr><th scope="col">Gym</th><th scope="col">Owner</th><th scope="col" class="num">Active members</th><th scope="col" class="num">Ever joined</th><th scope="col">Plan</th><th scope="col">Status</th></tr></thead>
           <tbody>
             {% for row in rows %}
               <tr>
@@ -25,7 +39,7 @@
                 <td>{{ row.owners|join:", "|default:"—" }}</td>
                 <td class="num"><strong>{{ row.active }}</strong></td>
                 <td class="num muted">{{ row.members }}</td>
-                <td>{{ row.modules }} of 9</td>
+                <td>{% include "platformadmin/_plan_state.html" with s=row.standing %}</td>
                 <td>{% if row.gym.is_active %}<span class="badge badge-on">Active</span>{% else %}<span class="badge badge-danger">Suspended</span>{% endif %}</td>
               </tr>
             {% endfor %}

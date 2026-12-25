@@ -171,3 +171,7 @@ stop and ask. When one is answered, move it to a decision record and delete it h
 42. **A class with more than one coach (0053).** **BUILT 2026-12-24.** The rule "each coach 10 + 2 per person"
     needs classes to record several coaches; today a class has one. Until then the one
     coach gets 10 + 5 per person.
+43. **What stays open while a gym's plan is unpaid (0061).** Joshua said: check-in, and
+    payments with receipts; no dashboard, no sales and growth. Built that way, and also
+    kept classes, companies and community open so members and company employees are not
+    stuck because of the gym's bill. Confirm, or close those three too.

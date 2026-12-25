@@ -24,6 +24,7 @@ from apps.community import experts as community_experts
 from apps.community.models import ExpertAccess, Profession
 from apps.corporate import services as corporate
 from apps.corporate.models import Company, CompanyOfficer, CompanyRequest, Contract
+from apps.gyms import plans as gym_plans
 from apps.gyms.models import Branch, Gym
 from apps.members import portal as member_portal
 from apps.members.models import PlatformDeal
@@ -39,6 +40,7 @@ MESSAGES = {
     "gym_name_required": "Enter the gym's name.",
     "reason_required": "Give a reason for suspending the gym.",
     "reset_self": "Use Change password for your own account.",
+    "members_invalid": "Write the number of members as a number, for example 90.",
 }
 
 
@@ -65,12 +67,16 @@ def gym_list(request):
         "companies": corporate.companies_with_counts().count(),
         "contracts": sum(len(contracts[key]) for key in ("asked", "suspended", "running")),
     }
-    return render(request, "platformadmin/gym_list.html", {"rows": rows, "totals": totals})
+    return render(
+        request,
+        "platformadmin/gym_list.html",
+        {"rows": rows, "totals": totals, "reminders": services.plan_reminders()},
+    )
 
 
 @platform_staff_required
 def gym_create(request):
-    values = {"gym_name": "", "owner_name": "", "owner_phone": ""}
+    values = {"gym_name": "", "owner_name": "", "owner_phone": "", "members": ""}
     error = ""
     if request.method == "POST":
         values = {key: request.POST.get(key, "") for key in values}
@@ -94,8 +100,47 @@ def gym_detail(request, public_id):
             "statuses": modules.module_status(gym),
             "branches": Branch.objects.for_gym(gym),
             "recent": AuditEntry.objects.for_gym(gym).filter(action__startswith="module.")[:10],
+            "standing": gym_plans.standing(gym),
+            "plans": gym_plans.ORDER,
+            "plan_payments": list(gym_plans.payments(gym)[:20]),
         },
     )
+
+
+@platform_staff_required
+@require_POST
+def gym_plan(request, public_id):
+    """Start the free month, change the plan, record a payment or reverse one."""
+    gym = get_object_or_404(Gym, public_id=public_id)
+    action = request.POST.get("action", "")
+    try:
+        if action == "start":
+            services.start_trial(user=request.user, gym=gym)
+        elif action == "plan":
+            services.set_plan(user=request.user, gym=gym, plan=request.POST.get("plan", ""))
+        elif action == "pay":
+            services.record_plan_payment(
+                user=request.user,
+                gym=gym,
+                months=request.POST.get("months", ""),
+                method=request.POST.get("method", ""),
+                reference=request.POST.get("reference", ""),
+                amount=request.POST.get("amount", ""),
+            )
+        elif action == "reverse":
+            services.reverse_plan_payment(
+                user=request.user,
+                gym=gym,
+                payment_id=request.POST.get("payment", ""),
+                reason=request.POST.get("reason", ""),
+            )
+        else:
+            raise services.PlatformProblem("Choose what to do.")
+    except services.PlatformProblem as problem:
+        messages.error(request, MESSAGES.get(problem.reason, problem.reason))
+    else:
+        messages.success(request, "Saved.")
+    return redirect("platformadmin:gym_detail", public_id=gym.public_id)
 
 
 @platform_staff_required

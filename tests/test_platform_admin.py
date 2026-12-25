@@ -131,7 +131,7 @@ def test_platform_pages_list_every_gym(admin_client, make_gym):
     page = admin_client.get(reverse("platformadmin:gym_list")).content.decode()
 
     assert "Alpha Fitness" in page and "Bravo Fitness" in page
-    assert "Aline Uwase" in page and "1 of 9" in page
+    assert "Aline Uwase" in page and "No plan yet" in page
 
 
 def test_register_a_gym_through_the_screen(admin_client):

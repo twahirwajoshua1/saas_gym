@@ -6,6 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.audit import services as audit
+from apps.gyms import plans
 from apps.gyms.models import Branch, Gym, Role, StaffAssignment
 from apps.gyms.permissions import OWNER_ONLY, require_role
 from apps.people.models import Person
@@ -89,6 +90,9 @@ def add_branch(*, gym: Gym, name: str, actor: Person | None = None) -> Branch:
     name = _clean_name(name, "branch")
     if Branch.objects.for_gym(gym).filter(name__iexact=name).exists():
         raise InvalidGymDetails(f"{gym.name} already has a branch called {name}.")
+    active = Branch.objects.for_gym(gym).filter(is_active=True).count()
+    if not plans.may_add_branch(gym, active):
+        raise InvalidGymDetails("A second branch comes with the Standard plan.")
     branch = Branch.objects.create(gym=gym, name=name)
     audit.record(
         action="branch.added",

@@ -16,7 +16,8 @@ from django.utils import timezone
 from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.corporate import services as corporate
-from apps.gyms.models import Gym
+from apps.gyms import plans as gym_plans
+from apps.gyms.models import Branch, Gym
 from apps.members import services as members
 from apps.members.models import JoinedBecause
 from apps.modules import services as modules
@@ -577,3 +578,37 @@ def _by_package(sales) -> list[dict]:
         {"label": row["membership__package_name"], "amount": row["amount"], "count": row["count"]}
         for row in rows
     ]
+
+
+# --- The gym's own plan with Gym OS (decision 0061) ----------------------------
+
+
+@dataclass
+class PlanUsage:
+    standing: object
+    active_members: int
+    branches: int
+    over_limit: bool
+    next_plan: object
+
+
+def plan_usage(gym: Gym, today: date | None = None) -> PlanUsage:
+    """Where the gym stands, and whether it has outgrown its plan. Nobody is ever refused."""
+    today = today or timezone.localdate()
+    s = gym_plans.standing(gym, today)
+    active = members.members_with_valid_membership(gym, today).count()
+    branches = Branch.objects.for_gym(gym).filter(is_active=True).count()
+    over = bool(s.plan and s.plan.member_limit is not None and active > s.plan.member_limit)
+    upgrade = gym_plans.next_plan(s.plan.code) if s.plan else None
+    return PlanUsage(s, active, branches, over, upgrade)
+
+
+def plan_reference(gym: Gym) -> str:
+    """What the gym writes on a payment to Gym OS, so it is matched to them."""
+    return "GYM-" + gym.public_id.hex[:6].upper()
+
+
+def whatsapp_to_gym_os(number: str, text: str) -> str:
+    """A link that opens WhatsApp to Gym OS with the message written. Empty without a number."""
+    digits = "".join(ch for ch in number or "" if ch.isdigit())
+    return f"https://wa.me/{digits}?text={quote(text)}" if digits else ""

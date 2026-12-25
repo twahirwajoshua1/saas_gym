@@ -165,6 +165,8 @@ TEMPLATES = [
                 "apps.gyms.context.current_gym",
                 # Which applications the gym has switched on, for menus.
                 "apps.modules.context.enabled_modules",
+                # One line about the gym's plan with Gym OS, for owners.
+                "apps.dashboard.context.plan_notice",
                 "apps.corporate.context.company_counts",
                 # Whether a trainer gives massages, for the menu.
                 "apps.classes.context.trainer_work",
@@ -355,3 +357,12 @@ EMAIL_TIMEOUT = 10
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default=EMAIL_HOST_USER or "")
 # A staff password-reset link works for one hour, and only once.
 PASSWORD_RESET_TIMEOUT = 60 * 60
+
+
+# --- How gyms pay Gym OS (decision 0061) -------------------------------------
+
+# Shown to gym owners on their plan page. Left empty, the page says to ask us.
+# Never put a personal phone number in the code: set these in .env only.
+GYMOS_PAY_MOMO_NUMBER = env("GYMOS_PAY_MOMO_NUMBER", default="")
+GYMOS_PAY_MOMO_NAME = env("GYMOS_PAY_MOMO_NAME", default="")
+GYMOS_PAY_BANK = env("GYMOS_PAY_BANK", default="")

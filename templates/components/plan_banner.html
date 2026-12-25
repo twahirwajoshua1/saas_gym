@@ -1,0 +1,13 @@
+{% load i18n %}
+{% if plan_notice %}
+  <a class="notice {% if plan_notice.kind == 'limited' %}notice-warn{% else %}notice-info{% endif %} plan-banner" href="{% url 'dashboard:plan' %}">
+    {% if plan_notice.kind == "limited" %}
+      {% translate "Your plan has ended. Check-in and payments keep working. Renew to open everything again →" %}
+    {% elif plan_notice.kind == "ending" %}
+      {% if plan_notice.days == 0 %}{% translate "Your plan ends today. Renew now to keep everything open →" %}
+      {% else %}{% blocktranslate count days=plan_notice.days %}Your plan ends tomorrow. Renew to keep everything open →{% plural %}Your plan ends in {{ days }} days. Renew to keep everything open →{% endblocktranslate %}{% endif %}
+    {% else %}
+      {% blocktranslate with next=plan_notice.next %}Your gym has grown past its plan. See {{ next }} →{% endblocktranslate %}
+    {% endif %}
+  </a>
+{% endif %}

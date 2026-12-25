@@ -1,0 +1,4 @@
+{% if s.state == "trial" %}<span class="badge badge-info">Free month</span> <span class="small muted">to {{ s.ends_on|date:"j M" }}, then {{ s.plan.name }}</span>
+{% elif s.state == "paid" %}<span class="badge badge-on">{{ s.plan.name }}</span> <span class="small muted">paid to {{ s.ends_on|date:"j M Y" }}</span>
+{% elif s.state == "limited" %}<span class="badge badge-warn">Limited</span> <span class="small muted">{{ s.plan.name }}{% if s.ends_on %}, ended {{ s.ends_on|date:"j M" }}{% endif %}</span>
+{% else %}<span class="badge badge-off">No plan yet</span>{% endif %}

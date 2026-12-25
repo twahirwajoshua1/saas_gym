@@ -22,13 +22,15 @@ from apps.attendance import services as attendance
 from apps.billing import services as billing
 from apps.billing.services import PaymentInput
 from apps.classes import services as classes
+from apps.core import tenant_db
 from apps.corporate import services as corporate
 from apps.corporate.models import CorporateBill
 from apps.corporate.services import EmployeeDetails
 from apps.frontdesk import services as frontdesk
 from apps.frontdesk.models import ProblemKind, ScanProblem
+from apps.gyms import plans as gym_plans
 from apps.gyms import services as gyms
-from apps.gyms.models import Branch, Role, StaffAssignment
+from apps.gyms.models import Branch, Role, StaffAssignment, Subscription
 from apps.massage import services as massage
 from apps.massage.models import BookingStatus, MassageBooking
 from apps.members import portal
@@ -1656,6 +1658,45 @@ class Generator:
             self.use_the_app(sims, today)
         with transaction.atomic():
             self.awkward_cases(sims, today)
+        with transaction.atomic():
+            give_plans([sim.gym for sim in sims], today, admin)
         for sim in sims:
             self.active[sim.gym.name] = self.active_count(sim, today)
         return self.counts
+
+
+def give_plans(gym_list, today: date, admin) -> None:
+    """
+    Every sample gym gets a plan with Gym OS that fits its size, as if it had
+    finished its free month and paid (decision 0061). The first pays month by
+    month and ends in three days, so the owner's reminder can be seen; the rest
+    paid for a year. Nothing is switched on or off: the sample keeps the
+    applications it was given.
+    """
+    for number, gym in enumerate(gym_list):
+        if Subscription.objects.filter(gym=gym).exists():
+            continue
+        tenant_db.set_current_gym(gym.id)
+        size = members.members_with_valid_membership(gym, today).count()
+        if size <= 100 and Branch.objects.for_gym(gym).filter(is_active=True).count() > 1:
+            size = 101  # Basic is for one branch
+        joined = today - timedelta(days=90)
+        gym_plans.start(gym=gym, members=size, actor=admin, today=joined)
+        if number == 0:
+            gym_plans.record_payment(
+                gym=gym,
+                months=1,
+                method="momo",
+                reference=f"MP{9000 + number}",
+                actor=admin,
+                today=today - timedelta(days=27),
+            )
+        else:
+            gym_plans.record_payment(
+                gym=gym,
+                months=12,
+                method="bank",
+                reference=f"BK-{2026}-{number:03d}",
+                actor=admin,
+                today=today - timedelta(days=50),
+            )
