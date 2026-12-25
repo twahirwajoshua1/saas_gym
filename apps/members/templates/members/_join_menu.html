@@ -1,0 +1,64 @@
+{% load i18n money pictures %}
+{% comment %}
+  The prices as a menu (decision 0057), like a bar's QR menu: tabs by how long
+  you commit, one price per row, the price is the button. Without JavaScript
+  every tab shows, one under the other. join-menu.js turns them into tabs and
+  runs the search. Takes: menu, gym.
+{% endcomment %}
+<section class="jm" id="prices" data-start="{{ menu.start }}" aria-label="{% translate 'Prices' %}">
+  <div class="jm-bar">
+    <div class="jm-tabs" role="tablist">
+      {% for tab in menu.tabs %}<button type="button" role="tab" class="jm-tab" data-tab="{{ tab.key }}" aria-controls="jm-{{ tab.key }}">{% translate tab.label %}</button>{% endfor %}
+    </div>
+    <button type="button" class="jm-find" data-find aria-label="{% translate 'Search' %}" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg></button>
+  </div>
+  <div class="jm-search" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></svg>
+    <input type="search" class="jm-q" placeholder="{% translate 'Search: swim, gym, massage…' %}" aria-label="{% translate 'Search the prices' %}" autocomplete="off">
+    <button type="button" class="jm-clear" data-clear>{% translate "Close" %}</button>
+  </div>
+  <p class="jm-none" hidden>{% translate "Nothing matches that." %}{% if rules.contact_phone %} <a href="tel:{{ rules.contact_phone }}">{% translate "Ask the gym" %}</a>{% endif %}</p>
+
+  {% for tab in menu.tabs %}
+    <div class="jm-panel" id="jm-{{ tab.key }}" role="tabpanel" data-panel="{{ tab.key }}">
+      <h2 class="jm-head">{% translate tab.label %}</h2>
+      {% for section in tab.sections %}
+        <div class="jm-section">
+          {% if tab.sections|length > 1 %}<h3>{% translate section.title %}</h3>{% endif %}
+          {% for row in section.rows %}
+            <div class="jm-row" data-words="{{ row.words }}">
+              <img class="j-pic" src="{% picture_for row.picture row.picture_kind|default:'service' %}" alt="" loading="lazy">
+              <span class="jm-tx"><strong>{{ row.name }}</strong>
+                <small><em class="jm-len">{% translate tab.label %}</em>{% if row.minutes %}{% blocktranslate with n=row.minutes %}{{ n }} minutes{% endblocktranslate %}{% endif %}{% if row.popular %}<span class="jm-pop">{% translate "Most popular" %}</span>{% endif %}</small></span>
+              {% include "members/_join_price.html" with row=row %}
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      {% for card in tab.cards %}
+        <div class="jm-row jm-card" data-words="{{ card.words }}">
+          <img class="j-pic" src="{% picture_for card.name 'service' %}" alt="" loading="lazy">
+          <span class="jm-tx"><strong>{{ card.name }}</strong>{% if card.popular %}<small><span class="jm-pop">{% translate "Most popular" %}</span></small>{% endif %}
+            <span class="jm-prices">{% for row in card.prices %}{% include "members/_join_price.html" with row=row %}{% endfor %}</span></span>
+        </div>
+      {% endfor %}
+      {% for p in tab.other %}
+        <div class="jm-row" data-words="{{ p.words }}">
+          <img class="j-pic" src="{% picture_for p.name 'service' %}" alt="" loading="lazy">
+          <span class="jm-tx"><strong>{{ p.name }}</strong><small>{{ p.label }}</small></span>
+          <button type="button" class="jm-price" data-pick="{{ p.pick }}">{% if p.was_rwf %}<s>{{ p.was_rwf|thousands }}</s>{% endif %}<b>{{ p.price_rwf|thousands }}</b></button>
+        </div>
+      {% endfor %}
+      {% for t in tab.tickets %}
+        <div class="jm-row" data-words="{{ t.words }}">
+          <img class="j-pic" src="{% picture_for t.name 'service' %}" alt="" loading="lazy">
+          <span class="jm-tx"><strong>{{ t.name }}</strong>
+            <small>{% blocktranslate with n=t.visits %}{{ n }} visits{% endblocktranslate %}{% if t.within %} · {% blocktranslate with d=t.within %}use within {{ d }}{% endblocktranslate %}{% endif %}</small></span>
+          <button type="button" class="jm-price" data-pick="{{ t.pick }}">{% if t.was_rwf %}<s>{{ t.was_rwf|thousands }}</s>{% endif %}<b>{{ t.price_rwf|thousands }}</b></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+  <p class="jm-note small">{% translate "Prices in Rwandan francs. Tap a price to join. Pay at reception or by mobile money to the gym; reception confirms." %}</p>
+</section>

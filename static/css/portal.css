@@ -672,36 +672,6 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .me-head h1 { font-size: 1.35rem; margin-top: 6px; }
 .me-head p { margin: 0; }
 
-/* --- Joining, mockup look (decision 0055): period tabs and plan cards ------- */
-.j-period { display: none; }
-@media (max-width: 640px) { .j-period { display: flex; flex-direction: column; gap: 10px; } }
-.j-period-pick { position: absolute; opacity: 0; pointer-events: none; }
-.j-period-tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--p-raised); overflow-x: auto; }
-.j-period-tabs label { flex: 1 0 auto; text-align: center; padding: 9px 12px; border-radius: 10px; font-size: .85rem; font-weight: 600; color: var(--p-dim); cursor: pointer; white-space: nowrap; }
-.j-plans { list-style: none; margin: 0; padding: 0; display: none; flex-direction: column; gap: 10px; }
-.j-plan { position: relative; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 16px; border: 1.5px solid var(--p-line); background: var(--p-surface); color: var(--p-text) !important; font: inherit; text-align: left; text-decoration: none; cursor: pointer; box-shadow: var(--p-shadow); }
-.j-plan > i { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--p-faint); }
-.j-plan:hover, .j-plan:focus-visible, .j-plan.is-popular { border-color: var(--j-brand); background: color-mix(in srgb, var(--j-brand) 5%, var(--p-surface)); }
-.j-plan.is-popular > i { border-color: var(--j-brand); background: radial-gradient(circle, var(--j-brand) 45%, transparent 50%); }
-.j-plan .j-pic { width: 44px; height: 44px; border-radius: 12px; }
-.j-plan > span { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.j-plan strong { font-size: .98rem; }
-.j-plan small { color: var(--p-dim); font-size: .82rem; }
-.j-plan small s { margin-right: 2px; }
-.j-plan em { position: absolute; top: -9px; right: 12px; padding: 2px 8px; border-radius: 99px; background: var(--j-brand); color: #fff; font-style: normal; font-size: .68rem; font-weight: 700; }
-/* Tab n shows list n (up to six periods). */
-.j-period-pick:nth-of-type(1):checked ~ .j-plans:nth-of-type(1) { display: flex; }
-.j-period-pick:nth-of-type(1):checked ~ .j-period-tabs label:nth-child(1) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
-.j-period-pick:nth-of-type(2):checked ~ .j-plans:nth-of-type(2) { display: flex; }
-.j-period-pick:nth-of-type(2):checked ~ .j-period-tabs label:nth-child(2) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
-.j-period-pick:nth-of-type(3):checked ~ .j-plans:nth-of-type(3) { display: flex; }
-.j-period-pick:nth-of-type(3):checked ~ .j-period-tabs label:nth-child(3) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
-.j-period-pick:nth-of-type(4):checked ~ .j-plans:nth-of-type(4) { display: flex; }
-.j-period-pick:nth-of-type(4):checked ~ .j-period-tabs label:nth-child(4) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
-.j-period-pick:nth-of-type(5):checked ~ .j-plans:nth-of-type(5) { display: flex; }
-.j-period-pick:nth-of-type(5):checked ~ .j-period-tabs label:nth-child(5) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
-.j-period-pick:nth-of-type(6):checked ~ .j-plans:nth-of-type(6) { display: flex; }
-.j-period-pick:nth-of-type(6):checked ~ .j-period-tabs label:nth-child(6) { background: var(--p-surface); color: var(--j-brand); box-shadow: var(--p-shadow); }
 /* What members get: a checklist with icons, as on the mockup's landing page. */
 .j-perks .j-perk-grid { grid-template-columns: 1fr; gap: 0; background: var(--p-surface); border: 1px solid var(--p-line); border-radius: 16px; box-shadow: var(--p-shadow); overflow: hidden; }
 .j-perks .j-perk { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ic t" "ic x"; column-gap: 12px; align-items: center; padding: 12px 14px; border: 0; border-top: 1px solid var(--p-line); border-radius: 0; box-shadow: none; background: none; }
@@ -711,3 +681,45 @@ img.mx-logo { background: #fff; border: 1px solid var(--p-line); padding: 2px; }
 .j-perks .j-perk span { grid-area: x; }
 .j-line { background: var(--p-surface); border: 1.5px solid var(--p-line); border-radius: 16px; box-shadow: var(--p-shadow); }
 .j-line:hover { border-color: var(--j-brand); }
+
+/* --- Joining page as a menu by length, with search (decision 0057) ---------- */
+.j-cover.is-compact { min-height: 0; padding: 22px 18px 18px; border-radius: 18px; text-align: center; align-items: center; }
+.j-cover.is-compact h1 { font-size: 1.6rem; margin: 2px 0; }
+.j-cover.is-compact .j-kicker { margin: 0; }
+.jm { display: flex; flex-direction: column; gap: 10px; }
+.jm-bar { display: none; }
+.jm.is-tabbed .jm-bar { display: flex; align-items: center; gap: 8px; position: sticky; top: 0; z-index: 5; margin: 0 -16px; padding: 10px 16px; background: color-mix(in srgb, var(--p-bg) 94%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--p-line); }
+.jm-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+.jm-tabs::-webkit-scrollbar { display: none; }
+.jm-tab { flex: none; padding: 9px 15px; border-radius: 999px; border: 0; background: var(--p-raised); color: var(--p-dim); font: inherit; font-size: .86rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.jm-tab[aria-selected="true"] { background: var(--j-brand); color: #fff; box-shadow: 0 4px 12px color-mix(in srgb, var(--j-brand) 30%, transparent); }
+.jm-find { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--j-brand); color: #fff; cursor: pointer; }
+.jm-find svg, .jm-search svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.jm-search { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 14px; border: 1.5px solid var(--j-brand); background: var(--p-surface); color: var(--p-dim); }
+.jm-search[hidden] { display: none; }
+.jm-q { flex: 1; min-width: 0; min-height: 46px; border: 0; background: none; font: inherit; font-size: 1rem; color: var(--p-text); outline: none; }
+.jm-clear { border: 0; background: none; color: var(--p-link); font: inherit; font-weight: 600; padding: 8px; cursor: pointer; }
+.jm-none { margin: 4px 0; color: var(--p-dim); }
+.jm-head { margin: 8px 0 0; font-size: 1rem; text-transform: uppercase; letter-spacing: .03em; }
+.jm.is-tabbed:not(.is-searching) .jm-head { display: none; }
+.jm-section h3 { margin: 12px 0 2px; font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--p-dim); }
+.jm-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--p-line); }
+.jm-row[hidden], .jm-section[hidden], .jm-panel[hidden] { display: none; }
+.jm-row .j-pic { width: 52px; height: 52px; border-radius: 14px; flex: none; }
+.jm-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.jm-tx strong { font-size: 1rem; }
+.jm-tx small { color: var(--p-dim); font-size: .8rem; }
+.jm-len { display: none; }
+.jm-pop { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; background: var(--j-brand); color: #fff; font-size: .68rem; font-weight: 700; }
+.jm-tx small .jm-pop:first-child { margin-left: 0; }
+.jm-price { flex: none; display: inline-flex; align-items: baseline; gap: 4px; padding: 9px 13px; border-radius: 12px; border: 0; background: var(--j-brand); color: #fff !important; font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap; box-shadow: 0 4px 10px color-mix(in srgb, var(--j-brand) 22%, transparent); }
+.jm-price b { font-size: .95rem; }
+.jm-price span { font-size: .74rem; opacity: .88; }
+.jm-price s { font-size: .74rem; opacity: .75; margin-right: 2px; }
+.jm-price.is-desk { background: var(--p-raised); color: var(--p-text) !important; box-shadow: none; cursor: default; }
+.jm-card { align-items: flex-start; }
+.jm-prices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.jm-note { margin: 4px 0 0; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--j-brand) 9%, var(--p-surface)); color: var(--p-text); }
+@media (max-width: 380px) { .jm-row .j-pic { width: 44px; height: 44px; } .jm-price { padding: 8px 10px; } }
+.jm.is-searching .jm-tab[aria-selected="true"] { background: var(--p-raised); color: var(--p-dim); box-shadow: none; }
+.jm-search .jm-q, .jm-search .jm-q:focus { border: 0 !important; box-shadow: none !important; outline: none; padding: 0; background: none; }

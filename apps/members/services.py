@@ -1794,6 +1794,160 @@ def join_page(gym: Gym) -> dict:
     }
 
 
+# --- The joining page as a menu (decision 0057) -------------------------------
+# Tabs by how long you commit: one session, a month, three months, a year; then
+# packages and tickets. A tab with nothing in it is not shown.
+MENU_LENGTHS = (
+    ("day", "One session", "day"),
+    ("month", "Monthly", "month"),
+    ("quarter", "3 months", "3 months"),
+    ("year", "Year", "year"),
+)
+# Words people type that mean the same thing as a name on the menu.
+SEARCH_WORDS = {
+    "swimming": "swim swimming pool piscine natation koga",
+    "gym": "gym fitness workout weights musculation strength",
+    "sauna": "sauna steam spa",
+    "massage": "massage spa relax relaxation masaje",
+    "aerobics": "aerobics aerobic dance cardio",
+    "boxing": "boxing box kickboxing",
+    "football": "football soccer foot",
+    "courts": "court courts basketball tennis volleyball",
+    "yoga": "yoga stretch",
+}
+
+
+def _words(*names) -> str:
+    """Everything a search may match for a row: its names plus the words that mean them."""
+    found = []
+    for name in names:
+        low = (name or "").lower()
+        found.append(low)
+        found += [words for key, words in SEARCH_WORDS.items() if key in low]
+    return " ".join(found)
+
+
+def join_menu(offer: dict) -> dict:
+    """
+    The joining page's prices as a menu: one tab per length, then packages and
+    tickets. Each row is one price with what tapping it does, so the template
+    only draws. Built from join_page's offer, so prices and offers stay one truth.
+    """
+    tabs = {key: {"key": key, "label": label, "sections": []} for key, label, _unit in MENU_LENGTHS}
+    units = {key: unit for key, _label, unit in MENU_LENGTHS}
+
+    def price_row(name, cell, unit, kind, contains=""):
+        row = {
+            "name": name,
+            "price_rwf": cell.price_rwf,
+            "was_rwf": cell.was_rwf,
+            "unit": unit,
+            "popular": cell.popular,
+            "picture": name,
+            "kind": kind,
+            "words": _words(name, contains),
+        }
+        if cell.can_pick:
+            row["pick"] = str(cell.package.public_id)
+        elif cell.can_pick_day and cell.has_timetable:
+            row["class_service"] = cell.service.public_id
+        elif cell.can_pick_day:
+            row["pick_service"] = str(cell.service.public_id)
+        else:
+            row["at_desk"] = True  # shown, paid at reception
+        return row
+
+    for title, rows, kind in (
+        ("Activities", offer["facility_rows"], "activity"),
+        ("Packages", offer["package_rows"], "package"),
+    ):
+        by_key: dict[str, list] = {}
+        for row in rows:
+            for cell in row.cells:
+                if cell.price_rwf:
+                    by_key.setdefault(cell.key, []).append(
+                        price_row(row.name, cell, units[cell.key], kind, row.name)
+                    )
+        for key, found in by_key.items():
+            if key in tabs:
+                tabs[key]["sections"].append({"title": title, "rows": found})
+    if offer["massages"]:
+        tabs["day"]["sections"].append(
+            {
+                "title": "Massage",
+                "rows": [
+                    {
+                        "name": m["name"],
+                        "price_rwf": m["price_rwf"],
+                        "unit": "session",
+                        "minutes": m["minutes"],
+                        "picture": m["name"],
+                        "picture_kind": "massage",
+                        "kind": "massage",
+                        "massage_type": m.get("type_id"),
+                        "at_desk": not m.get("type_id"),
+                        "words": _words(m["name"], "massage"),
+                    }
+                    for m in offer["massages"]
+                ],
+            },
+        )
+        # Always: activities, then massage, then packages.
+        order = {"Activities": 0, "Massage": 1, "Packages": 2}
+        tabs["day"]["sections"].sort(key=lambda section: order[section["title"]])
+
+    # Packages: each one once, with all its lengths as buttons.
+    cards = []
+    for row in offer["package_rows"]:
+        prices = [
+            price_row(row.name, c, units[c.key], "package", row.name)
+            for c in row.cells
+            if c.price_rwf
+        ]
+        if prices:
+            cards.append(
+                {
+                    "name": row.name,
+                    "prices": prices,
+                    "words": _words(row.name),
+                    "popular": any(p["popular"] for p in prices),
+                }
+            )
+    other = [
+        {
+            "name": p.name,
+            "label": p.rule_label,
+            "price_rwf": p.offer.price_rwf,
+            "was_rwf": p.offer.list_price_rwf if p.offer.promotion else None,
+            "pick": str(p.public_id),
+            "words": _words(p.name),
+        }
+        for p in offer["other"]
+    ]
+    tickets = [
+        {
+            "name": " + ".join(s.name for s in t.included_services.all()) or t.name,
+            "visits": t.visit_count,
+            "within": t.duration_label if t.expires else "",
+            "price_rwf": t.offer.price_rwf,
+            "was_rwf": t.offer.list_price_rwf if t.offer.promotion else None,
+            "pick": str(t.public_id),
+            "words": _words(t.name, *(s.name for s in t.included_services.all())),
+        }
+        for t in offer["tickets"]
+    ]
+
+    shown = [tab for tab in tabs.values() if tab["sections"]]
+    if cards or other:
+        shown.append({"key": "packages", "label": "Packages", "cards": cards, "other": other})
+    if tickets:
+        shown.append({"key": "tickets", "label": "Tickets", "tickets": tickets})
+    keys = [tab["key"] for tab in shown]
+    # Open on Monthly, the main product for most gyms; else the first tab there is.
+    start = "month" if "month" in keys else (keys[0] if keys else "")
+    return {"tabs": shown, "start": start}
+
+
 def _most_popular(gym: Gym) -> int | None:
     """The package sold most in the last few months, if it sold often enough."""
     since = timezone.localdate() - timedelta(days=POPULAR_DAYS)

@@ -1,0 +1,6 @@
+{% load i18n money %}{# One price as the button that joins it. Takes: row (from services.join_menu), gym. #}
+{% if row.pick %}<button type="button" class="jm-price" data-pick="{{ row.pick }}">
+{% elif row.pick_service %}<button type="button" class="jm-price" data-pick-service="{{ row.pick_service }}">
+{% elif row.class_service %}<a class="jm-price" href="{% url 'memberapp:join_class' gym.public_id row.class_service %}">
+{% elif row.massage_type %}<a class="jm-price" href="{% url 'memberapp:join_massage' gym.public_id row.massage_type %}">
+{% else %}<span class="jm-price is-desk">{% endif %}{% if row.was_rwf %}<s>{{ row.was_rwf|thousands }}</s>{% endif %}<b>{{ row.price_rwf|thousands }}</b><span>/ {% translate row.unit %}{% if row.at_desk %} · {% translate "at reception" %}{% endif %}</span>{% if row.pick or row.pick_service %}</button>{% elif row.class_service or row.massage_type %}</a>{% else %}</span>{% endif %}

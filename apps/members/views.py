@@ -866,6 +866,7 @@ def join(request, public_id):
         else:
             return redirect("members:joined", gym_id=gym.public_id, public_id=signup.public_id)
 
+    offer = services.join_page(gym)
     return render(
         request,
         "members/join.html",
@@ -873,7 +874,8 @@ def join(request, public_id):
             "gym": gym,
             "rules": rules,
             "form": form,
-            "offer": services.join_page(gym),
+            "offer": offer,
+            "menu": services.join_menu(offer),
             "perks": _member_perks(gym, rules),
             "brand": member_portal.brand_for(gym),
             "already": already,

@@ -4,14 +4,14 @@
 {% block content %}
   {% comment %}
     The gym's own page, opened from the QR poster (docs/plans/joining-and-members.md).
-    First why join and what it costs, in two tables, so nobody fills in a form
-    just to see a price. Tapping a monthly or longer price, or "Become a
-    member", opens two short steps (static/js/join.js). Without a script every
-    part is simply shown and the form still works.
+    First what it costs, as a menu by length with a search (decision 0057), so
+    nobody fills in a form just to see a price; then why join. Tapping a price
+    opens two short steps (static/js/join.js). Without a script every part is
+    simply shown and the form still works.
   {% endcomment %}
   <div class="j-scope" style="--j-brand: {{ brand.colour }}; --j-brand-2: {{ brand.colour_2 }};">
   {% translate "Welcome to" as kicker %}
-  {% include "members/_cover.html" with kicker=kicker cta_href="#join-form" cta_open=True %}
+  {% include "members/_cover.html" with kicker=kicker compact=True %}
 
   {% if already %}
     <div class="p-card p-note" role="alert">
@@ -21,6 +21,9 @@
   {% endif %}
 
   <div class="j-offer" id="offer">
+    {# --- Prices: a menu by length, with search (decision 0057) ------------- #}
+    {% include "members/_join_menu.html" %}
+
     {# --- Why join ---------------------------------------------------------- #}
     <section class="j-perks" aria-labelledby="perks-title">
       <h2 id="perks-title">{% translate "What members get" %}</h2>
@@ -41,64 +44,6 @@
       </section>
     {% endif %}
 
-    {# --- Prices: two tables with the same columns ------------------------- #}
-    {% if offer.facility_rows %}
-      <section class="p-card j-table-card">
-        <h2>{% translate "Choose a membership" %}</h2>
-        <p class="small muted">{% translate "One facility" %}</p>
-        {% include "members/_join_table.html" with rows=offer.facility_rows columns=offer.columns group="f" %}
-      </section>
-    {% endif %}
-    {% if offer.package_rows %}
-      <section class="p-card j-table-card">
-        <h2>{% translate "Packages" %}</h2>
-        <p class="small muted">{% translate "Several facilities for one price." %}</p>
-        {% include "members/_join_table.html" with rows=offer.package_rows columns=offer.columns group="p" %}
-      </section>
-    {% endif %}
-    <p class="j-table-note small muted">{% translate "Prices in Rwandan francs. Tap a price to sign up for it." %}</p>
-
-    {% if offer.other %}
-      <section class="p-card">
-        <h2>{% translate "Also on offer" %}</h2>
-        {% for package in offer.other %}
-          <button type="button" class="j-line" data-pick="{{ package.public_id }}">
-            <img class="j-pic" src="{% picture_for package.name 'service' %}" alt="" loading="lazy">
-            <span><strong>{{ package.name }}</strong><small>{{ package.rule_label }}</small></span>
-            <b>{% if package.offer.promotion %}<s>{{ package.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ package.offer.price_rwf|thousands }}</span></b>
-          </button>
-        {% endfor %}
-      </section>
-    {% endif %}
-
-    {% if offer.tickets %}
-      <section class="p-card">
-        <h2>{% translate "Tickets" %}</h2>
-        <p class="small muted">{% translate "Several visits paid at once, cheaper than a day pass each time." %}</p>
-        {% for ticket in offer.tickets %}
-          <button type="button" class="j-line" data-pick="{{ ticket.public_id }}">
-            <img class="j-pic" src="{% picture_for ticket.name 'service' %}" alt="" loading="lazy">
-            <span><strong>{% for s in ticket.included_services.all %}{{ s.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ ticket.name }}{% endfor %}</strong>
-              <small>{% blocktranslate with n=ticket.visit_count %}{{ n }} visits{% endblocktranslate %}{% if ticket.expires %} · {% blocktranslate with d=ticket.duration_label %}use within {{ d }}{% endblocktranslate %}{% endif %}</small></span>
-            <b>{% if ticket.offer.promotion %}<s>{{ ticket.offer.list_price_rwf|thousands }}</s> {% endif %}<span class="j-now">{{ ticket.offer.price_rwf|thousands }}</span></b>
-          </button>
-        {% endfor %}
-      </section>
-    {% endif %}
-
-    {% if offer.massages %}
-      <section class="p-card">
-        <h2>{% translate "Massages" %}</h2>
-        <p class="small muted">{% translate "Pick a time, give your name and phone, and your time is held for you." %}</p>
-        {% for m in offer.massages %}
-          {% if m.type_id %}
-            <a class="j-line" href="{% url 'memberapp:join_massage' gym.public_id m.type_id %}"><img class="j-pic" src="{% picture_for m.name 'massage' %}" alt="" loading="lazy"><span><strong>{{ m.name }}</strong>{% if m.minutes %}<small>{% blocktranslate with n=m.minutes %}{{ n }} minutes{% endblocktranslate %}</small>{% endif %}</span><b>{{ m.price_rwf|thousands }}</b></a>
-          {% else %}
-            <div class="j-line j-info"><img class="j-pic" src="{% picture_for m.name 'massage' %}" alt="" loading="lazy"><span><strong>{{ m.name }}</strong></span><b>{{ m.price_rwf|thousands }}</b></div>
-          {% endif %}
-        {% endfor %}
-      </section>
-    {% endif %}
     <p class="small muted j-table-note">{% translate "Activity pictures are examples, not photos of this gym." %}</p>
   </div>
 
@@ -183,5 +128,6 @@
   </div>
   </div>
   <script src="{% asset 'js/join.js' %}" defer></script>
+  <script src="{% asset 'js/join-menu.js' %}" defer></script>
   <script src="{% asset 'js/birth.js' %}" defer></script>
 {% endblock %}

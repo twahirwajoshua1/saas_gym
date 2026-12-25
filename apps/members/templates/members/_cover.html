@@ -3,10 +3,10 @@
   The photo cover at the top of the gym's page and the joining page (decision 0054).
   The gym's own cover photo when it has one; otherwise an example photo, labelled
   as one, so nobody takes it for a picture of this gym.
-  Takes: kicker (optional), cta_href, cta_attrs (optional), and the page's gym, brand, rules, invite.
+  Takes: kicker (optional), cta_href (optional; no button without it), compact (short band), and the page's gym, brand, rules, invite.
 {% endcomment %}
 {% if brand.photos %}{% url 'members:join_photo' gym.public_id brand.photos.0 as cover_url %}{% else %}{% static 'img/pictures/strength.webp' as cover_url %}{% endif %}
-<header class="j-cover has-photo{% if not brand.photos %} is-example{% endif %}" style="--j-photo: url('{{ cover_url }}')">
+<header class="j-cover has-photo{% if not brand.photos %} is-example{% endif %}{% if compact %} is-compact{% endif %}" style="--j-photo: url('{{ cover_url }}')">
   {% if not brand.photos %}<span class="j-example">{% translate "Example photo" %}</span>{% endif %}
   {% if brand.has_logo %}<img class="j-logo" src="{% url 'members:join_logo' gym.public_id %}" alt="">{% endif %}
   {% if kicker %}<p class="j-kicker">{{ kicker }}</p>{% endif %}
@@ -18,5 +18,5 @@
     </p>
   {% endif %}
   {% if invite %}<p class="j-chip">{% blocktranslate with n=invite.full_name.split.0 %}{{ n }} invited you.{% endblocktranslate %}</p>{% endif %}
-  <a class="j-cta" href="{{ cta_href }}"{% if cta_open %} data-open-join{% endif %}>{% translate "Become a member" %}</a>
+  {% if cta_href %}<a class="j-cta" href="{{ cta_href }}"{% if cta_open %} data-open-join{% endif %}>{% translate "Become a member" %}</a>{% endif %}
 </header>

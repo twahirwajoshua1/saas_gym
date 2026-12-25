@@ -165,7 +165,8 @@ def test_the_join_page_offers_a_day_pass_button_and_phone_cards(alpha, pool, cli
     page = client.get(reverse("members:join", args=[alpha.gym.public_id])).content.decode()
 
     assert f'data-pick-service="{pool.public_id}"' in page
-    assert 'class="j-period"' in page and "Day pass" in page  # phone: period tabs (0055)
+    assert 'class="jm"' in page and "One session" in page  # the menu by length (0057)
+    assert "js/join-menu" in page
 
 
 def test_the_form_signs_somebody_up_for_a_day_pass(alpha, pool, client):
