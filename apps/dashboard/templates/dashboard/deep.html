@@ -1,0 +1,71 @@
+{% extends "layouts/gym.html" %}
+{% load i18n money icons %}
+{% block title %}{% translate "Deep figures" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <div class="page-head"><div><h1>{% translate "Deep figures" %}</h1>
+    <p class="sub">{% translate "Where the money comes from, who stays, when the gym is full, and which classes work. All from what the gym recorded." %}</p></div></div>
+
+  <div class="tiles">
+    <div class="tile"><span class="stat-icon">{% icon "wallet" 18 %}</span><span class="stat-label">{% translate "Per member this month" %}</span><span class="stat-value">{{ deep.revenue_per_member|rwf }}</span><span class="stat-foot">{% translate "money in ÷ active members" %}</span></div>
+    <div class="tile"><span class="stat-icon">{% icon "users" 18 %}</span><span class="stat-label">{% translate "Stayed this month" %}</span><span class="stat-value">{{ deep.retention_percent }}%</span><span class="stat-foot">{% translate "of last month's members" %}</span></div>
+    <div class="tile"><span class="stat-icon">{% icon "scan" 18 %}</span><span class="stat-label">{% translate "Visits per member" %}</span><span class="stat-value">{{ deep.visits_per_member }}</span><span class="stat-foot">{% translate "in the last 30 days" %}</span></div>
+  </div>
+
+  <div class="deep-grid">
+    <section class="card stack-sm">
+      <h2>{% translate "Money in, by month" %}</h2>
+      <ul class="bars">
+        {% for m in deep.money %}
+          <li><div class="bar-label"><span>{{ m.label }} <span class="muted small">· {% blocktranslate count n=m.payers %}{{ n }} payer{% plural %}{{ n }} payers{% endblocktranslate %}{% if m.shop %} · {% translate "shop" %} {{ m.shop|rwf }}{% endif %}</span></span><strong class="amount">{{ m.amount|rwf }}</strong></div>
+            <div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width: {{ m.share }}%"></div></div></li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="card stack-sm">
+      <h2>{% translate "Members, by month" %}</h2>
+      <div class="deep-cols" role="img" aria-label="{% translate 'Active members at the end of each month' %}">
+        {% for p in deep.people %}
+          <div class="deep-col"><span class="deep-col-n">{{ p.amount }}</span><span class="deep-col-bar" style="height: {{ p.share }}%"></span><span class="deep-col-label">{{ p.label }}</span>
+            <span class="small"><span class="deep-up">+{{ p.joined }}</span> <span class="deep-down">−{{ p.lost }}</span></span></div>
+        {% endfor %}
+      </div>
+      <p class="small muted">{% translate "Bars: members with a valid membership at the end of the month. Green: memberships started. Red: memberships that ended and were not renewed." %}</p>
+    </section>
+  </div>
+
+  <section class="card stack-sm">
+    <h2>{% translate "When the gym is busy" %}</h2>
+    <p class="small muted">{% translate "Check-ins over the last 8 weeks. Darker is busier: the right moment for classes, and for more staff at the desk." %}</p>
+    <div class="heat-wrap"><table class="heat">
+      <thead><tr><th></th>{% for h in deep.hours %}<th scope="col">{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for day in deep.busy %}<tr><th scope="row">{% translate day.name %}</th>{% for c in day.cells %}<td class="heat-{{ c.level }}" title="{{ day.name }} {{ c.hour }}:00 · {{ c.n }}"></td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+
+  <div class="deep-grid">
+    <section class="card stack-sm">
+      <h2>{% translate "How full each class is" %}</h2>
+      {% if deep.classes %}
+        <ul class="bars">{% for c in deep.classes %}
+          <li><div class="bar-label"><span>{{ c.label }} <span class="muted small">· {% blocktranslate count n=c.held %}{{ n }} class{% plural %}{{ n }} classes{% endblocktranslate %}, {{ c.came }} {% translate "came" %}</span></span><strong>{{ c.amount }}%</strong></div>
+            <div class="bar-track" aria-hidden="true"><div class="bar-fill {% if c.amount < 40 %}is-low{% endif %}" style="width: {{ c.share }}%"></div></div></li>
+        {% endfor %}</ul>
+      {% else %}<p class="muted">{% translate "No classes in the last 8 weeks." %}</p>{% endif %}
+    </section>
+    <section class="card stack-sm">
+      <h2>{% translate "Which coach fills the room" %}</h2>
+      {% if deep.coaches %}
+        <ul class="bars">{% for c in deep.coaches %}
+          <li><div class="bar-label"><span>{{ c.label }} <span class="muted small">· {% blocktranslate count n=c.held %}{{ n }} class{% plural %}{{ n }} classes{% endblocktranslate %}</span></span><strong>{{ c.amount }}%</strong></div>
+            <div class="bar-track" aria-hidden="true"><div class="bar-fill" style="width: {{ c.share }}%"></div></div></li>
+        {% endfor %}</ul>
+      {% else %}<p class="muted">{% translate "No classes in the last 8 weeks." %}</p>{% endif %}
+    </section>
+  </div>
+
+  <section class="card stack-sm">
+    <h2>{% translate "What sells (last 3 months)" %}</h2>
+    {% include "dashboard/_bars.html" with rows=deep.packages show_count=True empty_text=_("Nothing sold in the last 3 months.") %}
+  </section>
+{% endblock %}

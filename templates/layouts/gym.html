@@ -43,6 +43,7 @@
         <nav class="nav" aria-label="{% translate 'Insights' %}">
           <span class="nav-label">{% translate "Insights" %}</span>
           <a href="{% url 'dashboard:growth' %}" {% if nav_section == 'growth' %}class="is-current" aria-current="page"{% endif %}>{% icon "trend" %}{% translate "Growth" %}</a>
+          <a href="{% url 'dashboard:deep' %}" {% if nav_section == 'deep' %}class="is-current" aria-current="page"{% endif %}>{% icon "chart" %}{% translate "Deep figures" %}</a>
           <a href="{% url 'dashboard:trials' %}" {% if nav_section == 'trials' %}class="is-current" aria-current="page"{% endif %}>{% icon "star" %}{% translate "Trials" %}</a>
           {% if 'sales_growth' in modules_on %}
             <a href="{% url 'sales:leads' %}" {% if nav_section == 'leads' %}class="is-current" aria-current="page"{% endif %}>{% icon "users" %}{% translate "People who asked" %}</a>

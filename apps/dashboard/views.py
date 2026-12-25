@@ -12,15 +12,16 @@ from django.utils.dateparse import parse_date
 from apps.community import challenges as community_figures
 from apps.core import heavy
 from apps.corporate import services as corporate
-from apps.dashboard import reportfiles, services
+from apps.dashboard import deep, reportfiles, services
 from apps.dashboard.forms import ReportFilterForm
 from apps.dashboard.services import PREVIEW_ROWS, RenewalView
 from apps.gyms import plans as gym_plans
 from apps.gyms.permissions import FRONT_DESK_ROLES, MANAGER_ROLES
 from apps.gyms.tenancy import gym_required
+from apps.modules import plans as module_plans
 from apps.modules import services as modules
 from apps.modules.catalog import COMMUNITY, CORPORATE_WELLNESS
-from apps.modules.decorators import paid_required
+from apps.modules.decorators import feature_required, paid_required
 
 
 @gym_required(*MANAGER_ROLES)
@@ -253,4 +254,16 @@ def plan(request):
             "under_settings": True,
             "nav_section": "settings",
         },
+    )
+
+
+@gym_required(*MANAGER_ROLES)
+@paid_required
+@feature_required(module_plans.ADVANCED_DASHBOARD)
+def deep_figures(request):
+    """Premium: the deep figures (decision 0070)."""
+    return render(
+        request,
+        "dashboard/deep.html",
+        {"deep": deep.figures(request.gym), "nav_section": "deep"},
     )
