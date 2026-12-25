@@ -11,6 +11,15 @@ urlpatterns = [
     path("e/<str:token>/confirm/<uuid:public_id>/", card.confirm, name="card_confirm"),
     # Gym screens
     path("gym/companies/", views.gym_home, name="gym_home"),
+    path("gym/companies/own/new/", views.paper_new, name="paper_new"),
+    path("gym/companies/own/<uuid:public_id>/", views.paper_company, name="paper_company"),
+    path("gym/companies/own/<uuid:public_id>/add/", views.paper_add, name="paper_add"),
+    path(
+        "gym/companies/own/<uuid:public_id>/confirm/<uuid:employee_id>/",
+        views.paper_confirm,
+        name="paper_confirm",
+    ),
+    path("join/company/<str:token>/", views.join, name="join"),
     path("gym/companies/contracts/new/", views.contract_new, name="contract_new"),
     path(
         "gym/companies/contracts/<uuid:public_id>/", views.contract_detail, name="contract_detail"

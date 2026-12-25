@@ -3,8 +3,6 @@ Screens for the company's logistics officer: employees, contracts, visits,
 warnings and bills, at every gym the company has a contract with.
 """
 
-import csv
-import io
 from datetime import timedelta
 from urllib.parse import quote
 
@@ -244,23 +242,7 @@ def employee_action(request, public_id):
     return redirect("corporate:employee_detail", public_id=employee.public_id)
 
 
-def _read_upload(upload) -> list[list]:
-    name = (upload.name or "").lower()
-    data = upload.read(MAX_IMPORT_BYTES + 1)
-    if len(data) > MAX_IMPORT_BYTES:
-        raise InvalidDetails("file", "too_big")
-    if name.endswith(".csv"):
-        text = data.decode("utf-8-sig", errors="replace")
-        return [row for row in csv.reader(io.StringIO(text))]
-    if name.endswith(".xlsx"):
-        from openpyxl import load_workbook
-
-        try:
-            sheet = load_workbook(io.BytesIO(data), read_only=True, data_only=True).active
-        except Exception as error:  # a damaged or wrong file
-            raise InvalidDetails("file", "unreadable") from error
-        return [list(row) for row in sheet.iter_rows(values_only=True)][:5001]
-    raise InvalidDetails("file", "type")
+_read_upload = services.read_upload
 
 
 def _rows_from_session(request):

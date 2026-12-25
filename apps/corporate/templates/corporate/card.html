@@ -6,9 +6,9 @@
   <main class="plain" style="align-items:flex-start">
     <div class="plain-card stack">
       {% if not employee.is_active %}
-        <div class="card stack"><h1>{% translate "This card is no longer valid" %}</h1><p class="muted">{% translate "You are not on your company's gym list any more. Ask your logistics officer." %}</p></div>
+        <div class="card stack"><h1>{% translate "This card is no longer valid" %}</h1><p class="muted">{% if employee.company.managed_by_gym_id %}{% if employee.asked_at %}{% translate "Show your staff card at reception, and they will switch your card on." %}{% else %}{% translate "You are not on your company's gym list any more. Ask at reception." %}{% endif %}{% else %}{% translate "You are not on your company's gym list any more. Ask your logistics officer." %}{% endif %}</p></div>
       {% elif status == "other" %}
-        <div class="card stack"><h1>{% translate "This card is set up on another phone" %}</h1><p class="muted">{% translate "A gym card works on one phone only. If you changed phones, ask your company's logistics officer to allow the new one." %}</p></div>
+        <div class="card stack"><h1>{% translate "This card is set up on another phone" %}</h1><p class="muted">{% if employee.company.managed_by_gym_id %}{% translate "A gym card works on one phone only. If you changed phones, ask at reception." %}{% else %}{% translate "A gym card works on one phone only. If you changed phones, ask your company's logistics officer to allow the new one." %}{% endif %}</p></div>
       {% else %}
         <div>
           <p class="small muted">{{ employee.company.name }} · {% translate "staff wellness" %}</p>

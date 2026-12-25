@@ -1,0 +1,59 @@
+{% extends "layouts/gym.html" %}
+{% load i18n phones %}
+{% block title %}{{ company.name }} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'corporate:gym_home' %}">← {% translate "Companies" %}</a>
+  <div class="page-head"><div><h1>{{ company.name }}</h1>
+    <p class="sub">{% blocktranslate count n=employees.count %}{{ n }} person on the list{% plural %}{{ n }} people on the list{% endblocktranslate %}</p></div></div>
+
+  {% if waiting %}
+    <section class="card card-attention stack-sm">
+      <h2>{% translate "Waiting for a staff card check" %}</h2>
+      <p class="small muted">{% translate "They signed up with the link but are not on the list. When they come, look at their staff card or contract." %}</p>
+      <ul class="item-list">
+        {% for e in waiting %}
+          <li><div class="item-main"><strong>{{ e.full_name }}</strong><span class="small muted">{{ e.person.phone|phone }}{% if e.department %} · {{ e.department }}{% endif %}</span></div>
+            <form method="post" action="{% url 'corporate:paper_confirm' company.public_id e.public_id %}" class="row-tight">{% csrf_token %}
+              <button class="btn btn-small btn-primary" name="saw" value="yes">{% translate "Saw their card ✓" %}</button>
+              <button class="btn btn-small" name="saw" value="no">{% translate "Not staff" %}</button>
+            </form></li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <section class="card stack-sm">
+    <h2>{% translate "Invite the staff" %}</h2>
+    <p class="small muted">{% translate "Post this in the company's WhatsApp group, or send it to their HR to forward. Each person types their phone number and gets their card." %}</p>
+    <p class="small invite-text">{{ message }}</p>
+    <div class="row"><a class="btn btn-primary" href="{{ share }}" target="_blank" rel="noopener">{% translate "Share on WhatsApp" %}</a></div>
+  </section>
+
+  <section class="card stack">
+    <h2>{% translate "Add people" %}</h2>
+    <form method="post" action="{% url 'corporate:paper_add' company.public_id %}" enctype="multipart/form-data" class="stack-sm">{% csrf_token %}
+      <label for="pasted" class="small strong">{% translate "Paste the list (one person per line: name, phone, department)" %}</label>
+      <textarea id="pasted" name="pasted" rows="4" class="input" placeholder="Aline Uwase, 0788 123 456, Finance"></textarea>
+      <div class="row"><label class="btn">{% translate "Or upload their Excel" %}<input type="file" name="file" accept=".xlsx,.csv" hidden onchange="this.form.submit()"></label>
+        <button class="btn btn-primary">{% translate "Add these people" %}</button></div>
+    </form>
+    <details><summary class="small strong">{% translate "Add one person" %}</summary>
+      <form method="post" action="{% url 'corporate:paper_add' company.public_id %}" class="row">{% csrf_token %}
+        <input class="input" name="full_name" placeholder="{% translate 'Name' %}" aria-label="{% translate 'Name' %}">
+        <input class="input" name="phone" placeholder="{% translate 'Phone' %}" inputmode="tel" aria-label="{% translate 'Phone' %}">
+        <input class="input" name="department" placeholder="{% translate 'Department' %}" aria-label="{% translate 'Department' %}">
+        <button class="btn">{% translate "Add" %}</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="card stack-sm">
+    <div class="card-head"><h2>{% translate "On the list" %}</h2>
+      <form method="get" class="search"><input name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Find a name or phone' %}" aria-label="{% translate 'Find' %}"></form></div>
+    <ul class="item-list">
+      {% for e in employees %}
+        <li><div class="item-main"><strong>{{ e.full_name }}</strong><span class="small muted">{{ e.person.phone|phone }}{% if e.department %} · {{ e.department }}{% endif %}{% if e.device_hash %} · {% translate "card opened" %}{% endif %}</span></div></li>
+      {% empty %}<li class="muted">{% translate "Nobody yet. Paste or upload the list above." %}</li>{% endfor %}
+    </ul>
+  </section>
+{% endblock %}

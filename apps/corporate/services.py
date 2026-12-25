@@ -14,8 +14,10 @@ reversal), never by changing one.
 """
 
 import calendar
+import csv
 import hashlib
 import hmac
+import io
 import re
 import secrets
 import time
@@ -28,6 +30,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.db.models import Count, Exists, OuterRef, Q, Sum
 from django.utils import timezone
+from openpyxl import load_workbook
 
 from apps.accounts import services as account_services
 from apps.attendance.services import desk_branch
@@ -614,8 +617,11 @@ HEADERS = {
 }
 
 
-def read_employee_rows(rows: list[list]) -> list[ImportRow]:
-    """Turn spreadsheet rows (the first one being headings) into employee details."""
+def read_employee_rows(rows: list[list], need_number: bool = True) -> list[ImportRow]:
+    """
+    Turn spreadsheet rows (the first one being headings) into employee details.
+    A gym's own list (decision 0069) may have no staff number column.
+    """
     if not rows:
         return []
     headings = [_clean(str(cell or "")).lower() for cell in rows[0]]
@@ -625,7 +631,8 @@ def read_employee_rows(rows: list[list]) -> list[ImportRow]:
             if heading in names:
                 columns[key] = index
                 break
-    missing = [key for key in ("full_name", "phone", "employee_number") if key not in columns]
+    needed = ("full_name", "phone", "employee_number") if need_number else ("full_name", "phone")
+    missing = [key for key in needed if key not in columns]
     if missing:
         raise InvalidDetails("file", "headings")
 
@@ -1082,6 +1089,21 @@ def fill_prices(*, by: StaffAssignment, contract: Contract, prices: GymPrices) -
     contract.save(update_fields=["payment_days", "status", "proposed_by"])
     _save_prices(contract, terms.prices)
     _revision(contract, RevisionAction.PRICES, by.person, prices=_snapshot(contract))
+    if contract.company.managed_by_gym_id == by.gym_id:
+        # A company that is not on Gym OS (decision 0069): the signed paper is
+        # the approval, so the prices count as the gym enters them.
+        contract.status = ContractStatus.APPROVED
+        contract.decided_by, contract.decided_at = by.person, timezone.now()
+        contract.save(update_fields=["status", "decided_by", "decided_at"])
+        _revision(contract, RevisionAction.APPROVED, by.person, note="Paper contract")
+        audit.record(
+            action="corporate.paper_contract_priced",
+            summary=f"Prices from the paper contract with {contract.company.name} entered",
+            gym=by.gym,
+            actor=by.person,
+            target=contract,
+        )
+        return contract
     audit.record(
         action="corporate.contract_priced",
         summary=f"Prices sent to {contract.company.name} for checking",
@@ -3143,3 +3165,25 @@ def today_by_company(gym: Gym, day: date | None = None) -> list[CompanyToday]:
             )
         )
     return sorted(rows, key=lambda row: (-row.people, row.name))
+
+
+# --- Reading an uploaded list (company officers and gyms) -----------------------------
+
+MAX_IMPORT_BYTES = 2 * 1024 * 1024
+
+
+def read_upload(upload) -> list[list]:
+    name = (upload.name or "").lower()
+    data = upload.read(MAX_IMPORT_BYTES + 1)
+    if len(data) > MAX_IMPORT_BYTES:
+        raise InvalidDetails("file", "too_big")
+    if name.endswith(".csv"):
+        text = data.decode("utf-8-sig", errors="replace")
+        return [row for row in csv.reader(io.StringIO(text))]
+    if name.endswith(".xlsx"):
+        try:
+            sheet = load_workbook(io.BytesIO(data), read_only=True, data_only=True).active
+        except Exception as error:  # a damaged or wrong file
+            raise InvalidDetails("file", "unreadable") from error
+        return [list(row) for row in sheet.iter_rows(values_only=True)][:5001]
+    raise InvalidDetails("file", "type")

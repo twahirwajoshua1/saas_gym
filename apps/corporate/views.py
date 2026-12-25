@@ -6,7 +6,7 @@ employee's card is in card.py.
 
 import uuid
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
@@ -17,12 +17,13 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy as _lazy
 from django.views.decorators.http import require_POST
 
 from apps.attendance import services as attendance
 from apps.core import heavy
 from apps.core.amounts import parse_rwf
-from apps.corporate import reportfiles, services
+from apps.corporate import paper, reportfiles, services
 from apps.corporate.forms import ReportFilterForm
 from apps.corporate.models import (
     BillLine,
@@ -39,7 +40,7 @@ from apps.corporate.models import (
 from apps.corporate.tenancy import select_company
 from apps.gyms import services as gym_services
 from apps.gyms.models import Branch
-from apps.gyms.permissions import CHECK_IN_ROLES, MANAGER_ROLES, OWNER_ONLY
+from apps.gyms.permissions import CHECK_IN_ROLES, FRONT_DESK_ROLES, MANAGER_ROLES, OWNER_ONLY
 from apps.gyms.tenancy import gym_required, select_gym
 from apps.members.models import Service
 from apps.members.services import InvalidDetails
@@ -170,8 +171,14 @@ def gym_home(request):
             if is_manager
             else [],
             "is_manager": is_manager,
+            "own_companies": [_with_waiting(c) for c in paper.companies(request.gym)],
         },
     )
+
+
+def _with_waiting(company):
+    company.waiting = paper.waiting(company).count()
+    return company
 
 
 def _reduction(posted) -> int | None:
@@ -847,3 +854,144 @@ def visit_change(request, public_id):
             "can_change": visit.checked_in_on == timezone.localdate(),
         },
     )
+
+
+# --- Companies that are not on Gym OS (decision 0069) ------------------------------
+
+PAPER_PROBLEMS = {
+    "name": _lazy("Write the company's name (one this gym does not already have)."),
+    "start_date": _lazy("Write the contract's first and last day."),
+    "end_date": _lazy("The last day must come after the first."),
+    "phone": _lazy("Check the phone number."),
+    "full_name": _lazy("Write the person's name."),
+    "file": _lazy("Use the company's Excel (.xlsx) or a .csv file with name and phone columns."),
+}
+
+
+def _paper_company(request, public_id):
+    return get_object_or_404(paper.companies(request.gym), public_id=public_id)
+
+
+@gym_required(*MANAGER_ROLES)
+@module_required(CORPORATE_WELLNESS)
+def paper_new(request):
+    if request.method == "POST":
+        try:
+            contract = paper.add_company(
+                by=request.assignment,
+                name=request.POST.get("name", ""),
+                contract_number=request.POST.get("contract_number", ""),
+                start_date=parse_date(request.POST.get("start_date", "") or ""),
+                end_date=parse_date(request.POST.get("end_date", "") or ""),
+            )
+        except InvalidDetails as problem:
+            messages.error(request, PAPER_PROBLEMS.get(problem.field, _("Check the details.")))
+        else:
+            messages.success(request, _("Added. Now copy the prices from the paper contract."))
+            return redirect("corporate:contract_prices", public_id=contract.public_id)
+    return render(request, "corporate/paper_new.html", {"nav_section": "companies"})
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(CORPORATE_WELLNESS)
+def paper_company(request, public_id):
+    company = _paper_company(request, public_id)
+    link = request.build_absolute_uri(reverse("corporate:join", args=[company.invite_token]))
+    message = paper.invite_message(company, request.gym, link)
+    return render(
+        request,
+        "corporate/paper_company.html",
+        {
+            "company": company,
+            "employees": services.employees_for(company, request.GET.get("q", "")),
+            "waiting": paper.waiting(company),
+            "link": link,
+            "share": "https://wa.me/?text=" + quote(message),
+            "message": message,
+            "nav_section": "companies",
+        },
+    )
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(CORPORATE_WELLNESS)
+@require_POST
+def paper_add(request, public_id):
+    company = _paper_company(request, public_id)
+    try:
+        if request.FILES.get("file") or request.POST.get("pasted", "").strip():
+            if request.FILES.get("file"):
+                rows = services.read_employee_rows(
+                    services.read_upload(request.FILES["file"]), need_number=False
+                )
+            else:
+                rows = paper.read_pasted(request.POST["pasted"])
+            plan = paper.plan_import(by=request.assignment, company=company, rows=rows)
+            result = paper.apply_import(by=request.assignment, company=company, plan=plan)
+            problems = plan.problems + result.failed
+            text = _("Added %(added)s, updated %(updated)s.") % {
+                "added": result.added,
+                "updated": result.updated,
+            }
+            if problems:
+                lines = ", ".join(str(r.line) for r in problems[:12])
+                text += " " + _("Check lines %(lines)s (name or phone).") % {"lines": lines}
+            messages.success(request, text)
+        else:
+            paper.add_employee(
+                by=request.assignment,
+                company=company,
+                full_name=request.POST.get("full_name", ""),
+                phone=request.POST.get("phone", ""),
+                department=request.POST.get("department", ""),
+            )
+            messages.success(request, _("Added to the list."))
+    except InvalidDetails as problem:
+        messages.error(request, PAPER_PROBLEMS.get(problem.field, _("Check the details.")))
+    return redirect("corporate:paper_company", public_id=company.public_id)
+
+
+@gym_required(*FRONT_DESK_ROLES)
+@module_required(CORPORATE_WELLNESS)
+@require_POST
+def paper_confirm(request, public_id, employee_id):
+    company = _paper_company(request, public_id)
+    employee = get_object_or_404(paper.waiting(company), public_id=employee_id)
+    paper.confirm(
+        by=request.assignment,
+        company=company,
+        employee=employee,
+        saw_proof=request.POST.get("saw") == "yes",
+    )
+    return redirect("corporate:paper_company", public_id=company.public_id)
+
+
+def join(request, token):
+    """The one link shared in the company's WhatsApp group. No sign-in."""
+    company = paper.company_for_invite(token)
+    if company is None:
+        raise Http404("No link here.")
+    gym = company.managed_by_gym
+    context = {"company": company, "gym": gym, "token": token}
+    if request.method == "POST":
+        if request.POST.get("full_name"):
+            try:
+                paper.ask_to_join(
+                    company=company,
+                    full_name=request.POST.get("full_name", ""),
+                    phone=request.POST.get("phone", ""),
+                    department=request.POST.get("department", ""),
+                )
+            except InvalidDetails as problem:
+                context["error"] = PAPER_PROBLEMS.get(problem.field, _("Check the details."))
+                context["not_listed"] = True
+                context["phone"] = request.POST.get("phone", "")
+            else:
+                context["asked"] = True
+        else:
+            employee = paper.card_for_phone(company, request.POST.get("phone", ""))
+            if employee is not None:
+                return redirect("corporate:card", token=employee.card_token)
+            context["not_listed"] = True
+            context["phone"] = request.POST.get("phone", "")
+    return render(request, "corporate/join.html", context)

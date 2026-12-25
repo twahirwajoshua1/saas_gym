@@ -1,0 +1,17 @@
+{% extends "layouts/gym.html" %}
+{% load i18n %}
+{% block title %}{% translate "A company with a paper contract" %} · {{ gym.name }}{% endblock %}
+{% block content %}
+  <a class="back-link" href="{% url 'corporate:gym_home' %}">← {% translate "Companies" %}</a>
+  <div class="page-head"><div><h1>{% translate "A company with a paper contract" %}</h1>
+    <p class="sub">{% translate "For a company that is not on Gym OS. You keep its staff list here; next you copy the prices from the paper." %}</p></div></div>
+  <form method="post" class="card form">{% csrf_token %}
+    <div class="field"><label for="name">{% translate "Company name" %}</label><input id="name" name="name" maxlength="150" required placeholder="RTDA"></div>
+    <div class="form-row">
+      <div class="field"><label for="start">{% translate "Contract starts" %}</label><input id="start" type="date" name="start_date" required></div>
+      <div class="field"><label for="end">{% translate "Contract ends" %}</label><input id="end" type="date" name="end_date" required></div>
+    </div>
+    <div class="field"><label for="number">{% translate "Contract number" %} <span class="optional">({% translate "optional" %})</span></label><input id="number" name="contract_number" maxlength="60"></div>
+    <div class="form-actions"><button class="btn btn-primary">{% translate "Next: the prices" %}</button></div>
+  </form>
+{% endblock %}

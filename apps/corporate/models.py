@@ -45,6 +45,13 @@ class Company(models.Model):
     is_active = models.BooleanField(default=True)
     # Shown (name and percentage only) in the monthly league of companies.
     in_league = models.BooleanField(default=True)
+    # A company that is not on Gym OS: one gym has a paper contract with it and
+    # keeps its list itself (decision 0069). Empty for companies with officers.
+    managed_by_gym = models.ForeignKey(
+        "gyms.Gym", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    # The secret in the one invitation link the gym shares with the company's staff.
+    invite_token = models.CharField(max_length=40, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -96,6 +103,9 @@ class Employee(models.Model):
     is_active = models.BooleanField(default=True)
     added_at = models.DateTimeField(auto_now_add=True)
     removed_at = models.DateTimeField(null=True, blank=True)
+    # Signed themselves up through the invitation link but were not on the list:
+    # inactive until reception has seen a staff card or contract (decision 0069).
+    asked_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["person__full_name"]

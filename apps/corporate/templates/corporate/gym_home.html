@@ -8,9 +8,20 @@
       <p class="muted">{% translate "Employees of companies with a contract use the gym; the company pays a monthly bill." %}</p>
     </div>
     <div class="actions">
-      {% if is_manager %}<a class="btn btn-primary" href="{% url 'corporate:contract_new' %}">{% translate "Find a company" %}</a>{% endif %}
+      {% if is_manager %}<a class="btn" href="{% url 'corporate:paper_new' %}">{% translate "Company not on Gym OS" %}</a><a class="btn btn-primary" href="{% url 'corporate:contract_new' %}">{% translate "Find a company" %}</a>{% endif %}
     </div>
   </div>
+
+  {% if own_companies %}
+    <section class="card stack-sm">
+      <div><h2>{% translate "Companies you keep yourself" %}</h2><p class="sub">{% translate "Paper contracts: you keep their staff list and invite their staff." %}</p></div>
+      <ul class="item-list">
+        {% for c in own_companies %}
+          <li><div class="item-main"><a href="{% url 'corporate:paper_company' c.public_id %}"><strong>{{ c.name }}</strong></a></div>{% if c.waiting %}<span class="badge badge-warn">{% blocktranslate count n=c.waiting %}{{ n }} to check{% plural %}{{ n }} to check{% endblocktranslate %}</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 
   {% if company_requests %}
     <section class="card stack">

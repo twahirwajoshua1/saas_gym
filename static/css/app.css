@@ -995,3 +995,12 @@ table.data thead th { background: var(--sunken); }
   .shop-add { grid-template-columns: 1fr 1fr; }
   .shop-add .input:first-child { grid-column: 1 / -1; }
 }
+.invite-text { background: var(--sunken); border-radius: var(--radius-sm); padding: 10px 12px; overflow-wrap: anywhere; }
+/* The company invitation page (decision 0069) */
+.join-co { min-height: 100vh; background: var(--surface); }
+.join-co-hero { height: 240px; background-size: cover; background-position: center; position: relative; }
+.join-co-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,20,50,.05), rgba(10,20,50,.55)); }
+.join-co-badge { position: absolute; left: 16px; bottom: 44px; z-index: 1; display: inline-flex; align-items: center; gap: 8px; color: #fff; font-weight: 600; }
+.join-co-badge .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; }
+.join-co-card { position: relative; z-index: 2; margin: -28px auto 0; max-width: 460px; background: var(--surface); border-radius: 22px 22px 0 0; padding: 24px 20px 32px; min-height: 60vh; }
+@media (min-width: 600px) { .join-co-card { border-radius: 22px; min-height: 0; box-shadow: var(--shadow-sm); } }
